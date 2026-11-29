@@ -91,8 +91,6 @@ function ReaderCoptListener:onReaderReady()
             self.document:setAltDocumentProp(prop_key, custom_prop_value)
         end
     end
-    self.current_alt_title = self.base_alt_title
-    self:updateChapterTitle(self.view.footer and self.view.footer.pageno)
 end
 
 -- Show the TOC title for the page currently being rendered in the existing
