@@ -141,6 +141,7 @@ jobs:
           grep -Fx 'Path = fonts/urw/NimbusMono-Regular.cff' <<< "${assets}"
           grep -Fx 'Path = fonts-thai/Sarabun/Sarabun-Regular.ttf' <<< "${assets}"
           grep -Fx 'Path = fonts-thai/Sarabun/Sarabun-Bold.ttf' <<< "${assets}"
+          grep -Fx 'Path = fonts-thai/Sarabun/Sarabun-Medium.ttf' <<< "${assets}"
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
