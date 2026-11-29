@@ -10,6 +10,7 @@ local util = require("util")
 
 -- Known regular (and italic) fonts with an available bold font file
 local _bold_font_variant = {}
+_bold_font_variant["./fonts-thai/Sarabun/Sarabun-Regular.ttf"] = "./fonts-thai/Sarabun/Sarabun-Bold.ttf"
 _bold_font_variant["NotoSans-Regular.ttf"] = "NotoSans-Bold.ttf"
 _bold_font_variant["NotoSans-Italic.ttf"] = "NotoSans-BoldItalic.ttf"
 _bold_font_variant["NotoSansArabicUI-Regular.ttf"] = "NotoSansArabicUI-Bold.ttf"
@@ -38,49 +39,26 @@ local Font = {
     FORCE_SYNTHETIZED_BOLD = "FORCE_SYNTHETIZED_BOLD",
 
     fontmap = {
-        -- default font for menu contents
-        cfont = "NotoSans-Regular.ttf",
-        -- default font for title
-        --tfont = "NimbusSanL-BoldItal.cff",
-        tfont = "NotoSans-Bold.ttf",
-        smalltfont = "NotoSans-Bold.ttf",
-        x_smalltfont = "NotoSans-Bold.ttf",
-        -- default font for footer
-        ffont = "NotoSans-Regular.ttf",
-        smallffont = "NotoSans-Regular.ttf",
-        largeffont = "NotoSans-Regular.ttf",
-
-        -- default font for reading position info
-        rifont = "NotoSans-Regular.ttf",
-
-        -- default font for pagination display
-        pgfont = "NotoSans-Regular.ttf",
-
-        -- selectmenu: font for item shortcut
-        scfont = "DroidSansMono.ttf",
-
-        -- help page: font for displaying keys
-        hpkfont = "DroidSansMono.ttf",
-        -- font for displaying help messages
-        hfont = "NotoSans-Regular.ttf",
-
-        -- font for displaying input content
-        -- we have to use mono here for better distance controlling
-        infont = "DroidSansMono.ttf",
-        -- small mono font for displaying code
-        smallinfont = "DroidSansMono.ttf",
-
-        -- font for info messages
-        infofont = "NotoSans-Regular.ttf",
-
-        -- small font for info messages
-        smallinfofont = "NotoSans-Regular.ttf",
-        -- small bold font for info messages
-        smallinfofontbold = "NotoSans-Bold.ttf",
-        -- extra small font for info messages
-        x_smallinfofont = "NotoSans-Regular.ttf",
-        -- extra extra small font for info messages
-        xx_smallinfofont = "NotoSans-Regular.ttf",
+        -- UI-only defaults: keep EPUB/CRE document typography controlled by each book.
+        cfont = "./fonts-thai/Sarabun/Sarabun-Regular.ttf",
+        tfont = "./fonts-thai/Sarabun/Sarabun-Bold.ttf",
+        smalltfont = "./fonts-thai/Sarabun/Sarabun-Bold.ttf",
+        x_smalltfont = "./fonts-thai/Sarabun/Sarabun-Bold.ttf",
+        ffont = "./fonts-thai/Sarabun/Sarabun-Regular.ttf",
+        smallffont = "./fonts-thai/Sarabun/Sarabun-Regular.ttf",
+        largeffont = "./fonts-thai/Sarabun/Sarabun-Regular.ttf",
+        rifont = "./fonts-thai/Sarabun/Sarabun-Regular.ttf",
+        pgfont = "./fonts-thai/Sarabun/Sarabun-Regular.ttf",
+        scfont = "./fonts-thai/Sarabun/Sarabun-Regular.ttf",
+        hpkfont = "./fonts-thai/Sarabun/Sarabun-Regular.ttf",
+        hfont = "./fonts-thai/Sarabun/Sarabun-Regular.ttf",
+        infont = "./fonts-thai/Sarabun/Sarabun-Regular.ttf",
+        smallinfont = "./fonts-thai/Sarabun/Sarabun-Regular.ttf",
+        infofont = "./fonts-thai/Sarabun/Sarabun-Regular.ttf",
+        smallinfofont = "./fonts-thai/Sarabun/Sarabun-Regular.ttf",
+        smallinfofontbold = "./fonts-thai/Sarabun/Sarabun-Bold.ttf",
+        x_smallinfofont = "./fonts-thai/Sarabun/Sarabun-Regular.ttf",
+        xx_smallinfofont = "./fonts-thai/Sarabun/Sarabun-Regular.ttf",
     },
     sizemap = {
         cfont = 24,
