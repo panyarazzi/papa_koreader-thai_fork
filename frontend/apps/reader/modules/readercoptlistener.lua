@@ -47,6 +47,9 @@ function ReaderCoptListener:onReadSettings(config)
     self.document._document:setIntProperty("window.status.battery.percent", self.battery_percent)
     self.document._document:setIntProperty("window.status.pos.percent", self.reading_percent)
 
+    -- Keep the Alt Status Bar visually distinct with the bundled Sarabun Medium face.
+    self.document._document:setStringProperty("crengine.page.header.font.face", "Sarabun Medium")
+
     -- We will build the top status bar page info string ourselves,
     -- if we have to display any chunk of it
     self.page_info_override = self.page_number == 1 or self.page_count == 1 or self.reading_percent == 1
