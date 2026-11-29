@@ -720,6 +720,19 @@ function Input:resetModifierKeys()
     self.keyboard_toggle_tapped = nil
 end
 
+-- Suppress only EV_KEY repeat events for the G7S physical page keys.
+-- Preserve all DOWN and UP events: firmware may use the held-key sequence
+-- for device actions such as frontlight control.
+function Input:shouldIgnoreG7SPageKeyEvent(ev, keycode)
+    if not self.disable_g7s_page_key_repeat
+        or (ev.code ~= 24 and ev.code ~= 25)
+        or (keycode ~= "LPgBack" and keycode ~= "LPgFwd") then
+        return false
+    end
+
+    return ev.value == KEY_REPEAT
+end
+
 function Input:handleKeyBoardEv(ev)
     -- Detect loss of contact for the "snow" protocol, as we *never* get EV_ABS:ABS_MT_TRACKING_ID:-1 on those...
     -- NOTE: The same logic *could* be used on *some* ST devices to detect contact states,
@@ -815,6 +828,9 @@ function Input:handleKeyBoardEv(ev)
     end
 
     local keycode = self.event_map[ev.code]
+    if self:shouldIgnoreG7SPageKeyEvent(ev, keycode) then
+        return
+    end
     if not keycode then
         -- do not handle keypress for keys we don't know
         return

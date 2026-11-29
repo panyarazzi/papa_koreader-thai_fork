@@ -235,6 +235,10 @@ function Device:init()
         end,
     }
 
+    -- Meebook G7S physical page buttons emit Linux key codes 24/25.
+    -- Suppress only their hold-repeat events; keep DOWN/UP for device actions.
+    self.input.disable_g7s_page_key_repeat = android.prop.model:lower() == "g7s"
+
     -- disable translation for specific models, where media keys follow gravity, see https://github.com/koreader/koreader/issues/12423
     local models = {
         go7 = true,
@@ -246,7 +250,9 @@ function Device:init()
         xiaomi_reader = true,
     }
 
-    if models[android.prop.model] then
+    -- G7S page buttons are fixed to the chassis and report identical key codes
+    -- in both orientations; do not apply the generic 180-degree key swap.
+    if models[android.prop.model] or android.prop.model:lower() == "g7s" then
         self.input:disableRotationMap()
     end
 
