@@ -18,9 +18,6 @@ jobs:
           - arch: arm64
             target: android-arm64
             abi: arm64-v8a
-          - arch: arm32
-            target: android-arm
-            abi: armeabi-v7a
     env:
       APK_ARCH: ${{ matrix.arch }}
       ANDROID_TARGET: ${{ matrix.target }}
@@ -87,13 +84,17 @@ jobs:
           unset ANDROID_HOME ANDROID_SDK_ROOT ANDROID_NDK_HOME ANDROID_NDK_ROOT
           ./kodev release "${ANDROID_TARGET}"
 
+      - name: Set APK filename
+        run: |
+          printf -v run_number '%02d' "$GITHUB_RUN_NUMBER"
+          echo "APK_NAME=papa_koreader-thai-#${run_number}.apk" >> "$GITHUB_ENV"
+
       - name: Sign APK
         run: |
           set -euo pipefail
           build_tools="$(find "${ANDROID_HOME}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
           unsigned_apk="$(find . -maxdepth 1 -name "koreader-${ANDROID_TARGET}-*.apk" -print -quit)"
           test -n "${unsigned_apk}"
-          apk_name="papa_koreader-thai-#${GITHUB_RUN_NUMBER}.apk"
           sanitized_apk="${RUNNER_TEMP}/koreader-thai-unsigned-sanitized.apk"
           cp "${unsigned_apk}" "${sanitized_apk}"
           zip -d "${sanitized_apk}" \
@@ -118,14 +119,14 @@ jobs:
             --v1-signing-enabled true \
             --v2-signing-enabled true \
             --v3-signing-enabled true \
-            --out "${apk_name}" \
+            --out "${APK_NAME}" \
             "${RUNNER_TEMP}/koreader-thai-aligned.apk"
-          "${build_tools}/apksigner" verify --verbose --print-certs "${apk_name}"
+          "${build_tools}/apksigner" verify --verbose --print-certs "${APK_NAME}"
 
       - name: Verify bundled fonts, Thai assets and runtime
         run: |
           set -euo pipefail
-          apk="papa_koreader-thai-#${GITHUB_RUN_NUMBER}.apk"
+          apk="${APK_NAME}"
           entries="$(unzip -Z1 "${apk}")"
           grep -Eq "^lib/${APK_ABI}/[^/]+[.]so$" <<< "${entries}"
           if grep -Eq '/lib(onnxruntime|thai|datrie)[^/]*[.]so$' <<< "${entries}"; then
@@ -147,5 +148,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          name: papa_koreader-thai-#${{ github.run_number }}-${{ matrix.arch }}
-          path: papa_koreader-thai-#${{ github.run_number }}.apk
+          name: papa_koreader-thai-#${{ github.run_number }}
+          path: ${{ env.APK_NAME }}
