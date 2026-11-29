@@ -8,6 +8,7 @@ describe("Alt Status Bar chapter title", function()
 
     it("uses the page number supplied by the page update, not a stale footer page", function()
         local requested_page
+        local assigned_title
         local listener = setmetatable({
             chapter_title = 1,
             base_alt_title = "Book title",
@@ -16,7 +17,7 @@ describe("Alt Status Bar chapter title", function()
                 configurable = { status_line = 0 },
                 setAltDocumentProp = function(_, key, value)
                     assert.are.equal("title", key)
-                    listener_title = value
+                    assigned_title = value
                 end,
             },
             view = { view_mode = "page", footer = { pageno = 3 } },
@@ -31,11 +32,6 @@ describe("Alt Status Bar chapter title", function()
             updateHeader = function() end,
         }, { __index = ReaderCoptListener })
 
-        local assigned_title
-        listener.document.setAltDocumentProp = function(_, key, value)
-            assert.are.equal("title", key)
-            assigned_title = value
-        end
         listener:updateChapterTitle(17)
         assert.are.equal(17, requested_page)
         assert.are.equal("Chapter 17", assigned_title)
@@ -51,6 +47,7 @@ describe("Alt Status Bar chapter title", function()
             document = {
                 configurable = { status_line = 0 },
                 setAltDocumentProp = function(_, key, value)
+                    assert.are.equal("title", key)
                     assigned_title = value
                 end,
             },
