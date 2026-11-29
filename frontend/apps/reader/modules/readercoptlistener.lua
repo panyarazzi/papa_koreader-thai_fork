@@ -35,8 +35,9 @@ function ReaderCoptListener:onReadSettings(config)
     self.battery = G_reader_settings:readSetting("cre_header_battery", 1)
     self.battery_percent = G_reader_settings:readSetting("cre_header_battery_percent", 0)
     self.chapter_marks = G_reader_settings:readSetting("cre_header_chapter_marks", 1)
+    self.chapter_title = G_reader_settings:readSetting("cre_header_chapter_title", 0)
 
-    self.document._document:setIntProperty("window.status.title", self.title)
+    self.document._document:setIntProperty("window.status.title", (self.title == 1 or self.chapter_title == 1) and 1 or 0)
     self.document._document:setIntProperty("window.status.author", self.author)
     self.document._document:setIntProperty("window.status.clock", self.clock)
     self.document._document:setIntProperty("window.status.pos.page.number", self.page_number)
@@ -81,13 +82,43 @@ function ReaderCoptListener:onReaderReady()
         local orig_prop_value = self.ui.doc_settings:readSetting(prop_key)
         local custom_prop_key = prop_key == "title" and "display_title" or prop_key
         local custom_prop_value = self.ui.doc_props[custom_prop_key]
+        if prop_key == "title" then
+            -- Keep the original book title so chapter mode can be disabled cleanly.
+            self.base_alt_title = custom_prop_value or orig_prop_value
+                or (self.document:getDocumentProps() or {}).title or ""
+        end
         if custom_prop_value ~= orig_prop_value then
             self.document:setAltDocumentProp(prop_key, custom_prop_value)
         end
     end
+    self.current_alt_title = self.base_alt_title
+    self:updateChapterTitle(self.view.footer and self.view.footer.pageno)
+end
+
+-- Show the TOC title for the page currently being rendered in the existing
+-- document-title slot. This keeps chapter text separate from page counters.
+function ReaderCoptListener:updateChapterTitle(pageno)
+    local title = self.base_alt_title or ""
+    if self.chapter_title == 1 and self.document.configurable.status_line == 0
+            and self.view.view_mode == "page" then
+        pageno = pageno or (self.view.footer and self.view.footer.pageno)
+        if pageno and self.ui.toc then
+            local chapter_title = self.ui.toc:getTocTitleByPage(pageno)
+            if chapter_title and chapter_title ~= "" then
+                title = chapter_title
+            end
+        end
+    end
+
+    if title ~= self.current_alt_title then
+        self.document:setAltDocumentProp("title", title)
+        self.current_alt_title = title
+        self:updateHeader()
+    end
 end
 
 function ReaderCoptListener:updatePageInfoOverride(pageno)
+    self:updateChapterTitle(pageno)
     if self.document.configurable.status_line ~= 0 or self.view.view_mode ~= "page" -- no alt status bar
         or not (self.page_info_override or next(self.additional_header_content)) -- no items to override
     then
@@ -221,7 +252,13 @@ function ReaderCoptListener:onBookMetadataChanged(prop_updated)
     local prop_key = prop_updated and prop_updated.metadata_key_updated
     if prop_key and self.document.prop_to_cre_prop[prop_key] then
         self.document:setAltDocumentProp(prop_key, prop_updated.doc_props[prop_key])
-        self:updateHeader()
+        if prop_key == "title" then
+            self.base_alt_title = self.ui.doc_props.display_title or self.ui.doc_props.title
+                or prop_updated.doc_props[prop_key] or self.base_alt_title
+            self:updateChapterTitle()
+        else
+            self:updateHeader()
+        end
     end
 end
 
@@ -403,7 +440,23 @@ function ReaderCoptListener:getAltStatusBarMenu()
                 end,
                 callback = function()
                     self.title = self.title == 0 and 1 or 0
-                    self:setAndSave("cre_header_title", "window.status.title", self.title)
+                    self.document._document:setIntProperty("window.status.title",
+                        (self.title == 1 or self.chapter_title == 1) and 1 or 0)
+                    G_reader_settings:saveSetting("cre_header_title", self.title)
+                    self:onUpdateHeader()
+                end,
+            },
+            {
+                text = _("Chapter title"),
+                checked_func = function()
+                    return self.chapter_title == 1
+                end,
+                callback = function()
+                    self.chapter_title = self.chapter_title == 0 and 1 or 0
+                    G_reader_settings:saveSetting("cre_header_chapter_title", self.chapter_title)
+                    self.document._document:setIntProperty("window.status.title",
+                        (self.title == 1 or self.chapter_title == 1) and 1 or 0)
+                    self:onUpdateHeader()
                 end,
             },
             {

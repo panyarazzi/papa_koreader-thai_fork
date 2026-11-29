@@ -61,6 +61,14 @@ jobs:
       - name: Fetch thirdparty
         run: make TARGET= fetchthirdparty
 
+      - name: Apply Alt Status Bar top offset
+        run: |
+          set -euo pipefail
+          crengine_dir="base/thirdparty/kpvcrlib/crengine"
+          test -f "${crengine_dir}/crengine/src/lvdocview.cpp"
+          git -C "${crengine_dir}" apply --check "$GITHUB_WORKSPACE/patches/crengine-alt-status-top-offset.patch"
+          git -C "${crengine_dir}" apply "$GITHUB_WORKSPACE/patches/crengine-alt-status-top-offset.patch"
+
       - name: Test Thai fiction word breaks
         if: matrix.arch == 'arm64'
         working-directory: base/thirdparty/kpvcrlib/crengine
