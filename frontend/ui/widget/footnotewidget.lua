@@ -275,9 +275,9 @@ function FootnoteWidget:init()
     end
     font_css = font_css .. book_font_css
     if book_font_css ~= "" then
-        font_css = font_css .. "\\nbody { font-family: 'KOReaderFootnoteFont'; line-height: 1.2 !important; }\\n"
+        font_css = font_css .. "\\nbody, body * { font-family: 'KOReaderFootnoteFont' !important; } body { line-height: 1.2 !important; }\\n"
     else
-        font_css = font_css .. "\\nbody { font-family: 'KOReaderSarabun'; line-height: 1.2 !important; }\\n"
+        font_css = font_css .. "\\nbody, body * { font-family: 'KOReaderSarabun' !important; } body { line-height: 1.2 !important; }\\n"
     end
 
     local text_align_css = ""
