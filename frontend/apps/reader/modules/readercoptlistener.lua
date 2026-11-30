@@ -39,7 +39,7 @@ function ReaderCoptListener:onReadSettings(config)
 
     self.document._document:setIntProperty("window.status.title", (self.title == 1 or self.chapter_title == 1) and 1 or 0)
     self.document._document:setIntProperty("window.status.author", self.author)
-    self.document._document:setIntProperty("window.status.clock", self.clock)
+    self.document._document:setIntProperty("window.status.clock", 0)
     self.document._document:setIntProperty("window.status.pos.page.number", self.page_number)
     self.document._document:setIntProperty("window.status.pos.page.count", self.page_count)
     self.document._document:setIntProperty("crengine.page.header.chapter.marks", self.chapter_marks)
@@ -53,7 +53,7 @@ function ReaderCoptListener:onReadSettings(config)
     -- We will build the top status bar page info string ourselves,
     -- if we have to display any chunk of it
     self.page_info_override = self.page_number == 1 or self.page_count == 1 or self.reading_percent == 1
-        or (self.battery == 1 and self.battery_percent == 1) -- don't forget a sole battery
+        or self.clock == 1 or (self.battery == 1 and self.battery_percent == 1) -- include clock and a sole battery
     self.document:setPageInfoOverride("") -- an empty string lets crengine display its own page info
 
     self:onTimeFormatChanged()
@@ -71,6 +71,7 @@ function ReaderCoptListener:onReadSettings(config)
             local new_battery_level = self.ui.rolling:updateBatteryState()
             if self.clock == 1 or (self.battery == 1 and new_battery_level ~= self.old_battery_level) then
                 self.old_battery_level = new_battery_level
+                self:updatePageInfoOverride()
                 self:updateHeader()
             end
         end
@@ -175,57 +176,47 @@ function ReaderCoptListener:updatePageInfoOverride(pageno)
         end
     end
 
-    local page_info = ""
+    local status_items = {}
     if self.page_number == 1 or self.page_count == 1 then
-        page_info = page_info .. page_pre
+        local page_item = page_pre
         if self.page_number == 1 then
-            page_info = page_info .. page_number
-            if self.page_count == 1 then
-                page_info = page_info .. page_sep
-            end
+            page_item = page_item .. page_number
+            if self.page_count == 1 then page_item = page_item .. page_sep end
         end
-        if self.page_count == 1 then
-            page_info = page_info .. page_count
-        end
-        page_info = page_info .. page_post
-        if self.reading_percent == 1 then
-            page_info = page_info .. "  " -- (double space as done by crengine's own drawing)
-        end
+        if self.page_count == 1 then page_item = page_item .. page_count end
+        page_item = page_item .. page_post
+        if page_item ~= "" then table.insert(status_items, page_item) end
     end
     if self.reading_percent == 1 then
-        page_info = page_info .. percentage_pre .. percentage_fmt:format(percentage*100) .. percentage_post
+        table.insert(status_items, percentage_pre .. percentage_fmt:format(percentage*100) .. percentage_post)
     end
-
-    if self.battery == 1 and self.battery_percent == 1 then -- append battery percentage
+    if self.clock == 1 then
+        local clock_format = G_reader_settings:isTrue("twelve_hour_clock") and "%I:%M" or "%H:%M"
+        table.insert(status_items, os.date(clock_format))
+    end
+    local has_battery_percentage = false
+    if self.battery == 1 and self.battery_percent == 1 then
         local batt_pre = "["
-        local batt_post = "]"
         local batt_val = nil
         if Device:hasBattery() then
             local powerd = Device:getPowerDevice()
             local batt_lvl = powerd:getCapacity()
-
             if Device:hasAuxBattery() and powerd:isAuxBatteryConnected() then
                 local aux_batt_lvl = powerd:getAuxCapacity()
-                if powerd:isAuxCharging() then
-                    batt_pre = "[\u{21AF}" -- ↯-symbol
-                end
-                -- Sum both batteries for the actual text
+                if powerd:isAuxCharging() then batt_pre = "[↯" end
                 batt_lvl = batt_lvl + aux_batt_lvl
-            else
-                if powerd:isCharging() then
-                    batt_pre = "[\u{21AF}" -- ↯-symbol
-                end
+            elseif powerd:isCharging() then
+                batt_pre = "[↯"
             end
             batt_val = string.format("%2d%%", batt_lvl)
         end
-
         if batt_val then
-            local battery_info = "  " .. batt_pre .. batt_val .. batt_post
-            --                     ^--- (double space as done by crengine's own drawing)
-            page_info = page_info .. battery_info
+            table.insert(status_items, batt_pre .. batt_val .. "]")
+            has_battery_percentage = true
         end
     end
-
+    local page_info = table.concat(status_items, " • ")
+    if has_battery_percentage then page_info = page_info .. "•" end
     if not self.page_info_override and additional_content ~= "" then
         -- force showing additional content when other overridden items are disabled
         self.document._document:setIntProperty("window.status.pos.page.number", 1)
@@ -278,7 +269,9 @@ end
 ReaderCoptListener.onNotCharging = ReaderCoptListener.onCharging
 
 function ReaderCoptListener:onTimeFormatChanged()
+    self.document._document:setIntProperty("window.status.clock", 0)
     self.document._document:setIntProperty("window.status.clock.12hours", G_reader_settings:isTrue("twelve_hour_clock") and 1 or 0)
+    if self.page_info_override ~= nil then self:updatePageInfoOverride() end
 end
 
 function ReaderCoptListener:shouldHeaderBeRepainted()
