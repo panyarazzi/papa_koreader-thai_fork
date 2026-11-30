@@ -120,7 +120,7 @@ local FootnoteWidget = InputContainer:extend{
     html = nil,
     css = nil,
     -- font_face can't really be overridden, it needs to be known by MuPDF
-    font_face = "Noto Sans",
+    font_face = "Sarabun",
     -- For the doc_* values, we expect to be provided with the real
     -- (already scaled) sizes in screen pixels
     doc_font_size = Screen:scaleBySize(18),
@@ -235,37 +235,49 @@ function FootnoteWidget:init()
         font_size = self.doc_font_size + (G_reader_settings:readSetting("footnote_popup_relative_font_size") or -2)
     end
 
+    local cre = require("document/credocument"):engineInit()
     local font_css = ""
-    if G_reader_settings:isTrue("footnote_popup_use_book_font") then
-        local cre = require("document/credocument"):engineInit()
-        -- Note: we can't provide any base weight (as supported by crengine), as MuPDF
-        -- will use the bold font for anything with a weight > 400. We can only use the
-        -- font as-is, without its natural weight tweaked.
+
+    -- Always provide Sarabun as the popup's reliable fallback. MuPDF does not
+    -- automatically use KOReader's UI font map, so it needs an explicit @font-face.
+    local seen_sarabun_path = {}
+    for i=1, 4 do
+        local bold = i >= 3
+        local italic = i == 2 or i == 4
+        local font_path = cre.getFontFaceFilenameAndFaceIndex("Sarabun", bold, italic)
+        if font_path and not seen_sarabun_path[font_path] then
+            seen_sarabun_path[font_path] = true
+            font_css = font_css .. T("\\n@font-face { font-family: 'KOReaderSarabun'; src: url('%1')%2%3}",
+                        font_path,
+                        bold and "; font-weight: bold" or "",
+                        italic and "; font-style: italic" or "")
+        end
+    end
+
+    -- Keep the optional book-font behavior, but only use it when CREngine can
+    -- resolve the requested face. Otherwise the explicit Sarabun fallback above
+    -- remains active instead of MuPDF choosing Droid Sans/serif by itself.
+    local book_font_css = ""
+    if G_reader_settings:isTrue("footnote_popup_use_book_font") and self.doc_font_name then
         local seen_font_path = {}
         for i=1, 4 do
             local bold = i >= 3
-            local italic = i == 2 or i ==4
-            -- We assume the font is not from a collection, and ignore the index.
+            local italic = i == 2 or i == 4
             local font_path = cre.getFontFaceFilenameAndFaceIndex(self.doc_font_name, bold, italic)
-            -- crengine returns the regular filename when requesting a bold that
-            -- it has synthesized; but MuPDF would consider it as real bold and
-            -- would use it as-is: by not providing the fake bold font file path,
-            -- we let MuPDF itself synthesize the bold (and also italic if none
-            -- provided). So, keep track of what's been seen and used.
             if font_path and not seen_font_path[font_path] then
                 seen_font_path[font_path] = true
-                font_css = font_css .. T("\n@font-face { font-family: 'KOReaderFootnoteFont'; src: url('%1')%2%3}",
+                book_font_css = book_font_css .. T("\\n@font-face { font-family: 'KOReaderFootnoteFont'; src: url('%1')%2%3}",
                             font_path,
                             bold and "; font-weight: bold" or "",
                             italic and "; font-style: italic" or "")
             end
         end
-        if font_css ~= "" then
-            -- If not using our standard font, override "line-height:1.3" (which is fine
-            -- with Noto Sans) to use something smaller (looks like MuPDF's default is 1.2
-            -- and we can't make it use the font natural line height...)
-            font_css = font_css .. "\nbody { font-family: 'KOReaderFootnoteFont'; line-height: 1.2 !important; }\n"
-        end
+    end
+    font_css = font_css .. book_font_css
+    if book_font_css ~= "" then
+        font_css = font_css .. "\\nbody { font-family: 'KOReaderFootnoteFont'; line-height: 1.2 !important; }\\n"
+    else
+        font_css = font_css .. "\\nbody { font-family: 'KOReaderSarabun'; line-height: 1.2 !important; }\\n"
     end
 
     local text_align_css = ""
