@@ -47,8 +47,9 @@ function ReaderCoptListener:onReadSettings(config)
     self.document._document:setIntProperty("window.status.battery.percent", self.battery_percent)
     self.document._document:setIntProperty("window.status.pos.percent", self.reading_percent)
 
-    -- Keep the Alt Status Bar visually distinct with the bundled Sarabun Medium face.
-    self.document:setHeaderFont("Sarabun Medium")
+    -- Use the bundled Sarabun Bold face for a clearly legible Alt Status Bar.
+    -- This is a CRE status-face choice only; EPUB body font/CSS remains book-controlled.
+    self.document:setHeaderFont("Sarabun Bold")
 
     -- We will build the top status bar page info string ourselves,
     -- if we have to display any chunk of it
