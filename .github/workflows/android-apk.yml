@@ -58,6 +58,15 @@ jobs:
       - name: Fetch thirdparty
         run: make TARGET= fetchthirdparty
 
+      - name: Release Android Activity frontlight override
+        run: |
+          set -euo pipefail
+          launcher_dir="platform/android/luajit-launcher"
+          launcher_file="${launcher_dir}/app/src/main/java/org/koreader/launcher/device/lights/GenericController.kt"
+          test -f "${launcher_file}"
+          git -C "${launcher_dir}" apply --check "$GITHUB_WORKSPACE/patches/android-frontlight-release.patch"
+          git -C "${launcher_dir}" apply "$GITHUB_WORKSPACE/patches/android-frontlight-release.patch"
+
       - name: Apply Alt Status Bar top offset
         run: |
           set -euo pipefail
