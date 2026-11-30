@@ -77,6 +77,28 @@ function AndroidPowerD:frontlightWarmthHW()
     return android.getScreenWarmth() * self.warm_diff
 end
 
+-- Block every public KOReader control path while the device owns its light.
+-- Hardware buttons and firmware remain free to change the physical light state.
+function AndroidPowerD:setIntensity(intensity, no_broadcast)
+    if self.use_device_frontlight then return false end
+    return BasePowerD.setIntensity(self, intensity, no_broadcast)
+end
+
+function AndroidPowerD:setWarmth(warmth, force_setting)
+    if self.use_device_frontlight then return false end
+    return BasePowerD.setWarmth(self, warmth, force_setting)
+end
+
+function AndroidPowerD:turnOnFrontlight(done_callback)
+    if self.use_device_frontlight then return false end
+    return BasePowerD.turnOnFrontlight(self, done_callback)
+end
+
+function AndroidPowerD:turnOffFrontlight(done_callback)
+    if self.use_device_frontlight then return false end
+    return BasePowerD.turnOffFrontlight(self, done_callback)
+end
+
 function AndroidPowerD:setDeviceFrontlightMode(enabled)
     enabled = not not enabled
     if enabled == self.use_device_frontlight then return false end
