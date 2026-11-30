@@ -1,0 +1,13 @@
+diff --git a/app/src/main/java/org/koreader/launcher/device/lights/GenericController.kt b/app/src/main/java/org/koreader/launcher/device/lights/GenericController.kt
+index bf90c48..bf90c48 100644
+--- a/app/src/main/java/org/koreader/launcher/device/lights/GenericController.kt
++++ b/app/src/main/java/org/koreader/launcher/device/lights/GenericController.kt
+@@ -43,6 +43,7 @@ class GenericController : LightsInterface {
+     // Values between 0 and BRIGHTNESS_MIN are gracefully ignored.
+     override fun setBrightness(activity: Activity, brightness: Int) {
+         Log.v(TAG, "Setting brightness to $brightness")
+         val level: Float? = when (brightness) {
++            -1 -> -1.0f // BRIGHTNESS_OVERRIDE_NONE: release the Activity window override
+             0 -> 0.0f
+             else -> {
+                 if ((brightness < BRIGHTNESS_MIN || brightness > BRIGHTNESS_MAX))
