@@ -133,27 +133,30 @@ function FrontLightWidget:layout()
     local fl_group_below = HorizontalGroup:new{ align = "center" }
     local main_group = VerticalGroup:new{ align = "center" }
 
-    self.use_device_frontlight = self.powerd.use_device_frontlight
-    self.device_mode_checkbox = CheckButton:new{
-        text = _("Use device front light"),
-        checked = self.use_device_frontlight,
-        parent = main_group,
-        width = self.inner_width,
-        callback = function()
-            local enabled = self.device_mode_checkbox.checked
-            if self.powerd:setDeviceFrontlightMode(enabled) then
-                self.use_device_frontlight = enabled
-                self.fl.cur = self.powerd:frontlightIntensity()
-                if self.has_nl then
-                    self.nl.cur = self.powerd:toNativeWarmth(self.powerd:frontlightWarmth())
+    self.has_device_frontlight_mode = Device.isAndroid and Device:isAndroid()
+    self.use_device_frontlight = self.has_device_frontlight_mode and self.powerd.use_device_frontlight or false
+    if self.has_device_frontlight_mode then
+        self.device_mode_checkbox = CheckButton:new{
+            text = _("Use device front light"),
+            checked = self.use_device_frontlight,
+            parent = main_group,
+            width = self.inner_width,
+            callback = function()
+                local enabled = self.device_mode_checkbox.checked
+                if self.powerd:setDeviceFrontlightMode(enabled) then
+                    self.use_device_frontlight = enabled
+                    self.fl.cur = self.powerd:frontlightIntensity()
+                    if self.has_nl then
+                        self.nl.cur = self.powerd:toNativeWarmth(self.powerd:frontlightWarmth())
+                    end
+                    self:layout()
+                    self:update()
                 end
-                self:layout()
-                self:update()
-            end
-        end,
-    }
-    table.insert(main_group, self.device_mode_checkbox)
-    table.insert(main_group, VerticalSpan:new{ width = self.span })
+            end,
+        }
+        table.insert(main_group, self.device_mode_checkbox)
+        table.insert(main_group, VerticalSpan:new{ width = self.span })
+    end
 
     if self.use_device_frontlight then
         table.insert(main_group, TextBoxWidget:new{
