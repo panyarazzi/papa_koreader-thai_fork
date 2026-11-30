@@ -48,7 +48,7 @@ function ReaderCoptListener:onReadSettings(config)
     self.document._document:setIntProperty("window.status.pos.percent", self.reading_percent)
 
     -- Keep the Alt Status Bar visually distinct with the bundled Sarabun Medium face.
-    self.document._document:setStringProperty("crengine.page.header.font.face", "Sarabun Medium")
+    self.document:setHeaderFont("Sarabun Medium")
 
     -- We will build the top status bar page info string ourselves,
     -- if we have to display any chunk of it
@@ -588,7 +588,7 @@ function ReaderCoptListener:getAltStatusBarMenu()
                     local size_spinner = SpinWidget:new{
                         value = start_size,
                         value_min = 8,
-                        value_max = 36,
+                        value_max = 50,
                         default_value = 14,
                         keep_shown_on_apply = true,
                         title_text =  _("Size of top status bar"),
