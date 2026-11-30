@@ -109,7 +109,9 @@ function AndroidPowerD:setDeviceFrontlightMode(enabled)
         -- even when KOReader's cached on/off state says the light is already off:
         -- the Android brightness scale can round a near-minimum value to "off"
         -- while the window still retains a faint non-zero brightness.
-        android.setScreenBrightness(self.fl_min)
+        -- -1 maps to Android BRIGHTNESS_OVERRIDE_NONE: release the Activity
+        -- window override so firmware/system controls regain brightness ownership.
+        android.setScreenBrightness(-1)
         if self.device:hasNaturalLight() and android.hasStandaloneWarmth() then
             android.setScreenWarmth(self.fl_warmth_min)
         end
