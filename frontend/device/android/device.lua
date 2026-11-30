@@ -526,6 +526,11 @@ function Device:showLightDialog()
 end
 
 function Device:_showLightDialog()
+    -- In device-owned mode, do not open KOReader's light dialog: it reads and
+    -- writes the same Android brightness/warmth APIs that we intentionally avoid.
+    if self.powerd and self.powerd.use_device_frontlight then
+        return
+    end
     local title = android.isEink() and _("Frontlight settings") or _("Light settings")
     android.lights.showDialog(title, _("Brightness"), _("Warmth"), _("OK"), _("Cancel"))
 
