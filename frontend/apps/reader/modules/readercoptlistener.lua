@@ -383,7 +383,7 @@ end
 
 function ReaderCoptListener:onUpdateHeader()
     self.page_info_override = self.page_number == 1 or self.page_count == 1 or self.reading_percent == 1
-        or (self.battery == 1 and self.battery_percent == 1) -- don't forget a sole battery
+        or self.clock == 1 or (self.battery == 1 and self.battery_percent == 1) -- include clock and a sole battery
 
     self:updatePageInfoOverride()
     -- Have crengine redraw it (even if hidden by the menu at this time)
@@ -470,7 +470,9 @@ function ReaderCoptListener:getAltStatusBarMenu()
                 end,
                 callback = function()
                     self.clock = self.clock == 0 and 1 or 0
-                    self:setAndSave("cre_header_clock", "window.status.clock", self.clock)
+                    G_reader_settings:saveSetting("cre_header_clock", self.clock)
+                    self.document._document:setIntProperty("window.status.clock", 0)
+                    self:onUpdateHeader()
                 end,
             },
             {
