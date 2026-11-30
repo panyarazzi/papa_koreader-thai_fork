@@ -104,15 +104,29 @@ function AndroidPowerD:setDeviceFrontlightMode(enabled)
     if enabled == self.use_device_frontlight then return false end
 
     if enabled then
-        -- Hand control back to the device without reading or writing any light state.
+        -- We are still in app-owned mode here. Explicitly release any residual
+        -- app brightness override before handing control to the device. Do this
+        -- even when KOReader's cached on/off state says the light is already off:
+        -- the Android brightness scale can round a near-minimum value to "off"
+        -- while the window still retains a faint non-zero brightness.
+        android.setScreenBrightness(self.fl_min)
+        if self.device:hasNaturalLight() and android.hasStandaloneWarmth() then
+            android.setScreenWarmth(self.fl_warmth_min)
+        end
+
         self.use_device_frontlight = true
         G_reader_settings:saveSetting("android_use_device_frontlight", true)
         self.fl_intensity = self.fl_min
         self.is_fl_on = false
+        self.fl_was_on = false
     else
+        -- Persist ownership first: init() reads this setting to decide whether
+        -- it may query Android's current brightness/warmth ranges.
+        G_reader_settings:saveSetting("android_use_device_frontlight", false)
+        self.use_device_frontlight = false
+
         -- Re-acquire ownership by adopting the current hardware state only.
         -- init(true) reads current ranges but deliberately does not restore saved warmth.
-        self.use_device_frontlight = false
         self:init(true)
         self.fl_intensity = self:frontlightIntensityHW()
         self:_decideFrontlightState()
@@ -120,7 +134,6 @@ function AndroidPowerD:setDeviceFrontlightMode(enabled)
             self.fl_warmth = self:frontlightWarmthHW()
         end
         self:updateResumeFrontlightState()
-        G_reader_settings:saveSetting("android_use_device_frontlight", false)
     end
 
     self:stateChanged()
