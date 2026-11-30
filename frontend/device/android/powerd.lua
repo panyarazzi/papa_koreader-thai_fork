@@ -7,10 +7,14 @@ local AndroidPowerD = BasePowerD:new{
 }
 
 function AndroidPowerD:frontlightIntensityHW()
+    if self.use_device_frontlight then
+        return self.fl_min
+    end
     return math.floor(android.getScreenBrightness() / self.bright_diff * self.fl_max)
 end
 
 function AndroidPowerD:setIntensityHW(intensity)
+    if self.use_device_frontlight then return end
     -- If the frontlight switch was off, turn it on.
     android.enableFrontlightSwitch()
 
@@ -19,7 +23,18 @@ function AndroidPowerD:setIntensityHW(intensity)
     self:_decideFrontlightState()
 end
 
-function AndroidPowerD:init()
+function AndroidPowerD:init(skip_warmth_restore)
+    self.use_device_frontlight = G_reader_settings:isTrue("android_use_device_frontlight")
+    if self.use_device_frontlight then
+        -- In device-owned mode, do not even query Android's light state or ranges.
+        -- The physical device/firmware remains the sole owner of brightness and warmth.
+        self.fl_warmth_min = 0
+        self.fl_warmth_max = 100
+        self.warm_diff = 100
+        self.fl_warmth = G_reader_settings:readSetting("frontlight_warmth") or 0
+        return
+    end
+
     local min_bright = android.getScreenMinBrightness()
     self.bright_diff = android.getScreenMaxBrightness() - min_bright
 
@@ -39,7 +54,11 @@ function AndroidPowerD:init()
         self.warmth_scale = 100 / self.fl_warmth_max
 
         local warmth = G_reader_settings:readSetting("frontlight_warmth")
-        if warmth then
+        if skip_warmth_restore then
+            -- Switching ownership must adopt the current device value, not restore
+            -- an older KOReader value and unexpectedly change the light.
+            self.fl_warmth = self:frontlightWarmthHW()
+        elseif warmth then
             self.fl_warmth = warmth
             self:setWarmth(warmth, true)
         end
@@ -47,11 +66,43 @@ function AndroidPowerD:init()
 end
 
 function AndroidPowerD:setWarmthHW(warmth)
+    if self.use_device_frontlight then return end
     android.setScreenWarmth(warmth)
 end
 
 function AndroidPowerD:frontlightWarmthHW()
+    if self.use_device_frontlight then
+        return G_reader_settings:readSetting("frontlight_warmth") or 0
+    end
     return android.getScreenWarmth() * self.warm_diff
+end
+
+function AndroidPowerD:setDeviceFrontlightMode(enabled)
+    enabled = not not enabled
+    if enabled == self.use_device_frontlight then return false end
+
+    if enabled then
+        -- Hand control back to the device without reading or writing any light state.
+        self.use_device_frontlight = true
+        G_reader_settings:saveSetting("android_use_device_frontlight", true)
+        self.fl_intensity = self.fl_min
+        self.is_fl_on = false
+    else
+        -- Re-acquire ownership by adopting the current hardware state only.
+        -- init(true) reads current ranges but deliberately does not restore saved warmth.
+        self.use_device_frontlight = false
+        self:init(true)
+        self.fl_intensity = self:frontlightIntensityHW()
+        self:_decideFrontlightState()
+        if self.device:hasNaturalLight() then
+            self.fl_warmth = self:frontlightWarmthHW()
+        end
+        self:updateResumeFrontlightState()
+        G_reader_settings:saveSetting("android_use_device_frontlight", false)
+    end
+
+    self:stateChanged()
+    return true
 end
 
 function AndroidPowerD:getCapacityHW()
@@ -63,6 +114,7 @@ function AndroidPowerD:isChargingHW()
 end
 
 function AndroidPowerD:turnOffFrontlightHW()
+    if self.use_device_frontlight then return false end
     if not self:isFrontlightOnHW() then
         return
     end
@@ -74,6 +126,7 @@ function AndroidPowerD:turnOffFrontlightHW()
 end
 
 function AndroidPowerD:turnOnFrontlightHW(done_callback)
+    if self.use_device_frontlight then return false end
     if self:isFrontlightOn() and self:isFrontlightOnHW() then
         return
     end
