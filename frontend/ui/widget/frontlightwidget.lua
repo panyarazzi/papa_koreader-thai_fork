@@ -1,5 +1,6 @@
 local Blitbuffer = require("ffi/blitbuffer")
 local Button = require("ui/widget/button")
+local CheckButton = require("ui/widget/checkbutton")
 local ButtonProgressWidget = require("ui/widget/buttonprogresswidget")
 local CenterContainer = require("ui/widget/container/centercontainer")
 local Device = require("device")
@@ -14,6 +15,7 @@ local Math = require("optmath")
 local NaturalLight = require("ui/widget/naturallightwidget")
 local ProgressWidget = require("ui/widget/progresswidget")
 local Size = require("ui/size")
+local TextBoxWidget = require("ui/widget/textboxwidget")
 local TextWidget = require("ui/widget/textwidget")
 local TitleBar = require("ui/widget/titlebar")
 local UIManager = require("ui/uimanager")
@@ -131,244 +133,276 @@ function FrontLightWidget:layout()
     local fl_group_below = HorizontalGroup:new{ align = "center" }
     local main_group = VerticalGroup:new{ align = "center" }
 
-    local ticks = {}
-    for i = 1, self.fl.steps - 2 do
-        table.insert(ticks, i * self.fl.stride)
-    end
-
-    self.fl_progress = ProgressWidget:new{
+    self.use_device_frontlight = self.powerd.use_device_frontlight
+    self.device_mode_checkbox = CheckButton:new{
+        text = _("Use device front light"),
+        checked = self.use_device_frontlight,
+        parent = main_group,
         width = self.inner_width,
-        height = Size.item.height_big,
-        percentage = self.fl.cur / self.fl.max,
-        ticks = ticks,
-        tick_width = Screen:scaleBySize(0.5),
-        last = self.fl.max,
-    }
-    local fl_header = TextWidget:new{
-        text = _("Brightness"),
-        face = self.medium_font_face,
-        bold = true,
-        max_width = self.inner_width,
-    }
-    self.fl_minus = Button:new{
-        text = "−",
-        enabled = self.fl.cur ~= self.fl.min,
-        width = self.button_width,
-        show_parent = self,
         callback = function()
-            self:setBrightness(self.fl.cur - 1)
+            local enabled = self.device_mode_checkbox.checked
+            if self.powerd:setDeviceFrontlightMode(enabled) then
+                self.use_device_frontlight = enabled
+                self.fl.cur = self.powerd:frontlightIntensity()
+                if self.has_nl then
+                    self.nl.cur = self.powerd:toNativeWarmth(self.powerd:frontlightWarmth())
+                end
+                self:layout()
+                self:update()
+            end
         end,
     }
-    self.fl_plus = Button:new{
-        text = "＋",
-        enabled = self.fl.cur ~= self.fl.max,
-        width = self.button_width,
-        show_parent = self,
-        callback = function()
-            self:setBrightness(self.fl.cur + 1)
-        end,
-    }
-    self.fl_level = TextWidget:new{
-        text = tostring(self.fl.cur),
-        face = self.medium_font_face,
-        max_width = self.inner_width - 2*self.button_width,
-    }
-    local fl_level_container = CenterContainer:new{
-        dimen = Geom:new{
-            w = self.fl_level.max_width,
-            h = self.fl_level:getSize().h
-        },
-        self.fl_level,
-    }
-    local fl_min = Button:new{
-        text = C_("Extrema", "Min"),
-        enabled = true,
-        width = self.button_width,
-        show_parent = self,
-        callback = function()
-            self:setBrightness(self.fl.min + 1)
-        end, -- min is 1 (We use 0 to mean "toggle")
-    }
-    local fl_max = Button:new{
-        text = C_("Extrema", "Max"),
-        enabled = true,
-        width = self.button_width,
-        show_parent = self,
-        callback = function()
-            self:setBrightness(self.fl.max)
-        end,
-    }
-    local fl_toggle = Button:new{
-        text = _("Toggle"),
-        enabled = true,
-        width = self.button_width,
-        show_parent = self,
-        callback = function()
-            self:setBrightness(self.fl.min)
-        end,
-    }
-    local fl_spacer = HorizontalSpan:new{
-        width = math.floor((self.inner_width - 3 * self.button_width) / 2)
-    }
-    local fl_buttons_above = HorizontalGroup:new{
-        align = "center",
-        self.fl_minus,
-        fl_level_container,
-        self.fl_plus,
-    }
-    self.layout[1] = {self.fl_minus, self.fl_plus}
-    local fl_buttons_below = HorizontalGroup:new{
-        align = "center",
-        fl_min,
-        fl_spacer,
-        fl_toggle,
-        fl_spacer,
-        fl_max,
-    }
-    self.layout[2] = {fl_min, fl_toggle, fl_max}
+    table.insert(main_group, self.device_mode_checkbox)
+    table.insert(main_group, VerticalSpan:new{ width = self.span })
 
-    if self.has_nl then
-        -- Only insert a "Brightness" caption if we also add the full set of warmth widgets below,
-        -- otherwise, it's implied by the title bar ;).
-        table.insert(main_group, fl_header)
-    end
-    table.insert(fl_group_above, fl_buttons_above)
-    table.insert(fl_group_below, fl_buttons_below)
-    table.insert(main_group, fl_padding_span)
-    table.insert(main_group, fl_group_above)
-    table.insert(main_group, fl_padding_span)
-    table.insert(main_group, self.fl_progress)
-    table.insert(main_group, fl_padding_span)
-    table.insert(main_group, fl_group_below)
-    table.insert(main_group, fl_padding_span)
-
-    -- Warmth
-    if self.has_nl then
-        -- Smaller spans, as ButtonProgressWidget appears to be ever so slightly taller than ProgressWidget ;).
-        local nl_padding_span = VerticalSpan:new{ width = self.span }
-        local nl_group_above = HorizontalGroup:new{ align = "center" }
-        local nl_group_below = HorizontalGroup:new{ align = "center" }
-
-        self.nl_progress = ButtonProgressWidget:new{
+    if self.use_device_frontlight then
+        table.insert(main_group, TextBoxWidget:new{
+            text = _("The device controls its own front light. Brightness and warmth controls are unavailable in this mode."),
             width = self.inner_width,
-            font_size = 20, -- match Button's default
-            padding = 0,
-            thin_grey_style = false,
-            num_buttons = self.nl.steps - 1, -- no button for step 0
-            position = math.floor(self.nl.cur / self.nl.stride),
-            default_position = math.floor(self.nl.cur / self.nl.stride),
-            callback = function(i)
-                self:setWarmth(Math.round(i * self.nl.stride), false)
-            end,
-            show_parent = self,
-            enabled = true,
+            face = self.medium_font_face,
+        })
+    else
+        local ticks = {}
+        for i = 1, self.fl.steps - 2 do
+            table.insert(ticks, i * self.fl.stride)
+        end
+    
+        self.fl_progress = ProgressWidget:new{
+            width = self.inner_width,
+            height = Size.item.height_big,
+            percentage = self.fl.cur / self.fl.max,
+            ticks = ticks,
+            tick_width = Screen:scaleBySize(0.5),
+            last = self.fl.max,
         }
-        -- We want a wider gap between the two sets of widgets
-        local nl_span = VerticalSpan:new{ width = Size.span.vertical_large * 4 }
-        local nl_header = TextWidget:new{
-            text = _("Warmth"),
+        local fl_header = TextWidget:new{
+            text = _("Brightness"),
             face = self.medium_font_face,
             bold = true,
             max_width = self.inner_width,
         }
-        self.nl_minus = Button:new{
+        self.fl_minus = Button:new{
             text = "−",
-            enabled = self.nl.cur ~= self.nl.min,
+            enabled = self.fl.cur ~= self.fl.min,
             width = self.button_width,
             show_parent = self,
             callback = function()
-                self:setWarmth(self.nl.cur - 1, true) end,
+                self:setBrightness(self.fl.cur - 1)
+            end,
         }
-        self.nl_plus = Button:new{
+        self.fl_plus = Button:new{
             text = "＋",
-            enabled = self.nl.cur ~= self.nl.max,
+            enabled = self.fl.cur ~= self.fl.max,
             width = self.button_width,
             show_parent = self,
             callback = function()
-                self:setWarmth(self.nl.cur + 1, true) end,
+                self:setBrightness(self.fl.cur + 1)
+            end,
         }
-        self.nl_level = TextWidget:new{
-            text = tostring(self.nl.cur),
+        self.fl_level = TextWidget:new{
+            text = tostring(self.fl.cur),
             face = self.medium_font_face,
             max_width = self.inner_width - 2*self.button_width,
         }
-        local nl_level_container = CenterContainer:new{
+        local fl_level_container = CenterContainer:new{
             dimen = Geom:new{
-                w = self.nl_level.max_width,
-                h = self.nl_level:getSize().h
+                w = self.fl_level.max_width,
+                h = self.fl_level:getSize().h
             },
-            self.nl_level,
+            self.fl_level,
         }
-        local nl_min = Button:new{
+        local fl_min = Button:new{
             text = C_("Extrema", "Min"),
             enabled = true,
             width = self.button_width,
             show_parent = self,
             callback = function()
-                self:setWarmth(self.nl.min, true)
-            end,
+                self:setBrightness(self.fl.min + 1)
+            end, -- min is 1 (We use 0 to mean "toggle")
         }
-        local nl_max = Button:new{
+        local fl_max = Button:new{
             text = C_("Extrema", "Max"),
             enabled = true,
             width = self.button_width,
             show_parent = self,
             callback = function()
-                self:setWarmth(self.nl.max, true)
+                self:setBrightness(self.fl.max)
             end,
         }
-        local nl_setup
-        local nl_spacer_width
-        -- Aura One R/G/B widget
-        if not self.has_nl_mixer and not self.has_nl_api then
-            nl_setup =  Button:new{
-                text = _("Configure"),
+        local fl_toggle = Button:new{
+            text = _("Toggle"),
+            enabled = true,
+            width = self.button_width,
+            show_parent = self,
+            callback = function()
+                self:setBrightness(self.fl.min)
+            end,
+        }
+        local fl_spacer = HorizontalSpan:new{
+            width = math.floor((self.inner_width - 3 * self.button_width) / 2)
+        }
+        local fl_buttons_above = HorizontalGroup:new{
+            align = "center",
+            self.fl_minus,
+            fl_level_container,
+            self.fl_plus,
+        }
+        self.layout[1] = {self.fl_minus, self.fl_plus}
+        local fl_buttons_below = HorizontalGroup:new{
+            align = "center",
+            fl_min,
+            fl_spacer,
+            fl_toggle,
+            fl_spacer,
+            fl_max,
+        }
+        self.layout[2] = {fl_min, fl_toggle, fl_max}
+    
+        if self.has_nl then
+            -- Only insert a "Brightness" caption if we also add the full set of warmth widgets below,
+            -- otherwise, it's implied by the title bar ;).
+            table.insert(main_group, fl_header)
+        end
+        table.insert(fl_group_above, fl_buttons_above)
+        table.insert(fl_group_below, fl_buttons_below)
+        table.insert(main_group, fl_padding_span)
+        table.insert(main_group, fl_group_above)
+        table.insert(main_group, fl_padding_span)
+        table.insert(main_group, self.fl_progress)
+        table.insert(main_group, fl_padding_span)
+        table.insert(main_group, fl_group_below)
+        table.insert(main_group, fl_padding_span)
+    
+        -- Warmth
+        if self.has_nl then
+            -- Smaller spans, as ButtonProgressWidget appears to be ever so slightly taller than ProgressWidget ;).
+            local nl_padding_span = VerticalSpan:new{ width = self.span }
+            local nl_group_above = HorizontalGroup:new{ align = "center" }
+            local nl_group_below = HorizontalGroup:new{ align = "center" }
+    
+            self.nl_progress = ButtonProgressWidget:new{
+                width = self.inner_width,
+                font_size = 20, -- match Button's default
+                padding = 0,
+                thin_grey_style = false,
+                num_buttons = self.nl.steps - 1, -- no button for step 0
+                position = math.floor(self.nl.cur / self.nl.stride),
+                default_position = math.floor(self.nl.cur / self.nl.stride),
+                callback = function(i)
+                    self:setWarmth(Math.round(i * self.nl.stride), false)
+                end,
+                show_parent = self,
+                enabled = true,
+            }
+            -- We want a wider gap between the two sets of widgets
+            local nl_span = VerticalSpan:new{ width = Size.span.vertical_large * 4 }
+            local nl_header = TextWidget:new{
+                text = _("Warmth"),
+                face = self.medium_font_face,
+                bold = true,
+                max_width = self.inner_width,
+            }
+            self.nl_minus = Button:new{
+                text = "−",
+                enabled = self.nl.cur ~= self.nl.min,
                 width = self.button_width,
                 show_parent = self,
                 callback = function()
-                    UIManager:show(NaturalLight:new{fl_widget = self})
+                    self:setWarmth(self.nl.cur - 1, true) end,
+            }
+            self.nl_plus = Button:new{
+                text = "＋",
+                enabled = self.nl.cur ~= self.nl.max,
+                width = self.button_width,
+                show_parent = self,
+                callback = function()
+                    self:setWarmth(self.nl.cur + 1, true) end,
+            }
+            self.nl_level = TextWidget:new{
+                text = tostring(self.nl.cur),
+                face = self.medium_font_face,
+                max_width = self.inner_width - 2*self.button_width,
+            }
+            local nl_level_container = CenterContainer:new{
+                dimen = Geom:new{
+                    w = self.nl_level.max_width,
+                    h = self.nl_level:getSize().h
+                },
+                self.nl_level,
+            }
+            local nl_min = Button:new{
+                text = C_("Extrema", "Min"),
+                enabled = true,
+                width = self.button_width,
+                show_parent = self,
+                callback = function()
+                    self:setWarmth(self.nl.min, true)
                 end,
             }
-            nl_spacer_width = math.floor((self.inner_width - 3 * self.button_width) / 2)
-        else
-            nl_spacer_width = self.inner_width - 2 * self.button_width
+            local nl_max = Button:new{
+                text = C_("Extrema", "Max"),
+                enabled = true,
+                width = self.button_width,
+                show_parent = self,
+                callback = function()
+                    self:setWarmth(self.nl.max, true)
+                end,
+            }
+            local nl_setup
+            local nl_spacer_width
+            -- Aura One R/G/B widget
+            if not self.has_nl_mixer and not self.has_nl_api then
+                nl_setup =  Button:new{
+                    text = _("Configure"),
+                    width = self.button_width,
+                    show_parent = self,
+                    callback = function()
+                        UIManager:show(NaturalLight:new{fl_widget = self})
+                    end,
+                }
+                nl_spacer_width = math.floor((self.inner_width - 3 * self.button_width) / 2)
+            else
+                nl_spacer_width = self.inner_width - 2 * self.button_width
+            end
+            local nl_spacer = HorizontalSpan:new{
+                width = nl_spacer_width
+            }
+            local nl_buttons_above = HorizontalGroup:new{
+                align = "center",
+                self.nl_minus,
+                nl_level_container,
+                self.nl_plus,
+            }
+            self.layout[3] = {self.nl_minus, self.nl_plus}
+            self:mergeLayoutInVertical(self.nl_progress) -- move it as self.layout[4]
+            local nl_buttons_below = HorizontalGroup:new{
+                align = "center",
+                nl_min,
+                nl_spacer,
+                nl_max,
+            }
+            self.layout[5] = {nl_min, nl_max}
+            if nl_setup then
+                table.insert(nl_buttons_below, 3, nl_setup)
+                table.insert(nl_buttons_below, 4, nl_spacer)
+                table.insert(self.layout[5], 2, nl_setup)
+            end
+    
+            table.insert(main_group, nl_span)
+            table.insert(main_group, nl_header)
+            table.insert(nl_group_above, nl_buttons_above)
+            table.insert(nl_group_below, nl_buttons_below)
+    
+            table.insert(main_group, nl_padding_span)
+            table.insert(main_group, nl_group_above)
+            table.insert(main_group, nl_padding_span)
+            table.insert(main_group, self.nl_progress)
+            table.insert(main_group, nl_padding_span)
+            table.insert(main_group, nl_group_below)
+            table.insert(main_group, nl_padding_span)
+    
         end
-        local nl_spacer = HorizontalSpan:new{
-            width = nl_spacer_width
-        }
-        local nl_buttons_above = HorizontalGroup:new{
-            align = "center",
-            self.nl_minus,
-            nl_level_container,
-            self.nl_plus,
-        }
-        self.layout[3] = {self.nl_minus, self.nl_plus}
-        self:mergeLayoutInVertical(self.nl_progress) -- move it as self.layout[4]
-        local nl_buttons_below = HorizontalGroup:new{
-            align = "center",
-            nl_min,
-            nl_spacer,
-            nl_max,
-        }
-        self.layout[5] = {nl_min, nl_max}
-        if nl_setup then
-            table.insert(nl_buttons_below, 3, nl_setup)
-            table.insert(nl_buttons_below, 4, nl_spacer)
-            table.insert(self.layout[5], 2, nl_setup)
-        end
-
-        table.insert(main_group, nl_span)
-        table.insert(main_group, nl_header)
-        table.insert(nl_group_above, nl_buttons_above)
-        table.insert(nl_group_below, nl_buttons_below)
-
-        table.insert(main_group, nl_padding_span)
-        table.insert(main_group, nl_group_above)
-        table.insert(main_group, nl_padding_span)
-        table.insert(main_group, self.nl_progress)
-        table.insert(main_group, nl_padding_span)
-        table.insert(main_group, nl_group_below)
-        table.insert(main_group, nl_padding_span)
+    
 
     end
 
@@ -457,6 +491,7 @@ function FrontLightWidget:refreshBrightnessWidgets()
 end
 
 function FrontLightWidget:setBrightness(intensity)
+    if self.use_device_frontlight then return end
     -- Let fl.min through, as that's what we use for the Toggle button ;).
     if intensity ~= self.fl.min and intensity == self.fl.cur then
         return
@@ -473,7 +508,7 @@ function FrontLightWidget:setBrightness(intensity)
 end
 
 function FrontLightWidget:setWarmth(warmth, update_position)
-    if warmth == self.nl.cur then
+    if self.use_device_frontlight or warmth == self.nl.cur then
         return
     end
 
@@ -504,6 +539,7 @@ function FrontLightWidget:setWarmth(warmth, update_position)
 end
 
 function FrontLightWidget:setFrontLightIntensity(intensity)
+    if self.use_device_frontlight then return end
     self.fl.cur = intensity
 
     -- min (which is always 0) means toggle
@@ -538,6 +574,7 @@ function FrontLightWidget:onClose()
 end
 
 function FrontLightWidget:onTapProgress(arg, ges_ev)
+    if self.use_device_frontlight then return true end
     -- The throttling has a tendency to wreak a bit of a havoc,
     -- so, if the widget hasn't been repainted yet, go away.
     if not self.fl_progress.dimen or not self.frame.dimen then
