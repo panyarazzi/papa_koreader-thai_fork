@@ -38,6 +38,22 @@ if Device:hasFrontlight() then
     }
 end
 
+-- Android devices can delegate frontlight ownership to their firmware.
+-- This is a separate toggle from the regular brightness dialog.
+if Device:isAndroid() and Device:hasFrontlight() then
+    common_settings.android_device_frontlight = {
+        text = _("Let the device control the frontlight"),
+        checked_func = function()
+            return G_reader_settings:isTrue("android_use_device_frontlight")
+        end,
+        callback = function()
+            PowerD:setDeviceFrontlightMode(
+                not G_reader_settings:isTrue("android_use_device_frontlight")
+            )
+        end,
+    }
+end
+
 if Device:canToggleMassStorage() then
     local MassStorage = require("ui/elements/mass_storage")
 
