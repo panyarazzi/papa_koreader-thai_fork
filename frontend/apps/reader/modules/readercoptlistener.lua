@@ -120,7 +120,15 @@ function ReaderCoptListener:updateChapterTitle(pageno)
 end
 
 function ReaderCoptListener:updatePageInfoOverride(pageno)
+    -- ReadSettings and some header-setting events can arrive before the first
+    -- page is rendered. Never calculate page progress until a real page exists.
+    pageno = pageno or (self.view.footer and self.view.footer.pageno)
+    if not pageno then
+        self.document:setPageInfoOverride("")
+        return
+    end
     self:updateChapterTitle(pageno)
+
     if self.document.configurable.status_line ~= 0 or self.view.view_mode ~= "page" -- no alt status bar
         or not (self.page_info_override or next(self.additional_header_content)) -- no items to override
     then
@@ -131,11 +139,14 @@ function ReaderCoptListener:updatePageInfoOverride(pageno)
     -- There are a few cases where we may not be updated on change, at least:
     -- - when changing footer's nb of digits after decimal point
     -- but we will update on next page turn. Let's not bother.
-    pageno = pageno or self.view.footer.pageno
     local page_pre = ""
     local page_number = pageno
     local page_sep = " / "
     local page_count = self.ui.document:getPageCount()
+    if not page_count or page_count <= 0 then
+        self.document:setPageInfoOverride("")
+        return
+    end
     local page_post = ""
     local percentage = page_number / page_count
     local percentage_pre = ""
@@ -154,6 +165,10 @@ function ReaderCoptListener:updatePageInfoOverride(pageno)
         local flow = self.ui.document:getPageFlow(pageno)
         page_number = self.ui.document:getPageNumberInFlow(pageno)
         page_count = self.ui.document:getTotalPagesInFlow(flow)
+        if not page_count or page_count <= 0 then
+            self.document:setPageInfoOverride("")
+            return
+        end
         percentage = page_number / page_count
         if flow == 0 then
             page_sep = " // "
@@ -271,7 +286,9 @@ ReaderCoptListener.onNotCharging = ReaderCoptListener.onCharging
 function ReaderCoptListener:onTimeFormatChanged()
     self.document._document:setIntProperty("window.status.clock", 0)
     self.document._document:setIntProperty("window.status.clock.12hours", G_reader_settings:isTrue("twelve_hour_clock") and 1 or 0)
-    if self.page_info_override ~= nil then self:updatePageInfoOverride() end
+    -- Do not refresh page information here: onReadSettings() calls this before
+    -- loadDocument(), when ReaderFooter has no current page yet. The first
+    -- onPageUpdate()/onPosUpdate() will populate the override safely.
 end
 
 function ReaderCoptListener:shouldHeaderBeRepainted()
