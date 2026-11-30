@@ -1,7 +1,7 @@
 diff --git a/app/src/main/java/org/koreader/launcher/device/lights/GenericController.kt b/app/src/main/java/org/koreader/launcher/device/lights/GenericController.kt
 --- a/app/src/main/java/org/koreader/launcher/device/lights/GenericController.kt
 +++ b/app/src/main/java/org/koreader/launcher/device/lights/GenericController.kt
-@@ -60,6 +60,7 @@ class GenericController : LightsInterface {
+@@ -57,7 +57,8 @@ class GenericController : LightsInterface {
      // Values between 0 and BRIGHTNESS_MIN are gracefully ignored.
      override fun setBrightness(activity: Activity, brightness: Int) {
          Log.v(TAG, "Setting brightness to $brightness")
