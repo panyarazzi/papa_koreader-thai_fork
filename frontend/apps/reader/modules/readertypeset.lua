@@ -126,8 +126,9 @@ function ReaderTypeset:getStyleTweaksCss()
     if self.paragraph_layout_enabled then
         local paragraph_css = string.format([[
 /* KOReader user-controlled paragraph layout */
-p {
+body p, body p[class], body p[id] {
     text-indent: %.2fem !important;
+    margin-top: 0 !important;
     margin-bottom: %.2fem !important;
 }
 ]], self.paragraph_indent, self.paragraph_spacing)
