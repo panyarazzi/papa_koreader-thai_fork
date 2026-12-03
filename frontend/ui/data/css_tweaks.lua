@@ -242,6 +242,16 @@ DocFragment {
     {
         title = _("Text"),
         {
+            title = _("Block quotes"),
+            {
+                id = "blockquote_background",
+                title = _("Show blockquote background"),
+                description = _("Give blockquote elements a subtle light-gray background, without changing their text styling."),
+                priority = 5,
+                css = [[blockquote { background-color: #E5E5E5 !important; }]],
+            },
+        },
+        {
             title = _("Text alignment"),
             {
                 id = "text_align_most_left",
