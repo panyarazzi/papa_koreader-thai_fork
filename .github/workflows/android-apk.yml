@@ -51,6 +51,26 @@ jobs:
           set -euo pipefail
           grep -Fq 'header_font = "Noto Sans Thai"' frontend/document/credocument.lua
 
+      - name: Verify blockquote background toggle and e-ink CSS
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("frontend/ui/data/css_tweaks.lua").read_text()
+          required = (
+              'id = "blockquote_background"',
+              'title = _("Show blockquote background")',
+              'blockquote, .blockquote, .quote, [class~="blockquote"], [class~="quote"]',
+              'background: #D0D0D0 !important;',
+              'background-color: #D0D0D0 !important;',
+              'blockquote p, .blockquote p, .quote p',
+          )
+          missing = [item for item in required if item not in source]
+          if missing:
+              raise SystemExit("Missing blockquote background rules: " + repr(missing))
+          PY
+
       - name: Install dependencies
         run: |
           sudo apt-get update

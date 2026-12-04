@@ -242,6 +242,28 @@ DocFragment {
     {
         title = _("Text"),
         {
+            title = _("Block quotes"),
+            {
+                id = "blockquote_background",
+                title = _("Show blockquote background"),
+                description = _("Give blockquote elements a visible gray background on grayscale screens, without changing their text styling."),
+                priority = 5,
+                css = [[
+/* Stronger gray for grayscale e-ink; cover semantic and common publisher quote wrappers. */
+blockquote, .blockquote, .quote, [class~="blockquote"], [class~="quote"] {
+    display: block !important;
+    background: #D0D0D0 !important;
+    background-color: #D0D0D0 !important;
+}
+blockquote p, .blockquote p, .quote p,
+[class~="blockquote"] p, [class~="quote"] p {
+    background: #D0D0D0 !important;
+    background-color: #D0D0D0 !important;
+}
+]],
+            },
+        },
+        {
             title = _("Text alignment"),
             {
                 id = "text_align_most_left",
