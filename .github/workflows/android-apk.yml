@@ -55,6 +55,24 @@ jobs:
             unzip \
             wget
 
+      - name: Verify blockquote background toggle
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("frontend/ui/data/css_tweaks.lua").read_text()
+          required = (
+              'id = "blockquote_background"',
+              'title = _("Show blockquote background")',
+              'blockquote { display: block !important; background-color: #E5E5E5 !important; }',
+              'blockquote p { background-color: #E5E5E5 !important; }',
+          )
+          missing = [item for item in required if item not in source]
+          if missing:
+              raise SystemExit("Missing blockquote background rules: " + repr(missing))
+          PY
+
       - name: Fetch thirdparty
         run: make TARGET= fetchthirdparty
 
@@ -65,6 +83,38 @@ jobs:
           test -f "${crengine_dir}/crengine/src/lvdocview.cpp"
           git -C "${crengine_dir}" apply --check "$GITHUB_WORKSPACE/patches/crengine-alt-status-top-offset.patch"
           git -C "${crengine_dir}" apply "$GITHUB_WORKSPACE/patches/crengine-alt-status-top-offset.patch"
+
+      - name: Use Noto Sans Thai Medium for Alt Status Bar
+        run: |
+          set -euo pipefail
+          source="base/thirdparty/kpvcrlib/crengine/crengine/src/lvdocview.cpp"
+          python3 - "$source" <<'PY'
+          from pathlib import Path
+          import sys
+
+          path = Path(sys.argv[1])
+          source = path.read_text()
+          regular = "m_infoFont = fontMan->GetFont(m_status_font_size, 400, false,"
+          bold = "m_infoFont = fontMan->GetFont(m_status_font_size, 700, false,"
+          if source.count(regular) != 3 or source.count(bold) != 1:
+              raise SystemExit(
+                  "Unexpected CRE status-font call sites: "
+                  f"weight 400={source.count(regular)}, weight 700={source.count(bold)}"
+              )
+          source = source.replace(regular, regular.replace(", 400,", ", 500,"))
+          source = source.replace(bold, bold.replace(", 700,", ", 500,"))
+          medium = "m_infoFont = fontMan->GetFont(m_status_font_size, 500, false,"
+          if source.count(medium) != 4:
+              raise SystemExit("Expected exactly four medium-weight status-font call sites")
+          path.write_text(source)
+          PY
+          test "$(grep -c 'm_infoFont = fontMan->GetFont(m_status_font_size, 500, false,' "$source")" -eq 4
+          if grep -Eq 'm_infoFont = fontMan->GetFont\(m_status_font_size, (400|700),' "$source"; then
+            echo "Unexpected non-medium status font weight remains" >&2
+            exit 1
+          fi
+          grep -Fq 'header_font = "Noto Sans Thai"' frontend/document/credocument.lua
+
 
       - name: Test Thai fiction word breaks
         if: matrix.arch == 'arm64'
@@ -144,6 +194,7 @@ jobs:
           grep -Fx 'Path = fonts-thai/Sarabun/Sarabun-Regular.ttf' <<< "${assets}"
           grep -Fx 'Path = fonts-thai/Sarabun/Sarabun-Bold.ttf' <<< "${assets}"
           grep -Fx 'Path = fonts-thai/Sarabun/Sarabun-Medium.ttf' <<< "${assets}"
+          grep -Fx 'Path = fonts-thai/NotoSansThai/NotoSansThai-Medium.ttf' <<< "${assets}"
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
