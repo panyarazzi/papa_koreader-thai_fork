@@ -65,8 +65,10 @@ jobs:
           required = (
               'id = "blockquote_background"',
               'title = _("Show blockquote background")',
-              'blockquote { display: block !important; background-color: #E5E5E5 !important; }',
-              'blockquote p { background-color: #E5E5E5 !important; }',
+              'blockquote, .blockquote, .quote, [class~="blockquote"], [class~="quote"]',
+              'background: #D0D0D0 !important;',
+              'background-color: #D0D0D0 !important;',
+              'blockquote p, .blockquote p, .quote p',
           )
           missing = [item for item in required if item not in source]
           if missing:
