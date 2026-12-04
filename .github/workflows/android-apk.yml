@@ -66,6 +66,20 @@ jobs:
           git -C "${crengine_dir}" apply --check "$GITHUB_WORKSPACE/patches/crengine-alt-status-top-offset.patch"
           git -C "${crengine_dir}" apply "$GITHUB_WORKSPACE/patches/crengine-alt-status-top-offset.patch"
 
+      - name: Use Noto Sans Thai Medium for Alt Status Bar
+        run: |
+          set -euo pipefail
+          crengine_dir="base/thirdparty/kpvcrlib/crengine"
+          source="${crengine_dir}/crengine/src/lvdocview.cpp"
+          git -C "${crengine_dir}" apply --check "$GITHUB_WORKSPACE/patches/crengine-alt-status-medium-weight.patch"
+          git -C "${crengine_dir}" apply "$GITHUB_WORKSPACE/patches/crengine-alt-status-medium-weight.patch"
+          test "$(grep -c 'm_infoFont = fontMan->GetFont(m_status_font_size, 500, false,' "$source")" -eq 4
+          if grep -Eq 'm_infoFont = fontMan->GetFont\(m_status_font_size, (400|700),' "$source"; then
+            echo "Unexpected non-medium status font weight remains" >&2
+            exit 1
+          fi
+          grep -Fq 'header_font = "Noto Sans Thai"' frontend/document/credocument.lua
+
       - name: Test Thai fiction word breaks
         if: matrix.arch == 'arm64'
         working-directory: base/thirdparty/kpvcrlib/crengine
@@ -144,6 +158,7 @@ jobs:
           grep -Fx 'Path = fonts-thai/Sarabun/Sarabun-Regular.ttf' <<< "${assets}"
           grep -Fx 'Path = fonts-thai/Sarabun/Sarabun-Bold.ttf' <<< "${assets}"
           grep -Fx 'Path = fonts-thai/Sarabun/Sarabun-Medium.ttf' <<< "${assets}"
+          grep -Fx 'Path = fonts-thai/NotoSansThai/NotoSansThai-Medium.ttf' <<< "${assets}"
 
       - name: Upload APK
         uses: actions/upload-artifact@v7

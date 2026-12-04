@@ -1,0 +1,34 @@
+diff --git a/crengine/src/lvdocview.cpp b/crengine/src/lvdocview.cpp
+--- a/crengine/src/lvdocview.cpp
++++ b/crengine/src/lvdocview.cpp
+@@ -222,7 +222,7 @@
+     m_font_size = scaleFontSizeForDPI(m_requested_font_size);
+     m_font = fontMan->GetFont(m_font_size, 400, false, DEFAULT_FONT_FAMILY,
+ 			m_defaultFontFace);
+-	m_infoFont = fontMan->GetFont(m_status_font_size, 700, false,
++	m_infoFont = fontMan->GetFont(m_status_font_size, 500, false,
+ 			DEFAULT_FONT_FAMILY, m_statusFontFace);
+ #ifdef ANDROID
+ 	//m_batteryFont = fontMan->GetFont( 20, 700, false, DEFAULT_FONT_FAMILY, m_statusFontFace );
+@@ -3122,7 +3122,7 @@
+ 			false, DEFAULT_FONT_FAMILY, m_defaultFontFace);
+ 	//m_font = LVCreateFontTransform( m_font, LVFONT_TRANSFORM_EMBOLDEN );
+-	m_infoFont = fontMan->GetFont(m_status_font_size, 400, false,
++	m_infoFont = fontMan->GetFont(m_status_font_size, 500, false,
+ 			DEFAULT_FONT_FAMILY, m_statusFontFace);
+ 	if (!m_font || !m_infoFont)
+ 		return;
+@@ -3907,7 +3907,7 @@
+ 	if (oldSize != newSize) {
+ 		propsGetCurrent()->setInt(PROP_STATUS_FONT_SIZE, m_status_font_size);
+-		m_infoFont = fontMan->GetFont(m_status_font_size, 400, false,
++		m_infoFont = fontMan->GetFont(m_status_font_size, 500, false,
+ 			DEFAULT_FONT_FAMILY, m_statusFontFace);
+         REQUEST_RENDER("setStatusFontSize")
+@@ -3962,7 +3962,7 @@
+ void LVDocView::setStatusFontFace(const lString8 & newFace) {
+ 	m_statusFontFace = newFace;
+-	m_infoFont = fontMan->GetFont(m_status_font_size, 400, false,
++	m_infoFont = fontMan->GetFont(m_status_font_size, 500, false,
+ 			DEFAULT_FONT_FAMILY, m_statusFontFace);
+     REQUEST_RENDER("setStatusFontFace")
