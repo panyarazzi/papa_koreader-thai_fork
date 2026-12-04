@@ -2,6 +2,9 @@ name: android-apk
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - debug/g7s-blockquote-background-rendering
 
 defaults:
   run:
