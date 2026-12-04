@@ -678,6 +678,10 @@ function MultiUser:switchToProfile(name)
 end
 
 function MultiUser:createProfile(name)
+    if type(name) ~= "string" or name == "" or name == "." or name == ".."
+        or name == "default" or #name > 64 or name:match(FORBIDDEN_CHARS) then
+        return false, _("Invalid profile name.")
+    end
     local profile_dir = self:getBaseDir() .. "/users/" .. name
     if lfs.attributes(profile_dir, "mode") == "directory" then
         return false, _("A profile with this name already exists.")
@@ -708,7 +712,10 @@ function MultiUser:createProfile(name)
     if not dup then
         table.insert(po, name)
     end
-    self:saveUsers(users_data)
+    if not self:saveUsers(users_data) then
+        rmdir_r(profile_dir)
+        return false, _("Could not save the profile list.")
+    end
     return true
 end
 
@@ -921,6 +928,9 @@ function MultiUser:showCreateProfileDialog(on_create)
                     local IM = require("ui/widget/infomessage")
                     if name == "" then
                         UIManager:show(IM:new{ text = _("Name cannot be empty."), timeout = 2 }); return
+                    end
+                    if name == "." or name == ".." or #name > 64 then
+                        UIManager:show(IM:new{ text = _("Invalid profile name."), timeout = 2 }); return
                     end
                     if name == "default" then
                         UIManager:show(IM:new{ text = _('"default" is reserved.'), timeout = 2 }); return
