@@ -45,6 +45,7 @@ jobs:
             git \
             libtool \
             libtool-bin \
+            luajit \
             meson \
             nasm \
             ninja-build \
@@ -54,6 +55,13 @@ jobs:
             pkg-config \
             unzip \
             wget
+
+      - name: Syntax-check multi-profile Lua
+        run: |
+          set -euo pipefail
+          luajit -b reader.lua "${RUNNER_TEMP}/reader.luac"
+          luajit -b frontend/multiuser_startup.lua "${RUNNER_TEMP}/multiuser-startup.luac"
+          luajit -b plugins/multiuser.koplugin/main.lua "${RUNNER_TEMP}/multiuser-main.luac"
 
       - name: Fetch thirdparty
         run: make TARGET= fetchthirdparty
