@@ -113,10 +113,10 @@ function FrontLightWidget:init()
     end
 
     -- Widget layout
-    self:layout()
+    self:buildLayout()
 end
 
-function FrontLightWidget:layout()
+function FrontLightWidget:buildLayout()
     self.layout = {}
 
     local main_container = CenterContainer:new{
@@ -149,7 +149,7 @@ function FrontLightWidget:layout()
                     if self.has_nl then
                         self.nl.cur = self.powerd:toNativeWarmth(self.powerd:frontlightWarmth())
                     end
-                    self:layout()
+                    self:buildLayout()
                     self:update()
                 end
             end,
