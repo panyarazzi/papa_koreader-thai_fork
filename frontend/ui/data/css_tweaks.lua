@@ -249,8 +249,18 @@ DocFragment {
                 description = _("Give blockquote elements a subtle light-gray background, without changing their text styling."),
                 priority = 5,
                 css = [[
-blockquote { display: block !important; background-color: #E5E5E5 !important; }
-blockquote p { background-color: #E5E5E5 !important; }
+/* Use a stronger gray so it remains distinguishable on grayscale e-ink.
+ * Cover semantic blockquotes and common publisher class-based quote wrappers. */
+blockquote, .blockquote, .quote, [class~="blockquote"], [class~="quote"] {
+    display: block !important;
+    background: #D0D0D0 !important;
+    background-color: #D0D0D0 !important;
+}
+blockquote p, .blockquote p, .quote p,
+[class~="blockquote"] p, [class~="quote"] p {
+    background: #D0D0D0 !important;
+    background-color: #D0D0D0 !important;
+}
 ]],
             },
         },
