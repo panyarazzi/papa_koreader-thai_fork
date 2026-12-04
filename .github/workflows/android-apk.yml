@@ -46,6 +46,11 @@ jobs:
             exit 1
           fi
 
+      - name: Check Alt Status Bar uses Noto Sans Thai
+        run: |
+          set -euo pipefail
+          grep -Fq 'header_font = "Noto Sans Thai"' frontend/document/credocument.lua
+
       - name: Install dependencies
         run: |
           sudo apt-get update
