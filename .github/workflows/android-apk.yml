@@ -69,10 +69,27 @@ jobs:
       - name: Use Noto Sans Thai Medium for Alt Status Bar
         run: |
           set -euo pipefail
-          crengine_dir="base/thirdparty/kpvcrlib/crengine"
-          source="${crengine_dir}/crengine/src/lvdocview.cpp"
-          git -C "${crengine_dir}" apply --check "$GITHUB_WORKSPACE/patches/crengine-alt-status-medium-weight.patch"
-          git -C "${crengine_dir}" apply "$GITHUB_WORKSPACE/patches/crengine-alt-status-medium-weight.patch"
+          source="base/thirdparty/kpvcrlib/crengine/crengine/src/lvdocview.cpp"
+          python3 - "$source" <<'PY'
+          from pathlib import Path
+          import sys
+
+          path = Path(sys.argv[1])
+          source = path.read_text()
+          regular = "m_infoFont = fontMan->GetFont(m_status_font_size, 400, false,"
+          bold = "m_infoFont = fontMan->GetFont(m_status_font_size, 700, false,"
+          if source.count(regular) != 3 or source.count(bold) != 1:
+              raise SystemExit(
+                  "Unexpected CRE status-font call sites: "
+                  f"weight 400={source.count(regular)}, weight 700={source.count(bold)}"
+              )
+          source = source.replace(regular, regular.replace(", 400,", ", 500,"))
+          source = source.replace(bold, bold.replace(", 700,", ", 500,"))
+          medium = "m_infoFont = fontMan->GetFont(m_status_font_size, 500, false,"
+          if source.count(medium) != 4:
+              raise SystemExit("Expected exactly four medium-weight status-font call sites")
+          path.write_text(source)
+          PY
           test "$(grep -c 'm_infoFont = fontMan->GetFont(m_status_font_size, 500, false,' "$source")" -eq 4
           if grep -Eq 'm_infoFont = fontMan->GetFont\(m_status_font_size, (400|700),' "$source"; then
             echo "Unexpected non-medium status font weight remains" >&2
