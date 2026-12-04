@@ -2,6 +2,9 @@ name: android-apk
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - fix/device-frontlight-layout-collision
 
 defaults:
   run:
@@ -30,6 +33,18 @@ jobs:
           fetch-depth: 0
           filter: tree:0
           show-progress: false
+
+      - name: Check FrontLightWidget layout method does not collide with focus layout
+        run: |
+          set -euo pipefail
+          source_file="frontend/ui/widget/frontlightwidget.lua"
+          grep -Fq 'function FrontLightWidget:buildLayout()' "${source_file}"
+          grep -Fq 'self.layout = {}' "${source_file}"
+          test "$(grep -Fc 'self:buildLayout()' "${source_file}")" -eq 2
+          if grep -Eq 'function FrontLightWidget:layout\(\)|self:layout\(\)' "${source_file}"; then
+            echo "FrontLightWidget still calls the shadowed layout name" >&2
+            exit 1
+          fi
 
       - name: Install dependencies
         run: |
