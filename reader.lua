@@ -23,6 +23,9 @@ require("setupkoenv")
 
 -- Apply startup user patches and execute startup user scripts
 local userpatch = require("userpatch")
+-- Select the active profile before userpatch runs and before reader.lua opens
+-- G_reader_settings. This keeps every module's startup paths profile-scoped.
+dofile("frontend/multiuser_startup.lua")
 userpatch.applyPatches(userpatch.early_once)
 userpatch.applyPatches(userpatch.early)
 
