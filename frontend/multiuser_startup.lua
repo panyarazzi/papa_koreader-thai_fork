@@ -17,7 +17,8 @@ local function loadLuaTable(path)
 end
 
 local function saveLuaTable(path, tbl)
-    local f = io.open(path, "w")
+    local tmp_path = path .. ".tmp"
+    local f = io.open(tmp_path, "w")
     if not f then return false end
     f:write("{\n")
     for k, v in pairs(tbl) do
@@ -27,13 +28,34 @@ local function saveLuaTable(path, tbl)
             f:write(string.format('    [%q] = %s,\n', k, tostring(v)))
         elseif type(v) == "number" then
             f:write(string.format('    [%q] = %s,\n', k, tostring(v)))
+        elseif type(v) == "table" then
+            local valid_array = true
+            local count = #v
+            for key, value in pairs(v) do
+                if type(key) ~= "number" or key < 1 or key > count
+                    or key ~= math.floor(key) or type(value) ~= "string" then
+                    valid_array = false
+                    break
+                end
+            end
+            if valid_array then
+                f:write(string.format("    [%q] = {\n", k))
+                for i = 1, count do
+                    f:write(string.format("        %q,\n", v[i]))
+                end
+                f:write("    },\n")
+            end
         end
     end
     f:write("}\n")
+    local flushed = f:flush()
     f:close()
+    if not flushed or not os.rename(tmp_path, path) then
+        os.remove(tmp_path)
+        return false
+    end
     return true
 end
-
 local function mkdir_p(path)
     if lfs.attributes(path, "mode") == "directory" then return true end
     local parts = {}
@@ -102,7 +124,8 @@ if type(current_user) ~= "string"
     or current_user == ""
     or current_user == "."
     or current_user == ".."
-    or current_user:find("[/\\\\]")
+    or current_user:find("/", 1, true)
+    or current_user:find(string.char(92), 1, true)
     or current_user:find("%z") then
     current_user = "default"
     users_data.current = "default"
