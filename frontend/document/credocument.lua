@@ -31,7 +31,7 @@ local CreDocument = Document:extend{
 
     default_font = "Noto Serif",
     monospace_font = "Droid Sans Mono",
-    header_font = "Noto Sans",
+    header_font = "Noto Sans Thai",
 
     prop_to_cre_prop = { -- see cre lvtinydom.h
         title        = "doc.title",
