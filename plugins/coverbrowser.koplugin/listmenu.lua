@@ -379,59 +379,34 @@ function ListMenuItem:update()
                 end
             end
 
-            -- Build the right widget
-
+            -- Build one metadata area below title and authors. It shares the
+            -- full text width, allowing long details to wrap instead of being
+            -- squeezed into a separate right-side column.
             local fontsize_info = _fontSize(14, 18)
-
-            local wright_items = {align = "right"}
-            local wright_right_padding = 0
-            local wright_width = 0
-            local wright
-
-            if not BookInfoManager:getSetting("hide_file_info") then
-                local wfileinfo = TextWidget:new{
-                    text = fileinfo_str,
-                    face = Font:getFace("cfont", fontsize_info),
-                    fgcolor = fgcolor,
-                }
-                table.insert(wright_items, wfileinfo)
+            local metadata_parts = {}
+            if not BookInfoManager:getSetting("hide_file_info") and fileinfo_str and fileinfo_str ~= "" then
+                table.insert(metadata_parts, fileinfo_str)
             end
-
-            if not BookInfoManager:getSetting("hide_page_info") then
-                local wpageinfo = TextWidget:new{
-                    text = pages_str,
-                    face = Font:getFace("cfont", fontsize_info),
-                    fgcolor = fgcolor,
-                }
-                table.insert(wright_items, wpageinfo)
+            if not BookInfoManager:getSetting("hide_page_info") and pages_str and pages_str ~= "" then
+                table.insert(metadata_parts, pages_str)
             end
+            local metadata_text = #metadata_parts > 0 and table.concat(metadata_parts, "  ·  ") or nil
 
-            if #wright_items > 0 then
-                for i, w in ipairs(wright_items) do
-                    wright_width = math.max(wright_width, w:getSize().w)
-                end
-                wright = CenterContainer:new{
-                    dimen = Geom:new{ w = wright_width, h = dimen.h },
-                    VerticalGroup:new(wright_items),
-                }
-                wright_right_padding = Screen:scaleBySize(10)
-            end
-
-            -- Build the middle main widget, in the space available
+            -- Build the main widget in all available space to the right of the cover.
             local wmain_left_padding = Screen:scaleBySize(10)
             if self.do_cover_image then
                 -- we need less padding, as cover image, most often in
                 -- portrait mode, will provide some padding
                 wmain_left_padding = Screen:scaleBySize(5)
             end
-            local wmain_right_padding = Screen:scaleBySize(10) -- used only for next calculation
-            local wmain_width = dimen.w - wleft_width - wmain_left_padding - wmain_right_padding - wright_width - wright_right_padding
+            local wmain_right_padding = Screen:scaleBySize(10)
+            local wmain_width = dimen.w - wleft_width - wmain_left_padding - wmain_right_padding
 
             local fontname_title = "cfont"
             local fontname_authors = "cfont"
             local fontsize_title = _fontSize(20, 24)
             local fontsize_authors = _fontSize(18, 22)
-            local wtitle, wauthors
+            local wtitle, wauthors, wmetadata
             local title, authors, reduce_font_size
             local fixed_font_size = BookInfoManager:getSetting("fixed_item_font_size")
             local series_mode = BookInfoManager:getSetting("series_mode")
@@ -510,60 +485,88 @@ function ListMenuItem:update()
                     wauthors:free(true)
                     wauthors = nil
                 end
-                wauthors = TextBoxWidget:new{
-                    text = authors,
-                    lang = bookinfo.language,
-                    face = Font:getFace(fontname_authors, fontsize_authors),
-                    width = wmain_width,
-                    height = height,
-                    height_adjust = true,
-                    height_overflow_show_ellipsis = true,
-                    alignment = "left",
-                    fgcolor = fgcolor,
-                }
+                if authors then
+                    wauthors = TextBoxWidget:new{
+                        text = authors,
+                        lang = bookinfo.language,
+                        face = Font:getFace(fontname_authors, fontsize_authors),
+                        width = wmain_width,
+                        height = height,
+                        height_adjust = true,
+                        height_overflow_show_ellipsis = true,
+                        alignment = "left",
+                        fgcolor = fgcolor,
+                    }
+                end
+            end
+            local build_metadata = function(height)
+                if wmetadata then
+                    wmetadata:free(true)
+                    wmetadata = nil
+                end
+                if metadata_text then
+                    wmetadata = TextBoxWidget:new{
+                        text = metadata_text,
+                        lang = bookinfo.language,
+                        face = Font:getFace("cfont", fontsize_info),
+                        width = wmain_width,
+                        height = height,
+                        height_adjust = true,
+                        height_overflow_show_ellipsis = true,
+                        alignment = "right",
+                        fgcolor = fgcolor,
+                    }
+                end
             end
             while true do
                 build_title()
-                local height = wtitle:getSize().h
-                if authors then
-                    build_authors()
-                    height = height + wauthors:getSize().h
-                end
-                if height <= dimen.h then
-                    -- We fit!
+                build_authors()
+                build_metadata()
+                local title_height = wtitle:getSize().h
+                local authors_height = wauthors and wauthors:getSize().h or 0
+                local metadata_height = wmetadata and wmetadata:getSize().h or 0
+                local total_height = title_height + authors_height + metadata_height
+                if total_height <= dimen.h then
+                    -- All text areas fit in the row.
                     break
                 end
                 -- Don't go too low, and get out of this loop.
-                if fixed_font_size or fontsize_title <= 12 or fontsize_authors <= 10 then
-                    local title_height = wtitle:getSize().h
+                if fixed_font_size or (fontsize_title <= 12 and fontsize_authors <= 10 and fontsize_info <= 9) then
                     local title_line_height = wtitle:getLineHeight()
-                    local title_min_height = 2 * title_line_height -- unscaled_size_check: ignore
-                    local authors_height = authors and wauthors:getSize().h or 0
-                    local authors_line_height = authors and wauthors:getLineHeight() or 0
-                    local authors_min_height = 2 * authors_line_height -- unscaled_size_check: ignore
-                    -- Chop lines, starting with authors, until
-                    -- both labels fit in the allocated space.
-                    while title_height + authors_height > dimen.h do
-                        if authors_height > authors_min_height then
+                    local title_min_height = title_line_height -- unscaled_size_check: ignore
+                    local authors_line_height = wauthors and wauthors:getLineHeight() or 0
+                    local authors_min_height = authors_line_height -- unscaled_size_check: ignore
+                    local metadata_line_height = wmetadata and wmetadata:getLineHeight() or 0
+                    local metadata_min_height = metadata_line_height -- unscaled_size_check: ignore
+                    -- Keep at least the first line of each section where possible.
+                    while total_height > dimen.h do
+                        if authors_height > authors_min_height and authors_line_height > 0 then
                             authors_height = authors_height - authors_line_height
+                        elseif metadata_height > metadata_min_height and metadata_line_height > 0 then
+                            metadata_height = metadata_height - metadata_line_height
                         elseif title_height > title_min_height then
                             title_height = title_height - title_line_height
                         else
                             break
                         end
+                        total_height = title_height + authors_height + metadata_height
                     end
                     if title_height < wtitle:getSize().h then
                         build_title(title_height)
                     end
-                    if authors and authors_height < wauthors:getSize().h then
+                    if wauthors and authors_height < wauthors:getSize().h then
                         build_authors(authors_height)
+                    end
+                    if wmetadata and metadata_height < wmetadata:getSize().h then
+                        build_metadata(metadata_height)
                     end
                     break
                 end
-                -- If we don't fit, decrease both font sizes
-                fontsize_title = fontsize_title - fontsize_dec_step
-                fontsize_authors = fontsize_authors - fontsize_dec_step
-                logger.dbg(title, "recalculate title/author with", fontsize_title)
+                -- If needed, scale all text sizes down together to fit three areas.
+                fontsize_title = math.max(12, fontsize_title - fontsize_dec_step)
+                fontsize_authors = math.max(10, fontsize_authors - fontsize_dec_step)
+                fontsize_info = math.max(9, fontsize_info - fontsize_dec_step)
+                logger.dbg(title, "recalculate title/author/metadata with", fontsize_title)
             end
 
             local wmain = LeftContainer:new{
@@ -571,6 +574,7 @@ function ListMenuItem:update()
                 VerticalGroup:new{
                     wtitle,
                     wauthors,
+                    wmetadata,
                 }
             }
 
@@ -604,16 +608,7 @@ function ListMenuItem:update()
                     dimen = dimen:copy(),
                     wmain
                 })
-            -- add right widget
-            if wright then
-                table.insert(widget, RightContainer:new{
-                    dimen = dimen:copy(),
-                    HorizontalGroup:new{
-                        wright,
-                        HorizontalSpan:new{ width = wright_right_padding },
-                    },
-                })
-            end
+            -- Metadata is included in wmain below title and author.
 
             -- Start the underline past the cover or the shortcut square, so a focus-only repaint doesn't slice them.
             local line_left = (self.do_cover_image and wleft_width or shortcut_width) + wmain_left_padding
