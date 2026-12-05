@@ -1,0 +1,37 @@
+name: Package CoverBrowser plugin ZIP
+
+on:
+  push:
+    branches:
+      - fix/device-frontlight-layout-collision
+    paths:
+      - 'plugins/coverbrowser.koplugin/**'
+      - '.github/workflows/coverbrowser-plugin-zip.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package-plugin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Package CoverBrowser plugin
+        shell: bash
+        run: |
+          test -f plugins/coverbrowser.koplugin/_meta.lua
+          test -f plugins/coverbrowser.koplugin/listmenu.lua
+          mkdir -p dist
+          zip -r dist/coverbrowser.koplugin.zip plugins/coverbrowser.koplugin
+          unzip -l dist/coverbrowser.koplugin.zip
+
+      - name: Upload plugin ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverbrowser-koplugin
+          path: dist/coverbrowser.koplugin.zip
+          if-no-files-found: error
+          retention-days: 30
