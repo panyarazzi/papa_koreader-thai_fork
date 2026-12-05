@@ -1,0 +1,57 @@
+name: Package Simple UI Detailed List plugin ZIP
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/simpleui-detailed-list-layout
+    paths:
+      - scripts/patch_simpleui_detailed_list.py
+      - .github/workflows/simpleui-plugin-zip.yml
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Papa patch and packaging scripts
+        uses: actions/checkout@v4
+
+      - name: Fetch pinned upstream Simple UI source
+        run: |
+          set -euo pipefail
+          upstream_commit="402686fec8ad7d190c1156d45ffce7e68b38da5c"
+          curl -fsSL "https://github.com/doctorhetfield-cmd/simpleui.koplugin/archive/${upstream_commit}.tar.gz" -o "${RUNNER_TEMP}/simpleui.tar.gz"
+          mkdir -p "${RUNNER_TEMP}/simpleui-src"
+          tar -xzf "${RUNNER_TEMP}/simpleui.tar.gz" -C "${RUNNER_TEMP}/simpleui-src"
+          mv "${RUNNER_TEMP}/simpleui-src/simpleui.koplugin-${upstream_commit}" simpleui.koplugin
+          test -f simpleui.koplugin/_meta.lua
+          test -f simpleui.koplugin/main.lua
+          test -f simpleui.koplugin/features/library/sui_book_rows.lua
+
+      - name: Patch Simple UI Detailed List source
+        run: |
+          set -euo pipefail
+          python3 scripts/patch_simpleui_detailed_list.py
+          grep -q 'All remaining row width' simpleui.koplugin/features/library/sui_book_rows.lua
+          ! grep -q 'RightContainer' simpleui.koplugin/features/library/sui_book_rows.lua
+
+      - name: Package plugin
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          zip -qr dist/simpleui.koplugin.zip simpleui.koplugin
+          test -s dist/simpleui.koplugin.zip
+          unzip -l dist/simpleui.koplugin.zip | grep -q 'simpleui.koplugin/main.lua'
+          unzip -l dist/simpleui.koplugin.zip | grep -q 'simpleui.koplugin/features/library/sui_book_rows.lua'
+          sha256sum dist/simpleui.koplugin.zip
+
+      - name: Upload Simple UI plugin ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: simpleui-detailed-list-plugin
+          path: dist/simpleui.koplugin.zip
+          retention-days: 30
