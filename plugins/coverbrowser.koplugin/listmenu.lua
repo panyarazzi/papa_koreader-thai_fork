@@ -569,13 +569,16 @@ function ListMenuItem:update()
                 logger.dbg(title, "recalculate title/author/metadata with", fontsize_title)
             end
 
+            local main_items = { wtitle }
+            if wauthors then
+                table.insert(main_items, wauthors)
+            end
+            if wmetadata then
+                table.insert(main_items, wmetadata)
+            end
             local wmain = LeftContainer:new{
                 dimen = dimen:copy(),
-                VerticalGroup:new{
-                    wtitle,
-                    wauthors,
-                    wmetadata,
-                }
+                VerticalGroup:new(main_items),
             }
 
             -- Build the final widget
