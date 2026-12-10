@@ -2,9 +2,23 @@ name: android-apk
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - fix/device-frontlight-layout-collision
+    inputs:
+      channel:
+        description: Build channel
+        type: choice
+        required: true
+        default: test
+        options:
+          - test
+          - release
+      test_topic:
+        description: Short test topic (letters, numbers, hyphens; e.g. FCParagraph)
+        type: string
+        required: false
+
+concurrency:
+  group: papa-koreader-android-apk
+  cancel-in-progress: false
 
 defaults:
   run:
@@ -33,6 +47,63 @@ jobs:
           fetch-depth: 0
           filter: tree:0
           show-progress: false
+ 
+      - name: Prepare build channel and unique APK identity
+        env:
+          BUILD_CHANNEL: ${{ inputs.channel }}
+          TEST_TOPIC: ${{ inputs.test_topic }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          import re
+          import subprocess
+
+          channel = os.environ["BUILD_CHANNEL"]
+          branch = os.environ["GITHUB_REF"]
+          run_number = int(os.environ["GITHUB_RUN_NUMBER"])
+
+          if channel == "test":
+              if branch != "refs/heads/Rev.001":
+                  raise SystemExit("Test APKs must be built from Rev.001.")
+              topic = os.environ.get("TEST_TOPIC", "").strip()
+              if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}", topic):
+                  raise SystemExit("Enter test_topic using 1-40 letters, numbers, hyphens or underscores.")
+              revision = f"Rev.001-Test-{topic}"
+              app_name = "Papa_KoReader Test"
+              app_id_suffix = ".test"
+          elif channel == "release":
+              if branch != "refs/heads/main":
+                  raise SystemExit("Release APKs must be built from main after the tested changes are merged.")
+              revision = "Release"
+              app_name = "Papa_KoReader"
+              app_id_suffix = ""
+          else:
+              raise SystemExit(f"Unsupported build channel: {channel}")
+
+          commit_count = int(subprocess.check_output(
+              ["git", "rev-list", "--count", "HEAD"], text=True
+          ).strip())
+          # The commit-count base preserves the existing version-code scale;
+          # the workflow run number makes every successive APK an upgrade.
+          android_version = commit_count + run_number
+          artifact_name = f"papa_koreader-thai_{revision}-#{run_number}"
+          apk_name = artifact_name + ".apk"
+
+          values = {
+              "BUILD_REVISION": revision,
+              "BUILD_NUMBER": str(run_number),
+              "ANDROID_PROJECT_NAME": app_name,
+              "ANDROID_APP_ID_SUFFIX": app_id_suffix,
+              "ANDROID_VERSION": str(android_version),
+              "APK_ARTIFACT_NAME": artifact_name,
+              "APK_NAME": apk_name,
+          }
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              for key, value in values.items():
+                  env.write(f"{key}={value}\n")
+          print(f"Prepared {channel} build: {apk_name}")
+          PY
 
       - name: Check FrontLightWidget layout method does not collide with focus layout
         run: |
@@ -107,6 +178,13 @@ jobs:
           git -C "${launcher_dir}" apply --check "$GITHUB_WORKSPACE/patches/android-frontlight-release.patch"
           git -C "${launcher_dir}" apply "$GITHUB_WORKSPACE/patches/android-frontlight-release.patch"
 
+      - name: Apply Test APK application ID suffix
+        run: |
+          set -euo pipefail
+          launcher_dir="platform/android/luajit-launcher"
+          git -C "${launcher_dir}" apply --check "$GITHUB_WORKSPACE/patches/android-test-application-id.patch"
+          git -C "${launcher_dir}" apply "$GITHUB_WORKSPACE/patches/android-test-application-id.patch"
+
       - name: Apply Alt Status Bar top offset
         run: |
           set -euo pipefail
@@ -127,9 +205,6 @@ jobs:
           grep -Fxq 'breaks: good=21 BAD=0 not found=0' <<< "${results}"
 
       - name: Embed build metadata for Help About
-        env:
-          BUILD_REVISION: ${{ github.ref_name }}
-          BUILD_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -138,10 +213,8 @@ jobs:
 
           path = Path("frontend/build_info.lua")
           source = path.read_text(encoding="utf-8")
-          revision = os.environ["BUILD_REVISION"].replace("/", "-")
-          run_number = f'{int(os.environ["BUILD_NUMBER"]):02d}'
-          source = source.replace("@REVISION@", revision)
-          source = source.replace("@BUILD_NUMBER@", run_number)
+          source = source.replace("@REVISION@", os.environ["BUILD_REVISION"])
+          source = source.replace("@BUILD_NUMBER@", os.environ["BUILD_NUMBER"])
           if "@REVISION@" in source or "@BUILD_NUMBER@" in source:
               raise SystemExit("Build metadata placeholders were not fully replaced")
           path.write_text(source, encoding="utf-8")
@@ -154,45 +227,67 @@ jobs:
           unset ANDROID_HOME ANDROID_SDK_ROOT ANDROID_NDK_HOME ANDROID_NDK_ROOT
           ./kodev release "${ANDROID_TARGET}"
 
-      - name: Set APK filename
-        run: |
-          printf -v run_number '%02d' "$GITHUB_RUN_NUMBER"
-          revision="${GITHUB_REF_NAME//\//-}"
-          echo "APK_NAME=papa_koreader-thai_${revision}-#${run_number}.apk" >> "$GITHUB_ENV"
-
-      - name: Sign APK
+      - name: Sign Test APK with persistent key
+        if: inputs.channel == 'test'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.TEST_APK_SIGNING_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.TEST_APK_SIGNING_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.TEST_APK_SIGNING_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.TEST_APK_SIGNING_KEY_PASSWORD }}
         run: |
           set -euo pipefail
+          test -n "${KEYSTORE_BASE64}" || { echo "Missing Test signing secrets." >&2; exit 1; }
           build_tools="$(find "${ANDROID_HOME}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
           unsigned_apk="$(find . -maxdepth 1 -name "koreader-${ANDROID_TARGET}-*.apk" -print -quit)"
           test -n "${unsigned_apk}"
-          sanitized_apk="${RUNNER_TEMP}/koreader-thai-unsigned-sanitized.apk"
+          printf '%s' "${KEYSTORE_BASE64}" | base64 -d > "${RUNNER_TEMP}/test-signing.keystore"
+          sanitized_apk="${RUNNER_TEMP}/koreader-test-unsigned-sanitized.apk"
           cp "${unsigned_apk}" "${sanitized_apk}"
           zip -d "${sanitized_apk}" \
             'META-INF/com/android/build/gradle/app-metadata.properties' \
             'META-INF/version-control-info.textproto' \
             'META-INF/*.kotlin_module' || true
-          keytool -genkeypair \
-            -keystore "${RUNNER_TEMP}/koreader-thai-debug.keystore" \
-            -storepass android \
-            -keypass android \
-            -alias androiddebugkey \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
-          "${build_tools}/zipalign" -f -p 4 "${sanitized_apk}" "${RUNNER_TEMP}/koreader-thai-aligned.apk"
+          "${build_tools}/zipalign" -f -p 4 "${sanitized_apk}" "${RUNNER_TEMP}/koreader-test-aligned.apk"
           "${build_tools}/apksigner" sign \
-            --ks "${RUNNER_TEMP}/koreader-thai-debug.keystore" \
-            --ks-key-alias androiddebugkey \
-            --ks-pass pass:android \
-            --key-pass pass:android \
-            --v1-signing-enabled true \
-            --v2-signing-enabled true \
-            --v3-signing-enabled true \
-            --out "${APK_NAME}" \
-            "${RUNNER_TEMP}/koreader-thai-aligned.apk"
+            --ks "${RUNNER_TEMP}/test-signing.keystore" \
+            --ks-key-alias "${KEY_ALIAS}" \
+            --ks-pass "pass:${KEYSTORE_PASSWORD}" \
+            --key-pass "pass:${KEY_PASSWORD}" \
+            --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+            --out "${APK_NAME}" "${RUNNER_TEMP}/koreader-test-aligned.apk"
           "${build_tools}/apksigner" verify --verbose --print-certs "${APK_NAME}"
+          rm -f "${RUNNER_TEMP}/test-signing.keystore"
+
+      - name: Sign Release APK with persistent key
+        if: inputs.channel == 'release'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_APK_SIGNING_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_APK_SIGNING_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_APK_SIGNING_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_APK_SIGNING_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "${KEYSTORE_BASE64}" || { echo "Missing Release signing secrets." >&2; exit 1; }
+          build_tools="$(find "${ANDROID_HOME}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
+          unsigned_apk="$(find . -maxdepth 1 -name "koreader-${ANDROID_TARGET}-*.apk" -print -quit)"
+          test -n "${unsigned_apk}"
+          printf '%s' "${KEYSTORE_BASE64}" | base64 -d > "${RUNNER_TEMP}/release-signing.keystore"
+          sanitized_apk="${RUNNER_TEMP}/koreader-release-unsigned-sanitized.apk"
+          cp "${unsigned_apk}" "${sanitized_apk}"
+          zip -d "${sanitized_apk}" \
+            'META-INF/com/android/build/gradle/app-metadata.properties' \
+            'META-INF/version-control-info.textproto' \
+            'META-INF/*.kotlin_module' || true
+          "${build_tools}/zipalign" -f -p 4 "${sanitized_apk}" "${RUNNER_TEMP}/koreader-release-aligned.apk"
+          "${build_tools}/apksigner" sign \
+            --ks "${RUNNER_TEMP}/release-signing.keystore" \
+            --ks-key-alias "${KEY_ALIAS}" \
+            --ks-pass "pass:${KEYSTORE_PASSWORD}" \
+            --key-pass "pass:${KEY_PASSWORD}" \
+            --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+            --out "${APK_NAME}" "${RUNNER_TEMP}/koreader-release-aligned.apk"
+          "${build_tools}/apksigner" verify --verbose --print-certs "${APK_NAME}"
+          rm -f "${RUNNER_TEMP}/release-signing.keystore"
 
       - name: Verify bundled fonts, Thai assets and runtime
         run: |
@@ -219,5 +314,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          name: papa_koreader-thai_${{ github.ref_name }}-#${{ github.run_number }}
+          name: ${{ env.APK_ARTIFACT_NAME }}
           path: ${{ env.APK_NAME }}
