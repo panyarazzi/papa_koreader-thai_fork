@@ -1,5 +1,6 @@
 local BD = require("ui/bidi")
 local ConfirmBox = require("ui/widget/confirmbox")
+local InputDialog = require("ui/widget/inputdialog")
 local Event = require("ui/event")
 local InfoMessage = require("ui/widget/infomessage")
 local Math = require("optmath")
@@ -36,7 +37,10 @@ function ReaderTypeset:onReadSettings(config)
     if not self.css then
         self.css = self.ui.document.default_css
     end
-    local tweaks_css = self.ui.styletweak:getCssText()
+    self.paragraph_layout_enabled = config:readSetting("paragraph_layout_enabled") == true
+    self.paragraph_indent = tonumber(config:readSetting("paragraph_indent")) or 1.5
+    self.paragraph_spacing = tonumber(config:readSetting("paragraph_spacing")) or 0.5
+    local tweaks_css = self:getStyleTweaksCss()
     self.ui.document:setStyleSheet(self.css, tweaks_css)
 
     -- default to enable embedded fonts
@@ -110,7 +114,87 @@ end
 
 function ReaderTypeset:onSaveSettings()
     self.ui.doc_settings:saveSetting("css", self.css)
+    self.ui.doc_settings:saveSetting("paragraph_layout_enabled", self.paragraph_layout_enabled)
+    self.ui.doc_settings:saveSetting("paragraph_indent", self.paragraph_indent)
+    self.ui.doc_settings:saveSetting("paragraph_spacing", self.paragraph_spacing)
 end
+
+-- Append the user's paragraph controls after publisher CSS and all active
+-- Style tweaks, without modifying the book's own stylesheet or CSS files.
+function ReaderTypeset:getStyleTweaksCss()
+    local tweaks_css = self.ui.styletweak:getCssText()
+    if self.paragraph_layout_enabled then
+        local paragraph_css = string.format([[
+/* KOReader user-controlled paragraph layout.
+ * Match KOReader's publisher-style-resistant paragraph indentation:
+ * author stylesheets may otherwise override a broad body p selector.
+ */
+p {
+    text-indent: %.2fem !important;
+}
+body, h1, h2, h3, h4, h5, h6, div, li, td, th {
+    text-indent: 0 !important;
+}
+p {
+    margin-top: 0 !important;
+    margin-bottom: %.2fem !important;
+}
+]], self.paragraph_indent, self.paragraph_spacing)
+        if tweaks_css and tweaks_css ~= "" then
+            tweaks_css = tweaks_css .. "\n" .. paragraph_css
+        else
+            tweaks_css = paragraph_css
+        end
+    end
+    return tweaks_css
+end
+
+function ReaderTypeset:applyParagraphLayout()
+    self.ui.document:setStyleSheet(self.css, self:getStyleTweaksCss())
+    self.ui:handleEvent(Event:new("UpdatePos"))
+    return true
+end
+
+function ReaderTypeset:showParagraphValueDialog(setting, title, description, current_value)
+    local dialog
+    dialog = InputDialog:new{
+        title = title,
+        description = description,
+        input = string.format("%.2f", current_value),
+        input_type = "number",
+        input_hint = _("Enter a value from 0 to 5"),
+        buttons = {
+            {
+                {
+                    text = _("Cancel"),
+                    id = "close",
+                    callback = function()
+                        UIManager:close(dialog)
+                    end,
+                },
+                {
+                    text = _("Apply"),
+                    is_enter_default = true,
+                    callback = function()
+                        local value = dialog:getInputValue()
+                        if value == nil or value < 0 or value > 5 then
+                            Notification:notify(_("Enter a number from 0 to 5."))
+                            return
+                        end
+                        value = math.floor(value * 100 + 0.5) / 100
+                        self[setting] = value
+                        self.ui.doc_settings:saveSetting(setting, value)
+                        self:applyParagraphLayout()
+                        UIManager:close(dialog)
+                    end,
+                },
+            },
+        },
+    }
+    UIManager:show(dialog)
+    dialog:onShowKeyboard()
+end
+
 
 function ReaderTypeset:onToggleEmbeddedStyleSheet(toggle)
     local text
@@ -225,6 +309,57 @@ function ReaderTypeset:genStyleSheetMenu()
 
     local style_table = {}
     local obsoleted_table = {}
+
+    local paragraph_layout_table = {
+        {
+            text = _("Use custom paragraph layout"),
+            checked_func = function()
+                return self.paragraph_layout_enabled
+            end,
+            callback = function()
+                self.paragraph_layout_enabled = not self.paragraph_layout_enabled
+                self.ui.doc_settings:saveSetting("paragraph_layout_enabled", self.paragraph_layout_enabled)
+                self:applyParagraphLayout()
+                Notification:notify(self.paragraph_layout_enabled
+                    and _("Custom paragraph layout enabled.")
+                    or _("Custom paragraph layout disabled."))
+            end,
+            separator = true,
+        },
+        {
+            text_func = function()
+                return T(_("First-line indentation: %1 em"), string.format("%.2f", self.paragraph_indent))
+            end,
+            callback = function()
+                self:showParagraphValueDialog(
+                    "paragraph_indent",
+                    _("First-line indentation"),
+                    _("Set the first-line paragraph indentation in em. Use 0 for no indentation."),
+                    self.paragraph_indent
+                )
+            end,
+        },
+        {
+            text_func = function()
+                return T(_("Spacing between paragraphs: %1 em"), string.format("%.2f", self.paragraph_spacing))
+            end,
+            callback = function()
+                self:showParagraphValueDialog(
+                    "paragraph_spacing",
+                    _("Spacing between paragraphs"),
+                    _("Set the space after each paragraph in em. Use 0 for no additional spacing."),
+                    self.paragraph_spacing
+                )
+            end,
+            separator = true,
+        },
+    }
+    table.insert(style_table, {
+        text = _("Paragraph layout"),
+        sub_item_table = paragraph_layout_table,
+        separator = true,
+    })
+
 
     table.insert(style_table, getStyleMenuItem(
         _("None"),
@@ -350,7 +485,7 @@ This stylesheet is to be used only with FB2 and FB3 documents, which are not cla
 end
 
 function ReaderTypeset:onApplyStyleSheet()
-    local tweaks_css = self.ui.styletweak:getCssText()
+    local tweaks_css = self:getStyleTweaksCss()
     self.ui.document:setStyleSheet(self.css, tweaks_css)
     self.ui:handleEvent(Event:new("UpdatePos"))
     return true
@@ -359,7 +494,7 @@ end
 function ReaderTypeset:setStyleSheet(new_css)
     if new_css ~= self.css then
         self.css = new_css
-        local tweaks_css = self.ui.styletweak:getCssText()
+        local tweaks_css = self:getStyleTweaksCss()
         self.ui.document:setStyleSheet(new_css, tweaks_css)
         self.ui:handleEvent(Event:new("UpdatePos"))
     end
