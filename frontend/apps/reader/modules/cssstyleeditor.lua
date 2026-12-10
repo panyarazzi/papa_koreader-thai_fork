@@ -110,19 +110,13 @@ function CssStyleEditor.updateGroup(css, group, declarations)
             return nil, "incomplete editor block; stylesheet left unchanged"
         end
         local after = last + #end_marker
-        while css:sub(after, after) == "\r" or css:sub(after, after) == "\n" do
-            after = after + 1
-        end
+        local prefix = css:sub(1, first - 1)
         local suffix = css:sub(after)
         if block == "" then
-            if prefix ~= "" and suffix ~= "" then
-                return prefix .. "\n" .. suffix
-            end
             return prefix .. suffix
         end
         local separator = prefix ~= "" and prefix:sub(-1) ~= "\n" and "\n" or ""
-        local trailing = suffix ~= "" and "\n" or ""
-        return prefix .. separator .. block .. trailing .. suffix
+        return prefix .. separator .. block .. suffix
     end
 
     if block == "" then
