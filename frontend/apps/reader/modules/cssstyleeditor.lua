@@ -59,7 +59,8 @@ local function makeBlock(group, declarations)
         local value = declarations[property]
         if value ~= nil and value ~= "" then
             if type(value) ~= "string" or value:find("[;{}]")
-                    or value:find("[\r\n]") or value:find("*/", 1, true) then
+                    or value:find("[\r\n]") or value:find("/*", 1, true)
+                    or value:find("*/", 1, true) then
                 return nil, "invalid value for CSS property: " .. property
             end
             if hasInvalidUnitlessLength(property, value) then
