@@ -80,7 +80,6 @@ describe("CSS style editor source-preserving patches", function()
 
         assert.is_nil(updated)
         assert.is_not_nil(err)
-        assert.equals(malformed, malformed)
     end)
 
     it("rejects unsupported properties and unsafe declaration values", function()
@@ -97,6 +96,20 @@ describe("CSS style editor source-preserving patches", function()
         })
         assert.is_nil(css)
         assert.is_not_nil(err)
+    end)
+
+
+    it("reads back only declarations owned by the visual editor", function()
+        local editor, schema = getModules()
+        local group = findGroup(schema, "inline_em")
+        local css = "em { color: blue; }\\n"
+        css = assert(editor.updateGroup(css, group, {
+            ["font-family"] = '"FC Hype [Non-commercial use]"',
+            ["font-weight"] = "300",
+        }))
+        local declarations = assert(editor.readGroup(css, group))
+        assert.equals('"FC Hype [Non-commercial use]"', declarations["font-family"])
+        assert.equals("300", declarations["font-weight"])
     end)
 
     it("removes only its own editor block when all values are cleared", function()
