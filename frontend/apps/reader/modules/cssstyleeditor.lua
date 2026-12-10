@@ -60,7 +60,7 @@ local function makeBlock(group, declarations)
     end
     table.insert(lines, "}")
     table.insert(lines, marker(group.id, "END"))
-    return table.concat(lines, "\n")
+    return table.concat(lines, "\n") .. "\n"
 end
 
 -- Returns updated_css, error_message. Empty declarations remove only this
@@ -110,20 +110,23 @@ function CssStyleEditor.updateGroup(css, group, declarations)
             return nil, "incomplete editor block; stylesheet left unchanged"
         end
         local after = last + #end_marker
+        if css:sub(after, after + 1) == "\r\n" then
+            after = after + 2
+        elseif css:sub(after, after) == "\n" then
+            after = after + 1
+        end
         local prefix = css:sub(1, first - 1)
         local suffix = css:sub(after)
         if block == "" then
             return prefix .. suffix
         end
-        local separator = prefix ~= "" and prefix:sub(-1) ~= "\n" and "\n" or ""
-        return prefix .. separator .. block .. suffix
+        return prefix .. block .. suffix
     end
 
     if block == "" then
         return css
     end
-    local separator = (css == "" or css:sub(-1) == "\n") and "" or "\n"
-    return css .. separator .. block .. "\n"
+    return css .. block
 end
 
 -- Read only this editor's marked block. Existing author CSS is intentionally
