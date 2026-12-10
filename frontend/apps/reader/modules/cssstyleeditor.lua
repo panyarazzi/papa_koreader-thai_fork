@@ -138,4 +138,45 @@ function CssStyleEditor.updateGroup(css, group, declarations)
     return css .. separator .. block .. "\n"
 end
 
+-- Read only this editor's marked block. Existing author CSS is intentionally
+-- not guessed or parsed; it remains untouched until a user explicitly adds
+-- an override through the editor.
+function CssStyleEditor.readGroup(css, group)
+    if type(css) ~= "string" then
+        return nil, "stylesheet content must be a string"
+    end
+    local valid, validation_error = validateGroup(group)
+    if not valid then
+        return nil, validation_error
+    end
+    local begin_marker = marker(group.id, "BEGIN")
+    local end_marker = marker(group.id, "END")
+    local begin_count = countPlain(css, begin_marker)
+    local end_count = countPlain(css, end_marker)
+    if begin_count == 0 and end_count == 0 then
+        return {}
+    end
+    if begin_count ~= 1 or end_count ~= 1 then
+        return nil, "ambiguous or incomplete editor block"
+    end
+    local first = css:find(begin_marker, 1, true)
+    local last = css:find(end_marker, first + #begin_marker, true)
+    if not last then
+        return nil, "incomplete editor block"
+    end
+    local body = css:sub(first + #begin_marker, last - 1)
+    local allowed = {}
+    for _, property in ipairs(group.properties) do
+        allowed[property] = true
+    end
+    local declarations = {}
+    for line in body:gmatch("[^\r\n]+") do
+        local property, value = line:match("^%s*([%w%-]+)%s*:%s*(.-)%s*;%s*$")
+        if property and allowed[property] then
+            declarations[property] = value
+        end
+    end
+    return declarations
+end
+
 return CssStyleEditor
