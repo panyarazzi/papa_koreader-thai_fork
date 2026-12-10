@@ -188,10 +188,10 @@ function CssStyleEditor.readGroup(css, group)
     for line in body:gmatch("[^\r\n]+") do
         local property, value = line:match("^%s*([%w%-]+)%s*:%s*(.-)%s*;%s*$")
         if property and allowed[property] then
-            -- The visual editor stores the raw value; !important is an
-            -- implementation detail added by makeBlock() to ensure overrides
-            -- win over EPUB declarations.
-            declarations[property] = value:gsub("%s*!important%s*$", "")
+            -- Preserve the exact declaration value. The editor may have
+            -- received !important from an existing managed declaration, and
+            -- readback must not silently discard part of the user's value.
+            declarations[property] = value
         end
     end
     return declarations
