@@ -136,7 +136,8 @@ jobs:
       - name: Set APK filename
         run: |
           printf -v run_number '%02d' "$GITHUB_RUN_NUMBER"
-          echo "APK_NAME=papa_koreader-thai-#${run_number}.apk" >> "$GITHUB_ENV"
+          revision="${GITHUB_REF_NAME//\//-}"
+          echo "APK_NAME=papa_koreader-thai_${revision}-#${run_number}.apk" >> "$GITHUB_ENV"
 
       - name: Sign APK
         run: |
@@ -197,5 +198,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          name: papa_koreader-thai-#${{ github.run_number }}
+          name: papa_koreader-thai_${{ github.ref_name }}-#${{ github.run_number }}
           path: ${{ env.APK_NAME }}
