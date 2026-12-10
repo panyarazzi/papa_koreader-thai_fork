@@ -1240,7 +1240,6 @@ function ReaderStyleTweak:onEditVisualCSSProperty(path, title, group, property, 
             {
                 text = _("Clear"),
                 callback = function()
-                    dialog:setInputText("")
                     local declarations = {}
                     for key, existing_value in pairs(current_declarations) do
                         declarations[key] = existing_value
