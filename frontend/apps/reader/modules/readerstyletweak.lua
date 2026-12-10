@@ -793,6 +793,36 @@ function ReaderStyleTweak:onToggleStyleTweaks(no_notification)
 end
 
 
+-- Collect user-authored CSS files recursively. The editor only operates
+-- inside the writable user style-tweaks directory, never bundled CSS.
+local function collectUserCssFiles(dir, files, relative)
+    if lfs.attributes(dir, "mode") ~= "directory" then return end
+    local dirs, names = {}, {}
+    for name in lfs.dir(dir) do
+        if name ~= "." and name ~= ".." and not util.stringStartsWith(name, "._") then
+            local path = dir .. "/" .. name
+            local mode = lfs.attributes(path, "mode")
+            if mode == "directory" then
+                table.insert(dirs, name)
+            elseif mode == "file" and name:lower():match("%.css$") then
+                table.insert(names, name)
+            end
+        end
+    end
+    table.sort(dirs)
+    table.sort(names)
+    for _, name in ipairs(names) do
+        table.insert(files, {
+            path = dir .. "/" .. name,
+            title = (relative ~= "" and (relative .. "/") or "") .. name,
+        })
+    end
+    for _, name in ipairs(dirs) do
+        local child_relative = relative ~= "" and (relative .. "/" .. name) or name
+        collectUserCssFiles(dir .. "/" .. name, files, child_relative)
+    end
+end
+
 -- Refresh newly created root-level user stylesheets without restarting the Reader.
 -- Existing tweak definitions and their enabled states are left untouched.
 function ReaderStyleTweak:refreshUserStyleTweaks()
@@ -835,7 +865,7 @@ function ReaderStyleTweak:refreshUserStyleTweaks()
                     text_func = function()
                         local title = item.title
                         if self.tweaks_in_dispatcher[id] then
-                            title = title .. "   \\u{F144}"
+                            title = title .. "   \u{F144}"
                         end
                         return title
                     end,
@@ -898,36 +928,6 @@ function ReaderStyleTweak:refreshUserStyleTweaks()
         if bt == "" then return true end
         return at:lower() < bt:lower()
     end)
-end
-
--- Collect user-authored CSS files recursively. The editor only operates
--- inside the writable user style-tweaks directory, never bundled CSS.
-local function collectUserCssFiles(dir, files, relative)
-    if lfs.attributes(dir, "mode") ~= "directory" then return end
-    local dirs, names = {}, {}
-    for name in lfs.dir(dir) do
-        if name ~= "." and name ~= ".." and not util.stringStartsWith(name, "._") then
-            local path = dir .. "/" .. name
-            local mode = lfs.attributes(path, "mode")
-            if mode == "directory" then
-                table.insert(dirs, name)
-            elseif mode == "file" and name:lower():match("%.css$") then
-                table.insert(names, name)
-            end
-        end
-    end
-    table.sort(dirs)
-    table.sort(names)
-    for _, name in ipairs(names) do
-        table.insert(files, {
-            path = dir .. "/" .. name,
-            title = (relative ~= "" and (relative .. "/") or "") .. name,
-        })
-    end
-    for _, name in ipairs(dirs) do
-        local child_relative = relative ~= "" and (relative .. "/" .. name) or name
-        collectUserCssFiles(dir .. "/" .. name, files, child_relative)
-    end
 end
 
 local function writeUserCssSafely(path, content)
