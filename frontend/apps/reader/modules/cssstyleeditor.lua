@@ -148,7 +148,7 @@ function CssStyleEditor.updateGroup(css, group, declarations)
     end
     -- Keep the generated marker on its own line even when the original file
     -- has no trailing newline. Do not normalize any existing source bytes.
-    local separator = (css ~= "" and not css:match("[\r\n]$")) and "\\n" or ""
+    local separator = (css ~= "" and not css:match("[\r\n]$")) and "\n" or ""
     return css .. separator .. block
 end
 
