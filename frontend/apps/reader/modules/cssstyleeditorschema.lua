@@ -48,6 +48,9 @@ return {
         },
     },
     {
+        -- These two paragraph selectors intentionally share one control set:
+        -- the user's stylesheets commonly give p.strong and p.em identical
+        -- paragraph typography. Inline strong/em are separate groups below.
         id = "strong_em_paragraphs",
         title = _("Strong / Em paragraphs"),
         selectors = { "p.strong", "p.em" },
@@ -57,12 +60,19 @@ return {
         },
     },
     {
-        id = "inline_strong_em",
-        title = _("Inline Strong / Em"),
-        selectors = { "strong", "em" },
-        properties = {
-            "font-family", "font-weight",
-        },
+        id = "inline_strong",
+        title = _("Inline Strong"),
+        selectors = { "strong" },
+        properties = { "font-family", "font-weight" },
+        preserve_unlisted_properties = true,
+    },
+    {
+        id = "inline_em",
+        title = _("Inline Em"),
+        selectors = { "em" },
+        properties = { "font-family", "font-weight" },
+        -- In particular, do not expose or generate font-style here:
+        -- preserve the EPUB's original italic styling.
         preserve_unlisted_properties = true,
     },
     {
@@ -80,8 +90,6 @@ return {
         title = _("Blockquote contents"),
         selectors = {
             "blockquote p",
-            "blockquote p.strong",
-            "blockquote p.em",
             "blockquote span",
             "blockquote div",
         },
@@ -91,17 +99,29 @@ return {
         },
     },
     {
+        -- Keep the paragraph Strong/Em pair together, just like the
+        -- corresponding top-level paragraph group.
+        id = "blockquote_strong_em_paragraphs",
+        title = _("Strong / Em paragraphs inside blockquotes"),
+        selectors = { "blockquote p.strong", "blockquote p.em" },
+        properties = {
+            "font-family", "font-weight", "font-size", "line-height",
+            "text-indent",
+        },
+    },
+    {
         id = "blockquote_inline_strong",
-        title = _("Strong text inside blockquotes"),
+        title = _("Inline Strong inside blockquotes"),
         selectors = { "blockquote strong" },
         properties = { "font-family", "font-weight" },
         preserve_unlisted_properties = true,
     },
     {
         id = "blockquote_inline_em",
-        title = _("Emphasized text inside blockquotes"),
+        title = _("Inline Em inside blockquotes"),
         selectors = { "blockquote em" },
         properties = { "font-family", "font-weight" },
+        -- Preserve EPUB italic styling; never force font-style.
         preserve_unlisted_properties = true,
     },
     {
