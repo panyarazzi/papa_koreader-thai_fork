@@ -98,6 +98,7 @@ jobs:
               "ANDROID_VERSION": str(android_version),
               "APK_ARTIFACT_NAME": artifact_name,
               "APK_NAME": apk_name,
+            "BUILD_CHANNEL": channel,
           }
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
               for key, value in values.items():
@@ -227,22 +228,41 @@ jobs:
           unset ANDROID_HOME ANDROID_SDK_ROOT ANDROID_NDK_HOME ANDROID_NDK_ROOT
           ./kodev release "${ANDROID_TARGET}"
 
-      - name: Sign APK with a temporary per-build Debug key
+      - name: Sign Test APK with temporary key or Release APK with persistent key
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           build_tools="$(find "${ANDROID_HOME}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
           unsigned_apk="$(find . -maxdepth 1 -name "koreader-${ANDROID_TARGET}-*.apk" -print -quit)"
           test -n "${unsigned_apk}"
 
-          # A fresh key is intentionally generated for every run. Therefore,
-          # each new Test or Release APK must be installed after uninstalling
-          # the previous APK of the same application identity.
-          keytool -genkeypair -noprompt -v \
-            -keystore "${RUNNER_TEMP}/papa-debug-signing.jks" \
-            -storetype JKS \
-            -storepass android -keypass android \
-            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
+          signing_keystore="${RUNNER_TEMP}/papa-signing.jks"
+          if [[ "${BUILD_CHANNEL}" == "release" ]]; then
+            : "${RELEASE_KEYSTORE_BASE64:?Missing GitHub Actions secret RELEASE_KEYSTORE_BASE64}"
+            : "${RELEASE_KEYSTORE_PASSWORD:?Missing GitHub Actions secret RELEASE_KEYSTORE_PASSWORD}"
+            : "${RELEASE_KEY_ALIAS:?Missing GitHub Actions secret RELEASE_KEY_ALIAS}"
+            : "${RELEASE_KEY_PASSWORD:?Missing GitHub Actions secret RELEASE_KEY_PASSWORD}"
+            printf '%s' "${RELEASE_KEYSTORE_BASE64}" | base64 --decode > "${signing_keystore}"
+            store_password="${RELEASE_KEYSTORE_PASSWORD}"
+            key_alias="${RELEASE_KEY_ALIAS}"
+            key_password="${RELEASE_KEY_PASSWORD}"
+          else
+            # Test builds use an isolated temporary key; they do not affect
+            # the persistent signing identity used by Release APK updates.
+            keytool -genkeypair -noprompt -v \
+              -keystore "${signing_keystore}" \
+              -storetype JKS \
+              -storepass android -keypass android \
+              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+            store_password="android"
+            key_alias="androiddebugkey"
+            key_password="android"
+          fi
 
           sanitized_apk="${RUNNER_TEMP}/koreader-unsigned-sanitized.apk"
           cp "${unsigned_apk}" "${sanitized_apk}"
@@ -252,14 +272,14 @@ jobs:
             'META-INF/*.kotlin_module' || true
           "${build_tools}/zipalign" -f -p 4 "${sanitized_apk}" "${RUNNER_TEMP}/koreader-aligned.apk"
           "${build_tools}/apksigner" sign \
-            --ks "${RUNNER_TEMP}/papa-debug-signing.jks" \
-            --ks-key-alias androiddebugkey \
-            --ks-pass pass:android \
-            --key-pass pass:android \
+            --ks "${signing_keystore}" \
+            --ks-key-alias "${key_alias}" \
+            --ks-pass "pass:${store_password}" \
+            --key-pass "pass:${key_password}" \
             --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
             --out "${APK_NAME}" "${RUNNER_TEMP}/koreader-aligned.apk"
           "${build_tools}/apksigner" verify --verbose --print-certs "${APK_NAME}"
-          rm -f "${RUNNER_TEMP}/papa-debug-signing.jks"
+          rm -f "${signing_keystore}"
 
       - name: Verify bundled fonts, Thai assets and runtime
         run: |
