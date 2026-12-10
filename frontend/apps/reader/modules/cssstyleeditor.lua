@@ -134,7 +134,7 @@ function CssStyleEditor.updateGroup(css, group, declarations)
     if block == "" then
         return css
     end
-    local separator = css == "" or css:sub(-1) == "\n" and "" or "\n"
+    local separator = (css == "" or css:sub(-1) == "\n") and "" or "\n"
     return css .. separator .. block .. "\n"
 end
 
