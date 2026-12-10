@@ -66,7 +66,7 @@ jobs:
           if channel == "test":
               # Test builds are allowed from numbered revision branches so
               # each revision can be validated without changing the release baseline.
-              match = re.fullmatch(r"refs/heads/(Rev\\.\\d{3})", branch)
+              match = re.fullmatch(r"refs/heads/(Rev\.\d{3})", branch)
               if not match:
                   raise SystemExit("Test APKs must be built from a numbered Rev.NNN branch.")
               revision_branch = match.group(1)
