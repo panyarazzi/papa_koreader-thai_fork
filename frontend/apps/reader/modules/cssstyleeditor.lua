@@ -65,7 +65,13 @@ local function makeBlock(group, declarations)
             if hasInvalidUnitlessLength(property, value) then
                 return nil, property .. " requires a CSS length unit (for example, 2em or 24px)"
             end
-            table.insert(lines, "    " .. property .. ": " .. value .. ";")
+            -- Visual editor declarations are explicit overrides and must win
+            -- over EPUB declarations that commonly use !important.
+            local css_value = value
+            if not css_value:match("!important%s*$") then
+                css_value = css_value .. " !important"
+            end
+            table.insert(lines, "    " .. property .. ": " .. css_value .. ";")
             count = count + 1
         end
     end
