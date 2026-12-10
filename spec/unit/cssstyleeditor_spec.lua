@@ -131,7 +131,7 @@ describe("CSS style editor source-preserving patches", function()
         local css = assert(editor.updateGroup(original, group, {
             ["font-weight"] = "700",
         }))
-        assert.is_true(css:find(original .. "\\n/* BEGIN KOReader CSS Style Editor: inline_strong */", 1, true) == 1)
+        assert.is_true(css:find(original .. "\n/* BEGIN KOReader CSS Style Editor: inline_strong */", 1, true) == 1)
     end)
 
     it("rejects unitless non-zero paragraph indentation", function()
