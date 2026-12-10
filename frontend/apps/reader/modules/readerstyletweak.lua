@@ -692,6 +692,8 @@ You can enable individual tweaks on this book with a tap, or view more details a
     self.tweaks_table[#self.tweaks_table].separator = true
     addTweakMenuItem(self.tweaks_table, user_tweaks_table, 6)
                                             -- limit to 6 user tweaks per page
+    self.user_tweaks_menu_item = self.tweaks_table[#self.tweaks_table]
+    self.user_tweaks_sub_item_table = self.user_tweaks_menu_item.sub_item_table
 
     -- Book-specific editable tweak
     self.tweaks_table[#self.tweaks_table].separator = true
@@ -790,6 +792,113 @@ function ReaderStyleTweak:onToggleStyleTweaks(no_notification)
     return true
 end
 
+
+-- Refresh newly created root-level user stylesheets without restarting the Reader.
+-- Existing tweak definitions and their enabled states are left untouched.
+function ReaderStyleTweak:refreshUserStyleTweaks()
+    local directory = DataStorage:getDataDir() .. "/styletweaks"
+    local files = {}
+    collectUserCssFiles(directory, files, "")
+    local submenu = self.user_tweaks_sub_item_table
+    if not submenu then return end
+
+    local known = {}
+    for id, tweak in pairs(self.tweaks_by_id) do
+        if tweak.css_path and tweak.css_path:sub(1, #directory + 1) == directory .. "/" then
+            known[id] = true
+        end
+    end
+
+    for _, entry in ipairs(files) do
+        -- Newly created files are placed directly in koreader/styletweaks/.
+        if not entry.title:find("/", 1, true) then
+            local id = entry.title
+            if not known[id] then
+                local item = {
+                    title = id:gsub("%.css$", ""):gsub("_", " "),
+                    id = id,
+                    description = T(_("User style tweak at %1"), BD.filepath(entry.path)),
+                    priority = 10,
+                    css_path = entry.path,
+                }
+                self.tweaks_by_id[id] = item
+                -- Remove the initial empty-directory placeholder, if present.
+                for i = #submenu, 1, -1 do
+                    if not submenu[i].tweak_id and not submenu[i].sub_item_table then
+                        table.remove(submenu, i)
+                    end
+                end
+                table.insert(submenu, {
+                    tweak_id = id,
+                    enabled_func = function() return self.enabled end,
+                    checked_func = function() return self:isTweakEnabled(id) end,
+                    text_func = function()
+                        local title = item.title
+                        if self.tweaks_in_dispatcher[id] then
+                            title = title .. "   \\u{F144}"
+                        end
+                        return title
+                    end,
+                    text_star_func = function() return self.global_tweaks[id] end,
+                    hold_callback = function(touchmenu_instance)
+                        UIManager:show(TweakInfoWidget:new{
+                            tweak = item,
+                            is_global_default = self.global_tweaks[id],
+                            toggle_global_default_callback = function()
+                                if self.global_tweaks[id] then
+                                    self.global_tweaks[id] = nil
+                                    if self.doc_tweaks[id] == false then
+                                        self.doc_tweaks[id] = nil
+                                    end
+                                else
+                                    if item.conflicts_with and item.global_conflicts_with ~= false then
+                                        if item.global_conflicts_with ~= true and item.global_conflicts_with ~= nil then
+                                            self:resolveConflictsBeforeMakingDefault(id, item.global_conflicts_with)
+                                        else
+                                            self:resolveConflictsBeforeMakingDefault(id, item.conflicts_with)
+                                        end
+                                        self:resolveConflictsBeforeEnabling(id, item.conflicts_with)
+                                        self.doc_tweaks[id] = nil
+                                    end
+                                    self.global_tweaks[id] = true
+                                end
+                                touchmenu_instance:updateItems()
+                                self:updateCssText(true)
+                            end,
+                            is_tweak_in_dispatcher = self.tweaks_in_dispatcher[id],
+                            toggle_tweak_in_dispatcher_callback = function()
+                                if self.tweaks_in_dispatcher[id] then
+                                    self.tweaks_in_dispatcher[id] = nil
+                                    Dispatcher:removeAction(self.dispatcher_prefix_toggle .. id)
+                                    UIManager:broadcastEvent(Event:new("DispatcherActionNameChanged",
+                                        { old_name = self.dispatcher_prefix_toggle .. id, new_name = nil }))
+                                    Dispatcher:removeAction(self.dispatcher_prefix_set .. id)
+                                    UIManager:broadcastEvent(Event:new("DispatcherActionNameChanged",
+                                        { old_name = self.dispatcher_prefix_set .. id, new_name = nil }))
+                                else
+                                    self.tweaks_in_dispatcher[id] = item.title
+                                    dispatcherRegisterStyleTweak(id, item.title)
+                                end
+                                touchmenu_instance:updateItems()
+                            end,
+                        })
+                    end,
+                    callback = function()
+                        self:onToggleStyleTweak(id, item, true)
+                    end,
+                    separator = item.separator,
+                })
+            end
+        end
+    end
+    table.sort(submenu, function(a, b)
+        local at = a.tweak_id and self.tweaks_by_id[a.tweak_id].title or ""
+        local bt = b.tweak_id and self.tweaks_by_id[b.tweak_id].title or ""
+        if at == "" then return false end
+        if bt == "" then return true end
+        return at:lower() < bt:lower()
+    end)
+end
 
 -- Collect user-authored CSS files recursively. The editor only operates
 -- inside the writable user style-tweaks directory, never bundled CSS.
@@ -946,6 +1055,7 @@ function ReaderStyleTweak:onCreateUserStyleSheet()
                         return
                     end
                     f:close()
+                    self:refreshUserStyleTweaks()
                     UIManager:close(dialog)
                     UIManager:scheduleIn(0.2, function()
                         self:onEditUserStyleSheet(path, name .. ".css")
