@@ -1279,7 +1279,62 @@ function ReaderStyleTweak:onSelectVisualCSSFontFamily(path, title, group, proper
     UIManager:show(dialog)
 end
 
+local css_value_presets = {
+    ["text-align"] = { "left", "right", "center", "justify", "start", "end" },
+    ["text-align-last"] = { "auto", "left", "right", "center", "justify", "start", "end" },
+    ["word-break"] = { "normal", "break-all", "keep-all", "break-word" },
+    ["hyphens"] = { "none", "manual", "auto" },
+    ["-webkit-hyphens"] = { "none", "manual", "auto" },
+    ["display"] = { "inline", "block", "inline-block", "none" },
+    ["box-sizing"] = { "content-box", "border-box" },
+}
+
 function ReaderStyleTweak:onEditVisualCSSProperty(path, title, group, property, current_declarations, force_text_input)
+    local presets = css_value_presets[property]
+    if presets and not force_text_input then
+        local dialog
+        local buttons = {}
+        for _, preset in ipairs(presets) do
+            local selected_value = preset
+            table.insert(buttons, {{
+                text = selected_value,
+                align = "left",
+                callback = function()
+                    self:onSaveVisualCSSProperty(path, title, group, property,
+                        current_declarations, selected_value, dialog)
+                end,
+            }})
+        end
+        table.insert(buttons, {{
+            text = _("Enter custom CSS value"),
+            callback = function()
+                UIManager:close(dialog)
+                self:onEditVisualCSSProperty(path, title, group, property, current_declarations, true)
+            end,
+        }})
+        table.insert(buttons, {{
+            text = _("Clear override"),
+            callback = function()
+                self:onSaveVisualCSSProperty(path, title, group, property,
+                    current_declarations, nil, dialog)
+            end,
+        }})
+        table.insert(buttons, {{
+            text = _("Back to CSS properties"),
+            callback = function()
+                UIManager:close(dialog)
+                self:onEditVisualCSSGroup(path, title, group)
+            end,
+        }})
+        dialog = ButtonDialog:new{
+            title = T(_("Choose %1"), property),
+            buttons = buttons,
+            width = math.floor(Screen:getWidth() * 0.9),
+            shrink_unneeded_width = true,
+        }
+        UIManager:show(dialog)
+        return
+    end
     if property == "font-family" and not force_text_input then
         self:onSelectVisualCSSFontFamily(path, title, group, property, current_declarations)
         return
