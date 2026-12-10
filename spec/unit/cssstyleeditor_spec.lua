@@ -96,6 +96,12 @@ describe("CSS style editor source-preserving patches", function()
         })
         assert.is_nil(css)
         assert.is_not_nil(err)
+
+        css, err = editor.updateGroup("", group, {
+            ["font-weight"] = "300 /*",
+        })
+        assert.is_nil(css)
+        assert.is_not_nil(err)
     end)
 
 
