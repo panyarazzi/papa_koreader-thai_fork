@@ -112,6 +112,28 @@ describe("CSS style editor source-preserving patches", function()
         assert.equals("300 !important", declarations["font-weight"])
     end)
 
+    it("accepts font family names containing letters r and n", function()
+        local editor, schema = getModules()
+        local group = findGroup(schema, "inline_em")
+        local css, err = editor.updateGroup("", group, {
+            ["font-family"] = '"FC Hype [Non-commercial use]"',
+            ["font-weight"] = "300",
+        })
+        assert.is_not_nil(css)
+        assert.is_nil(err)
+        assert.is_true(css:find('"FC Hype [Non-commercial use]" !important;', 1, true) ~= nil)
+    end)
+
+    it("starts an appended editor block on a new line", function()
+        local editor, schema = getModules()
+        local group = findGroup(schema, "inline_strong")
+        local original = "strong { color: red; }"
+        local css = assert(editor.updateGroup(original, group, {
+            ["font-weight"] = "700",
+        }))
+        assert.is_true(css:find(original .. "\\n/* BEGIN KOReader CSS Style Editor: inline_strong */", 1, true) == 1)
+    end)
+
     it("rejects unitless non-zero paragraph indentation", function()
         local editor, schema = getModules()
         local group = findGroup(schema, "paragraph")
