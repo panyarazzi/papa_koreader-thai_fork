@@ -75,7 +75,7 @@ jobs:
           elif channel == "release":
               if branch != "refs/heads/Rev.001":
                   raise SystemExit("Release APKs for OPPO/G7S validation must be built from Rev.001.")
-              revision = "Rev.001-Release"
+              revision = "Rev.001-Release-01"
               app_name = "Papa_KoReader"
               app_id_suffix = ""
           else:
