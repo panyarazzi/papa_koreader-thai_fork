@@ -39,15 +39,6 @@ return {
         },
     },
     {
-        id = "chapter_title",
-        title = _("Chapter titles (h2)"),
-        selectors = { "h2" },
-        properties = {
-            "text-align", "text-align-last", "text-indent",
-            "line-height", "margin-left", "margin-right",
-        },
-    },
-    {
         -- These two paragraph selectors intentionally share one control set:
         -- the user's stylesheets commonly give p.strong and p.em identical
         -- paragraph typography. Inline strong/em are separate groups below.
@@ -89,9 +80,9 @@ return {
         id = "blockquote_contents",
         title = _("Blockquote contents"),
         selectors = {
-            "blockquote p",
-            "blockquote span",
-            "blockquote div",
+            "blockquote p:not(.strong):not(.em):not(.center)",
+            "blockquote span:not(.bracket-text)",
+            "blockquote div:not(.center)",
         },
         properties = {
             "font-family", "font-weight", "font-size", "line-height",
