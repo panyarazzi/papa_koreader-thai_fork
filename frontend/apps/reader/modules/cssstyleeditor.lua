@@ -171,11 +171,11 @@ local function splitDeclarations(body)
             if c == "*" and nextc == "/" then comment = false; i = i + 1 end
         elseif quote then
             if escaped then escaped = false
-            elseif c == "\\\\" then escaped = true
+            elseif c == "\\" then escaped = true
             elseif c == quote then quote = nil end
         elseif c == "/" and nextc == "*" then
             comment = true; i = i + 1
-        elseif c == "\\\"" or c == "'" then quote = c
+        elseif c == '"' or c == "'" then quote = c
         elseif c == "(" then depth = depth + 1
         elseif c == ")" and depth > 0 then depth = depth - 1
         elseif c == ";" and depth == 0 then
@@ -195,7 +195,7 @@ end
 local function readAuthorDeclarations(css, group)
     local wanted = {}
     for _, selector in ipairs(group.selectors) do
-        wanted[selector:gsub("%\\s+", " "):gsub("^%s+", ""):gsub("%s+$", "")] = true
+        wanted[selector:gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")] = true
     end
     local declarations = {}
     local i, length, quote, escaped, comment = 1, #css, nil, false, false
@@ -205,10 +205,10 @@ local function readAuthorDeclarations(css, group)
             if c == "*" and nextc == "/" then comment = false; i = i + 1 end
         elseif quote then
             if escaped then escaped = false
-            elseif c == "\\\\" then escaped = true
+            elseif c == "\\" then escaped = true
             elseif c == quote then quote = nil end
         elseif c == "/" and nextc == "*" then comment = true; i = i + 1
-        elseif c == "\\\"" or c == "'" then quote = c
+        elseif c == '"' or c == "'" then quote = c
         elseif c == "{" then
             local selector_start = i - 1
             while selector_start > 0 and css:sub(selector_start, selector_start):match("%s") do selector_start = selector_start - 1 end
@@ -225,9 +225,9 @@ local function readAuthorDeclarations(css, group)
                 if comm then
                     if d == "*" and n == "/" then comm = false; j = j + 1 end
                 elseif q then
-                    if esc then esc = false elseif d == "\\\\" then esc = true elseif d == q then q = nil end
+                    if esc then esc = false elseif d == "\\" then esc = true elseif d == q then q = nil end
                 elseif d == "/" and n == "*" then comm = true; j = j + 1
-                elseif d == "\\\"" or d == "'" then q = d
+                elseif d == '"' or d == "'" then q = d
                 elseif d == "{" then dep = dep + 1
                 elseif d == "}" then
                     if dep == 0 then break else dep = dep - 1 end
@@ -253,9 +253,8 @@ local function readAuthorDeclarations(css, group)
     return filtered
 end
 
--- Read only this editor's marked block. Existing author CSS is intentionally
--- not guessed or parsed; it remains untouched until a user explicitly adds
--- an override through the editor.
+-- Prefer this editor's explicitly marked block when present. Otherwise read
+-- supported declarations from matching author rules without rewriting them.
 function CssStyleEditor.readGroup(css, group)
     if type(css) ~= "string" then
         return nil, "stylesheet content must be a string"
