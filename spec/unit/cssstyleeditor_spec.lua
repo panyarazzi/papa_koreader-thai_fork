@@ -156,6 +156,34 @@ describe("CSS style editor source-preserving patches", function()
         assert.is_nil(err)
     end)
 
+    it("reads existing author rules and honors the last duplicate selector", function()
+        local editor, schema = getModules()
+        local group = findGroup(schema, "inline_em")
+        local original = [[
+/* preserve this comment */
+em { font-family: "FC Hype [Non-commercial use]"; font-weight: 300; color: blue; }
+strong { font-weight: 700; }
+em { font-weight: 400 !important; }
+]]
+        local declarations = assert(editor.readGroup(original, group))
+        assert.equals('"FC Hype [Non-commercial use]"', declarations["font-family"])
+        assert.equals("400 !important", declarations["font-weight"])
+        assert.is_nil(declarations.color)
+        assert.is_true(original:find("/* preserve this comment */", 1, true) ~= nil)
+    end)
+
+    it("reads declarations with quoted semicolons and ignores unrelated rules", function()
+        local editor, schema = getModules()
+        local group = findGroup(schema, "inline_strong")
+        local original = [[
+strong { font-family: "Family; Name"; font-weight: 700; }
+em { font-weight: 300; }
+]]
+        local declarations = assert(editor.readGroup(original, group))
+        assert.equals('"Family; Name"', declarations["font-family"])
+        assert.equals("700", declarations["font-weight"])
+    end)
+
     it("removes only its own editor block when all values are cleared", function()
         local editor, schema = getModules()
         local group = findGroup(schema, "inline_strong")
