@@ -1112,7 +1112,6 @@ function ReaderStyleTweak:onShowVisualCSSStyleEditor(path, title)
         UIManager:show(InfoMessage:new{ text = T(_("Could not open CSS file: %1"), path) })
         return
     end
-    local css = f:read("*all") or ""
     f:close()
 
     local buttons = {}
