@@ -112,6 +112,22 @@ describe("CSS style editor source-preserving patches", function()
         assert.equals("300", declarations["font-weight"])
     end)
 
+    it("rejects unitless non-zero paragraph indentation", function()
+        local editor, schema = getModules()
+        local group = findGroup(schema, "paragraph")
+        local css, err = editor.updateGroup("", group, {
+            ["text-indent"] = "2",
+        })
+        assert.is_nil(css)
+        assert.is_not_nil(err)
+
+        css, err = editor.updateGroup("", group, {
+            ["text-indent"] = "2em",
+        })
+        assert.is_not_nil(css)
+        assert.is_nil(err)
+    end)
+
     it("removes only its own editor block when all values are cleared", function()
         local editor, schema = getModules()
         local group = findGroup(schema, "inline_strong")
