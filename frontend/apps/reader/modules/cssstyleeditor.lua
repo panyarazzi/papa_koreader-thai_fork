@@ -238,7 +238,7 @@ local function readAuthorDeclarations(css, group)
             if matched then
                 local found = splitDeclarations(css:sub(i + 1, j - 1))
                 for property, value in pairs(found) do
-                    if declarations[property] == nil then declarations[property] = value end
+                    declarations[property] = value
                 end
             end
             i = j
