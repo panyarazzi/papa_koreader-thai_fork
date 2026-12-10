@@ -158,7 +158,37 @@ end
 -- rule blocks and declaration separators while ignoring braces/semicolons in
 -- comments, strings, and parenthesized values.
 local function stripComments(text)
-    return (text:gsub("/%*.-%*/", " "))
+    local result = {}
+    local i, quote, escaped, comment = 1, nil, false, false
+    while i <= #text do
+        local c, nextc = text:sub(i, i), text:sub(i + 1, i + 1)
+        if comment then
+            if c == "*" and nextc == "/" then
+                comment = false
+                result[#result + 1] = " "
+                i = i + 1
+            end
+        elseif quote then
+            result[#result + 1] = c
+            if escaped then
+                escaped = false
+            elseif c == "\\" then
+                escaped = true
+            elseif c == quote then
+                quote = nil
+            end
+        elseif c == "/" and nextc == "*" then
+            comment = true
+            i = i + 1
+        else
+            result[#result + 1] = c
+            if c == '"' or c == "'" then
+                quote = c
+            end
+        end
+        i = i + 1
+    end
+    return table.concat(result)
 end
 
 local function splitDeclarations(body)
