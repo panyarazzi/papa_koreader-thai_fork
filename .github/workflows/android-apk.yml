@@ -73,9 +73,9 @@ jobs:
               app_name = "Papa_KoReader Test"
               app_id_suffix = ".test"
           elif channel == "release":
-              if branch != "refs/heads/main":
-                  raise SystemExit("Release APKs must be built from main after the tested changes are merged.")
-              revision = "Release"
+              if branch != "refs/heads/Rev.001":
+                  raise SystemExit("Release APKs for OPPO/G7S validation must be built from Rev.001.")
+              revision = "Rev.001-Release"
               app_name = "Papa_KoReader"
               app_id_suffix = ""
           else:
@@ -104,27 +104,6 @@ jobs:
                   env.write(f"{key}={value}\n")
           print(f"Prepared {channel} build: {apk_name}")
           PY
-
-      - name: Verify persistent signing key is configured
-        env:
-          TEST_KEYSTORE: ${{ secrets.TEST_APK_SIGNING_KEYSTORE_BASE64 }}
-          TEST_STORE_PASSWORD: ${{ secrets.TEST_APK_SIGNING_STORE_PASSWORD }}
-          RELEASE_KEYSTORE: ${{ secrets.RELEASE_APK_SIGNING_KEYSTORE_BASE64 }}
-          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_APK_SIGNING_STORE_PASSWORD }}
-          BUILD_CHANNEL: ${{ inputs.channel }}
-        run: |
-          set -euo pipefail
-          if [[ "${BUILD_CHANNEL}" == "test" ]]; then
-            test -n "${TEST_KEYSTORE}" -a -n "${TEST_STORE_PASSWORD}" || {
-              echo "Configure TEST_APK_SIGNING_KEYSTORE_BASE64 and TEST_APK_SIGNING_STORE_PASSWORD before building Test APKs." >&2
-              exit 1
-            }
-          else
-            test -n "${RELEASE_KEYSTORE}" -a -n "${RELEASE_STORE_PASSWORD}" || {
-              echo "Configure RELEASE_APK_SIGNING_KEYSTORE_BASE64 and RELEASE_APK_SIGNING_STORE_PASSWORD before building Release APKs." >&2
-              exit 1
-            }
-          fi
 
       - name: Check FrontLightWidget layout method does not collide with focus layout
         run: |
@@ -248,63 +227,39 @@ jobs:
           unset ANDROID_HOME ANDROID_SDK_ROOT ANDROID_NDK_HOME ANDROID_NDK_ROOT
           ./kodev release "${ANDROID_TARGET}"
 
-      - name: Sign Test APK with persistent key
-        if: inputs.channel == 'test'
-        env:
-          KEYSTORE_BASE64: ${{ secrets.TEST_APK_SIGNING_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.TEST_APK_SIGNING_STORE_PASSWORD }}
+      - name: Sign APK with a temporary per-build Debug key
         run: |
           set -euo pipefail
-          test -n "${KEYSTORE_BASE64}" || { echo "Missing Test signing secrets." >&2; exit 1; }
           build_tools="$(find "${ANDROID_HOME}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
           unsigned_apk="$(find . -maxdepth 1 -name "koreader-${ANDROID_TARGET}-*.apk" -print -quit)"
           test -n "${unsigned_apk}"
-          printf '%s' "${KEYSTORE_BASE64}" | base64 -d > "${RUNNER_TEMP}/test-signing.keystore"
-          sanitized_apk="${RUNNER_TEMP}/koreader-test-unsigned-sanitized.apk"
-          cp "${unsigned_apk}" "${sanitized_apk}"
-          zip -d "${sanitized_apk}" \
-            'META-INF/com/android/build/gradle/app-metadata.properties' \
-            'META-INF/version-control-info.textproto' \
-            'META-INF/*.kotlin_module' || true
-          "${build_tools}/zipalign" -f -p 4 "${sanitized_apk}" "${RUNNER_TEMP}/koreader-test-aligned.apk"
-          "${build_tools}/apksigner" sign \
-            --ks "${RUNNER_TEMP}/test-signing.keystore" \
-            --ks-key-alias "papa-test" \
-            --ks-pass "pass:${KEYSTORE_PASSWORD}" \
-            --key-pass "pass:${KEYSTORE_PASSWORD}" \
-            --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
-            --out "${APK_NAME}" "${RUNNER_TEMP}/koreader-test-aligned.apk"
-          "${build_tools}/apksigner" verify --verbose --print-certs "${APK_NAME}"
-          rm -f "${RUNNER_TEMP}/test-signing.keystore"
 
-      - name: Sign Release APK with persistent key
-        if: inputs.channel == 'release'
-        env:
-          KEYSTORE_BASE64: ${{ secrets.RELEASE_APK_SIGNING_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_APK_SIGNING_STORE_PASSWORD }}
-        run: |
-          set -euo pipefail
-          test -n "${KEYSTORE_BASE64}" || { echo "Missing Release signing secrets." >&2; exit 1; }
-          build_tools="$(find "${ANDROID_HOME}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
-          unsigned_apk="$(find . -maxdepth 1 -name "koreader-${ANDROID_TARGET}-*.apk" -print -quit)"
-          test -n "${unsigned_apk}"
-          printf '%s' "${KEYSTORE_BASE64}" | base64 -d > "${RUNNER_TEMP}/release-signing.keystore"
-          sanitized_apk="${RUNNER_TEMP}/koreader-release-unsigned-sanitized.apk"
+          # A fresh key is intentionally generated for every run. Therefore,
+          # each new Test or Release APK must be installed after uninstalling
+          # the previous APK of the same application identity.
+          keytool -genkeypair -noprompt -v \
+            -keystore "${RUNNER_TEMP}/papa-debug-signing.jks" \
+            -storetype JKS \
+            -storepass android -keypass android \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+          sanitized_apk="${RUNNER_TEMP}/koreader-unsigned-sanitized.apk"
           cp "${unsigned_apk}" "${sanitized_apk}"
           zip -d "${sanitized_apk}" \
             'META-INF/com/android/build/gradle/app-metadata.properties' \
             'META-INF/version-control-info.textproto' \
             'META-INF/*.kotlin_module' || true
-          "${build_tools}/zipalign" -f -p 4 "${sanitized_apk}" "${RUNNER_TEMP}/koreader-release-aligned.apk"
+          "${build_tools}/zipalign" -f -p 4 "${sanitized_apk}" "${RUNNER_TEMP}/koreader-aligned.apk"
           "${build_tools}/apksigner" sign \
-            --ks "${RUNNER_TEMP}/release-signing.keystore" \
-            --ks-key-alias "papa-release" \
-            --ks-pass "pass:${KEYSTORE_PASSWORD}" \
-            --key-pass "pass:${KEYSTORE_PASSWORD}" \
+            --ks "${RUNNER_TEMP}/papa-debug-signing.jks" \
+            --ks-key-alias androiddebugkey \
+            --ks-pass pass:android \
+            --key-pass pass:android \
             --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
-            --out "${APK_NAME}" "${RUNNER_TEMP}/koreader-release-aligned.apk"
+            --out "${APK_NAME}" "${RUNNER_TEMP}/koreader-aligned.apk"
           "${build_tools}/apksigner" verify --verbose --print-certs "${APK_NAME}"
-          rm -f "${RUNNER_TEMP}/release-signing.keystore"
+          rm -f "${RUNNER_TEMP}/papa-debug-signing.jks"
 
       - name: Verify bundled fonts, Thai assets and runtime
         run: |
