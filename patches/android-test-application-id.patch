@@ -1,7 +1,7 @@
 diff --git a/app/build.gradle b/app/build.gradle
 --- a/app/build.gradle
 +++ b/app/build.gradle
-@@ -47,4 +47,6 @@
+@@ -47,4 +47,7 @@
          release {
 +            if (project.hasProperty('appIdSuffix') && project.property('appIdSuffix')) {
 +                applicationIdSuffix project.property('appIdSuffix')
