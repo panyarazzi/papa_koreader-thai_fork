@@ -58,8 +58,8 @@ local function makeBlock(group, declarations)
     for _, property in ipairs(group.properties) do
         local value = declarations[property]
         if value ~= nil and value ~= "" then
-            if type(value) ~= "string" or value:find("[;{}\\r\\n]")
-                    or value:find("*/", 1, true) then
+            if type(value) ~= "string" or value:find("[;{}]")
+                    or value:find("[\\r\\n]") or value:find("*/", 1, true) then
                 return nil, "invalid value for CSS property: " .. property
             end
             if hasInvalidUnitlessLength(property, value) then
@@ -146,7 +146,10 @@ function CssStyleEditor.updateGroup(css, group, declarations)
     if block == "" then
         return css
     end
-    return css .. block
+    -- Keep the generated marker on its own line even when the original file
+    -- has no trailing newline. Do not normalize any existing source bytes.
+    local separator = (css ~= "" and not css:match("[\\r\\n]$")) and "\\n" or ""
+    return css .. separator .. block
 end
 
 -- Read only this editor's marked block. Existing author CSS is intentionally
