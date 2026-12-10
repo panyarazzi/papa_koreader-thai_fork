@@ -1162,7 +1162,7 @@ function ReaderStyleTweak:onEditVisualCSSGroup(path, title, group)
     local buttons = {}
     for _, property in ipairs(group.properties) do
         local value = declarations[property]
-        local label = value and (property .. ": " .. value) or (property .. ": " .. _("Not set"))
+        local label = value and (property .. ": " .. value) or (property .. ": " .. _("No visual override"))
         table.insert(buttons, {{
             text = label,
             align = "left",
