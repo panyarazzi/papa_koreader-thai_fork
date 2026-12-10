@@ -843,7 +843,7 @@ function ReaderStyleTweak:refreshUserStyleTweaks()
         -- Match the existing Style Tweaks convention: the CSS basename is
         -- the tweak ID, including for files in nested folders.
         local id = entry.title:match("([^/]+)$")
-            if not known[id] then
+        if not known[id] then
                 local item = {
                     title = id:gsub("%.css$", ""):gsub("_", " "),
                     id = id,
@@ -918,7 +918,7 @@ function ReaderStyleTweak:refreshUserStyleTweaks()
                     end,
                     separator = item.separator,
                 })
-            end
+        end
     end
     table.sort(submenu, function(a, b)
         local at = a.tweak_id and self.tweaks_by_id[a.tweak_id].title or ""
