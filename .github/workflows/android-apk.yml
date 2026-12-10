@@ -126,6 +126,27 @@ jobs:
           printf '%s\n' "${results}"
           grep -Fxq 'breaks: good=21 BAD=0 not found=0' <<< "${results}"
 
+      - name: Embed build metadata for Help About
+        env:
+          BUILD_REVISION: ${{ github.ref_name }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          path = Path("frontend/build_info.lua")
+          source = path.read_text(encoding="utf-8")
+          revision = os.environ["BUILD_REVISION"].replace("/", "-")
+          run_number = f'{int(os.environ["BUILD_NUMBER"]):02d}'
+          source = source.replace("@REVISION@", revision)
+          source = source.replace("@BUILD_NUMBER@", run_number)
+          if "@REVISION@" in source or "@BUILD_NUMBER@" in source:
+              raise SystemExit("Build metadata placeholders were not fully replaced")
+          path.write_text(source, encoding="utf-8")
+          PY
+
       - name: Build Android APK
         run: |
           export JAVA_HOME="/usr/lib/jvm/java-17-openjdk-$(dpkg --print-architecture)"
