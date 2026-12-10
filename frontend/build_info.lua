@@ -5,11 +5,11 @@
 local BuildInfo = {
     label = "papa_koreader-thai_@REVISION@-#@BUILD_NUMBER@",
     notes = {
-        "• Thai fiction word-breaking support with the bundled Thai word lists.",
-        "• Bundled Sarabun and additional Thai fonts for the reader interface and EPUB styling workflows.",
-        "• FCParagraph CSS family aliases: FCParagraph, FCParagraph Ext, and FCParagraph Cond.",
-        "• FCParagraph aliases are available for explicit EPUB User Style Tweaks; they do not override a book's default CSS.",
-        "• Font weight and style selection still depend on the EPUB markup, CSS, and the font files available in the book.",
+        "• เพิ่มชุดคำศัพท์สำหรับการตัดคำภาษาไทย โดยเน้นข้อความนิยายไทย",
+        "• บรรจุฟอนต์ Sarabun และฟอนต์ไทยเพิ่มเติมไว้ใน APK สำหรับส่วนติดต่อและการปรับรูปแบบ EPUB",
+        "• เพิ่มชื่อฟอนต์ FCParagraph, FCParagraph Ext และ FCParagraph Cond เพื่อเรียกใช้จาก EPUB User Style Tweaks",
+        "• ฟอนต์ FCParagraph จะไม่ถูกบังคับใช้กับ EPUB โดยอัตโนมัติ และไม่เขียนทับ CSS เริ่มต้นของหนังสือ",
+        "• การเลือกน้ำหนักและรูปแบบตัวเอียง/ตัวหนาขึ้นอยู่กับ CSS, markup ของ EPUB และไฟล์ฟอนต์ที่มีอยู่จริง",
     },
 }
 
