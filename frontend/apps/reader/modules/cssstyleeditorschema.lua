@@ -78,11 +78,31 @@ return {
     {
         id = "blockquote_contents",
         title = _("Blockquote contents"),
-        selectors = { "blockquote p", "blockquote span", "blockquote div" },
+        selectors = {
+            "blockquote p",
+            "blockquote p.strong",
+            "blockquote p.em",
+            "blockquote span",
+            "blockquote div",
+        },
         properties = {
             "font-family", "font-weight", "font-size", "line-height",
             "text-indent",
         },
+    },
+    {
+        id = "blockquote_inline_strong",
+        title = _("Strong text inside blockquotes"),
+        selectors = { "blockquote strong" },
+        properties = { "font-family", "font-weight" },
+        preserve_unlisted_properties = true,
+    },
+    {
+        id = "blockquote_inline_em",
+        title = _("Emphasized text inside blockquotes"),
+        selectors = { "blockquote em" },
+        properties = { "font-family", "font-weight" },
+        preserve_unlisted_properties = true,
     },
     {
         id = "centered",
