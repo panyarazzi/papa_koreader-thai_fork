@@ -116,12 +116,12 @@ jobs:
           set -euo pipefail
           if [[ "${BUILD_CHANNEL}" == "test" ]]; then
             test -n "${TEST_KEYSTORE}" -a -n "${TEST_STORE_PASSWORD}" || {
-              echo "Configure all four TEST_APK_SIGNING_* repository secrets before building Test APKs." >&2
+              echo "Configure TEST_APK_SIGNING_KEYSTORE_BASE64 and TEST_APK_SIGNING_STORE_PASSWORD before building Test APKs." >&2
               exit 1
             }
           else
             test -n "${RELEASE_KEYSTORE}" -a -n "${RELEASE_STORE_PASSWORD}" || {
-              echo "Configure all four RELEASE_APK_SIGNING_* repository secrets before building Release APKs." >&2
+              echo "Configure RELEASE_APK_SIGNING_KEYSTORE_BASE64 and RELEASE_APK_SIGNING_STORE_PASSWORD before building Release APKs." >&2
               exit 1
             }
           fi
