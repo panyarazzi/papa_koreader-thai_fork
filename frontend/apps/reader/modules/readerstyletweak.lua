@@ -1273,7 +1273,12 @@ function ReaderStyleTweak:onEditVisualCSSProperty(path, title, group, property, 
             },
             {
                 text = _("Cancel"),
-                callback = function() UIManager:close(dialog) end,
+                callback = function()
+                    UIManager:close(dialog)
+                    UIManager:scheduleIn(0.2, function()
+                        self:onEditVisualCSSGroup(path, title, group)
+                    end)
+                end,
             },
         }},
     }
