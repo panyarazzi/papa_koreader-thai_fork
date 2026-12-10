@@ -38,6 +38,17 @@ local function countPlain(text, needle)
     return count
 end
 
+local function hasInvalidUnitlessLength(property, value)
+    if property ~= "text-indent" then
+        return false
+    end
+    local numeric = value:gsub("%s*!important%s*$", "")
+    if not numeric:match("^[%+%-]?%d*%.?%d+$") then
+        return false
+    end
+    return tonumber(numeric) ~= 0
+end
+
 local function makeBlock(group, declarations)
     local lines = {
         marker(group.id, "BEGIN"),
@@ -47,9 +58,12 @@ local function makeBlock(group, declarations)
     for _, property in ipairs(group.properties) do
         local value = declarations[property]
         if value ~= nil and value ~= "" then
-            if type(value) ~= "string" or value:find("[;{}\r\n]")
+            if type(value) ~= "string" or value:find("[;{}\\r\\n]")
                     or value:find("*/", 1, true) then
                 return nil, "invalid value for CSS property: " .. property
+            end
+            if hasInvalidUnitlessLength(property, value) then
+                return nil, property .. " requires a CSS length unit (for example, 2em or 24px)"
             end
             table.insert(lines, "    " .. property .. ": " .. value .. ";")
             count = count + 1
