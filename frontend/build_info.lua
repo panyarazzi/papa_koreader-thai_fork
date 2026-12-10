@@ -3,7 +3,7 @@
 -- before packaging, so this information is available offline in Help > About.
 
 local BuildInfo = {
-    label = "papa_koreader-thai_@REVISION@-#@BUILD_NUMBER@",
+    label = "Papa_KoReader | @REVISION@ | Build #@BUILD_NUMBER@",
     notes = {
         "• เพิ่มชุดคำศัพท์สำหรับการตัดคำภาษาไทย โดยเน้นข้อความนิยายไทย",
         "• บรรจุฟอนต์ Sarabun และฟอนต์ไทยเพิ่มเติมไว้ใน APK สำหรับส่วนติดต่อและการปรับรูปแบบ EPUB",
