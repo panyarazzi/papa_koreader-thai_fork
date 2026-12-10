@@ -1121,6 +1121,8 @@ function ReaderStyleTweak:onShowVisualCSSStyleEditor(path, title)
             text = group.title,
             align = "left",
             callback = function()
+                UIManager:close(self.visual_css_editor_dialog)
+                self.visual_css_editor_dialog = nil
                 self:onEditVisualCSSGroup(path, title, group)
             end,
         }})
@@ -1165,6 +1167,8 @@ function ReaderStyleTweak:onEditVisualCSSGroup(path, title, group)
             text = label,
             align = "left",
             callback = function()
+                UIManager:close(self.visual_css_group_dialog)
+                self.visual_css_group_dialog = nil
                 self:onEditVisualCSSProperty(path, title, group, property, declarations)
             end,
         }})
