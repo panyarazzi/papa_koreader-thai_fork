@@ -129,7 +129,7 @@ function ReaderTypeset:getStyleTweaksCss()
  * Match KOReader's publisher-style-resistant paragraph indentation:
  * author stylesheets may otherwise override a broad body p selector.
  */
-p {
+body p, body p[class], body p[id] {
     text-indent: %.2fem !important;
 }
 body, h1, h2, h3, h4, h5, h6, div, li, td, th {
