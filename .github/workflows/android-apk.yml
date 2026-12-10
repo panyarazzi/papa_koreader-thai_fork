@@ -232,8 +232,6 @@ jobs:
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           build_tools="$(find "${ANDROID_HOME}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
@@ -244,12 +242,10 @@ jobs:
           if [[ "${BUILD_CHANNEL}" == "release" ]]; then
             : "${RELEASE_KEYSTORE_BASE64:?Missing GitHub Actions secret RELEASE_KEYSTORE_BASE64}"
             : "${RELEASE_KEYSTORE_PASSWORD:?Missing GitHub Actions secret RELEASE_KEYSTORE_PASSWORD}"
-            : "${RELEASE_KEY_ALIAS:?Missing GitHub Actions secret RELEASE_KEY_ALIAS}"
-            : "${RELEASE_KEY_PASSWORD:?Missing GitHub Actions secret RELEASE_KEY_PASSWORD}"
             printf '%s' "${RELEASE_KEYSTORE_BASE64}" | base64 --decode > "${signing_keystore}"
             store_password="${RELEASE_KEYSTORE_PASSWORD}"
-            key_alias="${RELEASE_KEY_ALIAS}"
-            key_password="${RELEASE_KEY_PASSWORD}"
+            key_alias="papa-release"
+            key_password="${RELEASE_KEYSTORE_PASSWORD}"
           else
             # Test builds use an isolated temporary key; they do not affect
             # the persistent signing identity used by Release APK updates.
