@@ -7,6 +7,7 @@ local InfoMessage = require("ui/widget/infomessage")
 local Notification = require("ui/widget/notification")
 local UIManager = require("ui/uimanager")
 local Version = require("version")
+local BuildInfo = require("build_info")
 local dbg = require("dbg")
 local lfs = require("libs/libkoreader-lfs")
 local userpatch = require("userpatch")
@@ -129,7 +130,20 @@ common_info.about = {
     keep_menu_open = true,
     callback = function()
         UIManager:show(InfoMessage:new{
-            text = T(_("KOReader %1\n\nA document viewer for E Ink devices.\n\nLicensed under Affero GPL v3. All dependencies are free software.\n\nhttp://koreader.rocks"), BD.ltr(Version:getCurrentRevision())),
+            text = table.concat({
+                "Papa_KoReader — Thai-focused KOReader fork",
+                "",
+                "Build: " .. BD.ltr(BuildInfo.label),
+                "",
+                "Build notes",
+                table.concat(BuildInfo.notes, "\n"),
+                "",
+                T(_("KOReader %1"), BD.ltr(Version:getCurrentRevision())),
+                "",
+                _("A document viewer for E Ink devices."),
+                _("Licensed under Affero GPL v3. All dependencies are free software."),
+                "http://koreader.rocks",
+            }, "\n"),
             icon = "koreader",
         })
     end
