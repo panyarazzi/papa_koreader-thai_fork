@@ -184,6 +184,18 @@ em { font-weight: 300; }
         assert.equals("700", declarations["font-weight"])
     end)
 
+    it("preserves comment-like text inside quoted author values", function()
+        local editor, schema = getModules()
+        local group = findGroup(schema, "inline_strong")
+        local original = [[
+/* real comment */
+strong { font-family: "Family /* literal */ Name"; font-weight: 700; }
+]]
+        local declarations = assert(editor.readGroup(original, group))
+        assert.equals('"Family /* literal */ Name"', declarations["font-family"])
+        assert.equals("700", declarations["font-weight"])
+    end)
+
     it("removes only its own editor block when all values are cleared", function()
         local editor, schema = getModules()
         local group = findGroup(schema, "inline_strong")
