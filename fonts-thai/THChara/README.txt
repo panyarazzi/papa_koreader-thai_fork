@@ -1,1 +1,1 @@
-FC font collection - THChara
+THChara font collection - THChara
