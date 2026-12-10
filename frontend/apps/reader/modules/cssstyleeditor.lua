@@ -113,12 +113,6 @@ function CssStyleEditor.updateGroup(css, group, declarations)
         while css:sub(after, after) == "\r" or css:sub(after, after) == "\n" do
             after = after + 1
         end
-        local before = first
-        while before > 1 and (css:sub(before - 1, before - 1) == "\r"
-                or css:sub(before - 1, before - 1) == "\n") do
-            before = before - 1
-        end
-        local prefix = css:sub(1, before - 1)
         local suffix = css:sub(after)
         if block == "" then
             if prefix ~= "" and suffix ~= "" then
@@ -126,7 +120,7 @@ function CssStyleEditor.updateGroup(css, group, declarations)
             end
             return prefix .. suffix
         end
-        local separator = prefix ~= "" and "\n" or ""
+        local separator = prefix ~= "" and prefix:sub(-1) ~= "\n" and "\n" or ""
         local trailing = suffix ~= "" and "\n" or ""
         return prefix .. separator .. block .. trailing .. suffix
     end
