@@ -64,12 +64,16 @@ jobs:
           run_number = int(os.environ["GITHUB_RUN_NUMBER"])
 
           if channel == "test":
-              if branch != "refs/heads/Rev.001":
-                  raise SystemExit("Test APKs must be built from Rev.001.")
+              # Test builds are allowed from numbered revision branches so
+              # each revision can be validated without changing the release baseline.
+              match = re.fullmatch(r"refs/heads/(Rev\\.\\d{3})", branch)
+              if not match:
+                  raise SystemExit("Test APKs must be built from a numbered Rev.NNN branch.")
+              revision_branch = match.group(1)
               topic = os.environ.get("TEST_TOPIC", "").strip()
               if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}", topic):
                   raise SystemExit("Enter test_topic using 1-40 letters, numbers, hyphens or underscores.")
-              revision = f"Rev.001-Test-{topic}"
+              revision = f"{revision_branch}-Test-{topic}"
               app_name = "Papa_KoReader Test"
               app_id_suffix = ".test"
           elif channel == "release":
