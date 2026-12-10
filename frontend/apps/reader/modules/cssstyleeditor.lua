@@ -248,7 +248,13 @@ local function readAuthorDeclarations(css, group)
     local allowed, filtered = {}, {}
     for _, property in ipairs(group.properties) do allowed[property] = true end
     for property, value in pairs(declarations) do
-        if allowed[property] then filtered[property] = value end
+        if allowed[property] then
+            if property == "font-family" then
+                filtered[property] = value:gsub("%s*!important%s*$", "")
+            else
+                filtered[property] = value
+            end
+        end
     end
     return filtered
 end
