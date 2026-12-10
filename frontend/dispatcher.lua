@@ -537,6 +537,7 @@ local dispatcher_menu_order = {
     "nightmode_images",
     ----
     "toggle_style_tweaks",
+    "css_style_editor",
     "edit_book_tweak",
     "toggle_book_tweak",
     -- Individual tweaks will be inserted here when "show in action list"
