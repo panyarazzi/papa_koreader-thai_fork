@@ -1058,7 +1058,212 @@ function ReaderStyleTweak:onCreateUserStyleSheet()
                     self:refreshUserStyleTweaks()
                     UIManager:close(dialog)
                     UIManager:scheduleIn(0.2, function()
-                        self:onEditUserStyleSheet(path, name .. ".css")
+                        self:onShowUserStyleSheetActions(path, name .. ".css")
+                    end)
+                end,
+            },
+            {
+                text = _("Cancel"),
+                callback = function() UIManager:close(dialog) end,
+            },
+        }},
+    }
+    UIManager:show(dialog)
+    dialog:onShowKeyboard(true)
+end
+
+-- Open a user stylesheet with a choice between the schema-driven editor
+-- and the existing raw CSS editor. The raw editor remains available for
+-- advanced CSS and for anything outside the visual editor's supported schema.
+function ReaderStyleTweak:onShowUserStyleSheetActions(path, title)
+    local dialog
+    dialog = ButtonDialog:new{
+        title = title,
+        buttons = {
+            {{
+                text = _("Visual CSS Editor"),
+                callback = function()
+                    UIManager:close(dialog)
+                    self:onShowVisualCSSStyleEditor(path, title)
+                end,
+            }},
+            {{
+                text = _("Edit raw CSS"),
+                callback = function()
+                    UIManager:close(dialog)
+                    self:onEditUserStyleSheet(path, title)
+                end,
+            }},
+            {{
+                text = _("Cancel"),
+                callback = function() UIManager:close(dialog) end,
+            }},
+        },
+        width = math.floor(Screen:getWidth() * 0.9),
+        shrink_unneeded_width = true,
+    }
+    UIManager:show(dialog)
+end
+
+function ReaderStyleTweak:onShowVisualCSSStyleEditor(path, title)
+    local schema = require("apps/reader/modules/cssstyleeditorschema")
+    local f = io.open(path, "r")
+    if not f then
+        UIManager:show(InfoMessage:new{ text = T(_("Could not open CSS file: %1"), path) })
+        return
+    end
+    local css = f:read("*all") or ""
+    f:close()
+
+    local buttons = {}
+    for _, group in ipairs(schema) do
+        table.insert(buttons, {{
+            text = group.title,
+            align = "left",
+            callback = function()
+                self:onEditVisualCSSGroup(path, title, group)
+            end,
+        }})
+    end
+    table.insert(buttons, {{
+        text = _("Back"),
+        callback = function()
+            UIManager:close(self.visual_css_editor_dialog)
+            self.visual_css_editor_dialog = nil
+            self:onShowUserStyleSheetActions(path, title)
+        end,
+    }})
+    self.visual_css_editor_dialog = ButtonDialog:new{
+        title = T(_("Visual CSS Editor: %1"), title),
+        buttons = buttons,
+        width = math.floor(Screen:getWidth() * 0.9),
+        shrink_unneeded_width = true,
+    }
+    UIManager:show(self.visual_css_editor_dialog)
+end
+
+function ReaderStyleTweak:onEditVisualCSSGroup(path, title, group)
+    local CssStyleEditor = require("apps/reader/modules/cssstyleeditor")
+    local f = io.open(path, "r")
+    if not f then
+        UIManager:show(InfoMessage:new{ text = T(_("Could not open CSS file: %1"), path) })
+        return
+    end
+    local css = f:read("*all") or ""
+    f:close()
+    local declarations, read_error = CssStyleEditor.readGroup(css, group)
+    if not declarations then
+        UIManager:show(InfoMessage:new{ text = T(_("Could not read visual editor settings: %1"), tostring(read_error)) })
+        return
+    end
+
+    local buttons = {}
+    for _, property in ipairs(group.properties) do
+        local value = declarations[property]
+        local label = value and (property .. ": " .. value) or (property .. ": " .. _("Not set"))
+        table.insert(buttons, {{
+            text = label,
+            align = "left",
+            callback = function()
+                self:onEditVisualCSSProperty(path, title, group, property, declarations)
+            end,
+        }})
+    end
+    table.insert(buttons, {{
+        text = _("Back to selector groups"),
+        callback = function()
+            UIManager:close(self.visual_css_group_dialog)
+            self.visual_css_group_dialog = nil
+            self:onShowVisualCSSStyleEditor(path, title)
+        end,
+    }})
+    self.visual_css_group_dialog = ButtonDialog:new{
+        title = T(_("%1 — CSS properties"), group.title),
+        buttons = buttons,
+        width = math.floor(Screen:getWidth() * 0.9),
+        shrink_unneeded_width = true,
+    }
+    UIManager:show(self.visual_css_group_dialog)
+end
+
+function ReaderStyleTweak:onEditVisualCSSProperty(path, title, group, property, current_declarations)
+    local InputDialog = require("ui/widget/inputdialog")
+    local CssStyleEditor = require("apps/reader/modules/cssstyleeditor")
+    local dialog
+    dialog = InputDialog:new{
+        title = T(_("Edit %1"), property),
+        input = current_declarations[property] or "",
+        input_hint = _("Enter a CSS value. Leave blank to remove this editor override."),
+        input_face = Font:getFace("infont", 16),
+        para_direction_rtl = false,
+        lang = "en",
+        buttons = {{
+            {
+                text = _("Save"),
+                is_enter_default = true,
+                callback = function()
+                    local value = util.trim(dialog:getInputText() or "")
+                    local declarations = {}
+                    for key, existing_value in pairs(current_declarations) do
+                        declarations[key] = existing_value
+                    end
+                    declarations[property] = value ~= "" and value or nil
+                    local f = io.open(path, "r")
+                    if not f then
+                        UIManager:show(InfoMessage:new{ text = T(_("Could not open CSS file: %1"), path) })
+                        return
+                    end
+                    local css = f:read("*all") or ""
+                    f:close()
+                    local updated, update_error = CssStyleEditor.updateGroup(css, group, declarations)
+                    if not updated then
+                        UIManager:show(InfoMessage:new{ text = T(_("Invalid CSS value: %1"), tostring(update_error)) })
+                        return
+                    end
+                    local ok, write_error = writeUserCssSafely(path, updated)
+                    if not ok then
+                        UIManager:show(InfoMessage:new{ text = T(_("Could not save CSS stylesheet: %1"), tostring(write_error)) })
+                        return
+                    end
+                    self:refreshUserStyleTweaks()
+                    self:updateCssText(true)
+                    UIManager:close(dialog)
+                    UIManager:scheduleIn(0.2, function()
+                        self:onEditVisualCSSGroup(path, title, group)
+                    end)
+                end,
+            },
+            {
+                text = _("Clear"),
+                callback = function()
+                    dialog:setInputText("")
+                    local declarations = {}
+                    for key, existing_value in pairs(current_declarations) do
+                        declarations[key] = existing_value
+                    end
+                    declarations[property] = nil
+                    local f = io.open(path, "r")
+                    if not f then
+                        UIManager:show(InfoMessage:new{ text = T(_("Could not open CSS file: %1"), path) })
+                        return
+                    end
+                    local css = f:read("*all") or ""
+                    f:close()
+                    local updated, update_error = CssStyleEditor.updateGroup(css, group, declarations)
+                    if not updated then
+                        UIManager:show(InfoMessage:new{ text = T(_("Could not update CSS: %1"), tostring(update_error)) })
+                        return
+                    end
+                    local ok, write_error = writeUserCssSafely(path, updated)
+                    if not ok then
+                        UIManager:show(InfoMessage:new{ text = T(_("Could not save CSS stylesheet: %1"), tostring(write_error)) })
+                        return
+                    end
+                    self:refreshUserStyleTweaks()
+                    self:updateCssText(true)
+                    UIManager:close(dialog)
+                    UIManager:scheduleIn(0.2, function()
+                        self:onEditVisualCSSGroup(path, title, group)
                     end)
                 end,
             },
@@ -1093,7 +1298,7 @@ function ReaderStyleTweak:onShowCSSStyleEditor()
             callback = function()
                 UIManager:close(self.css_style_editor_dialog)
                 self.css_style_editor_dialog = nil
-                self:onEditUserStyleSheet(item.path, item.title)
+                self:onShowUserStyleSheetActions(item.path, item.title)
             end,
         }})
     end
