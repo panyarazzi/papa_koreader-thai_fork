@@ -155,7 +155,10 @@ endif
 	$(SYMLINK) plugins $(INSTALL_DIR)/koreader/
 	@echo "[*] Install resources"
 	$(SYMLINK) resources/fonts $(INSTALL_DIR)/koreader/fonts
-	$(SYMLINK) fonts-thai $(INSTALL_DIR)/koreader/fonts-thai
+	# Keep repository font sources untouched; package normalized FCParagraph metadata copies.
+	rm -rf $(INSTALL_DIR)/koreader/fonts-thai
+	cp -a fonts-thai $(INSTALL_DIR)/koreader/fonts-thai
+	cp -a fonts-thai-apk/FCParagraph/. $(INSTALL_DIR)/koreader/fonts-thai/FCParagraph/
 	install -d $(INSTALL_DIR)/koreader/{screenshots,fonts/host,ota}
 	# Note: the data dir is distinct from the one in base/build/…!
 	@echo "[*] Install data files"
