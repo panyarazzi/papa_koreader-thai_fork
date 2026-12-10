@@ -109,22 +109,18 @@ jobs:
         env:
           TEST_KEYSTORE: ${{ secrets.TEST_APK_SIGNING_KEYSTORE_BASE64 }}
           TEST_STORE_PASSWORD: ${{ secrets.TEST_APK_SIGNING_STORE_PASSWORD }}
-          TEST_KEY_ALIAS: ${{ secrets.TEST_APK_SIGNING_KEY_ALIAS }}
-          TEST_KEY_PASSWORD: ${{ secrets.TEST_APK_SIGNING_KEY_PASSWORD }}
           RELEASE_KEYSTORE: ${{ secrets.RELEASE_APK_SIGNING_KEYSTORE_BASE64 }}
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_APK_SIGNING_STORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_APK_SIGNING_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_APK_SIGNING_KEY_PASSWORD }}
           BUILD_CHANNEL: ${{ inputs.channel }}
         run: |
           set -euo pipefail
           if [[ "${BUILD_CHANNEL}" == "test" ]]; then
-            test -n "${TEST_KEYSTORE}" -a -n "${TEST_STORE_PASSWORD}" -a -n "${TEST_KEY_ALIAS}" -a -n "${TEST_KEY_PASSWORD}" || {
+            test -n "${TEST_KEYSTORE}" -a -n "${TEST_STORE_PASSWORD}" || {
               echo "Configure all four TEST_APK_SIGNING_* repository secrets before building Test APKs." >&2
               exit 1
             }
           else
-            test -n "${RELEASE_KEYSTORE}" -a -n "${RELEASE_STORE_PASSWORD}" -a -n "${RELEASE_KEY_ALIAS}" -a -n "${RELEASE_KEY_PASSWORD}" || {
+            test -n "${RELEASE_KEYSTORE}" -a -n "${RELEASE_STORE_PASSWORD}" || {
               echo "Configure all four RELEASE_APK_SIGNING_* repository secrets before building Release APKs." >&2
               exit 1
             }
@@ -257,8 +253,6 @@ jobs:
         env:
           KEYSTORE_BASE64: ${{ secrets.TEST_APK_SIGNING_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.TEST_APK_SIGNING_STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.TEST_APK_SIGNING_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.TEST_APK_SIGNING_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           test -n "${KEYSTORE_BASE64}" || { echo "Missing Test signing secrets." >&2; exit 1; }
@@ -275,9 +269,9 @@ jobs:
           "${build_tools}/zipalign" -f -p 4 "${sanitized_apk}" "${RUNNER_TEMP}/koreader-test-aligned.apk"
           "${build_tools}/apksigner" sign \
             --ks "${RUNNER_TEMP}/test-signing.keystore" \
-            --ks-key-alias "${KEY_ALIAS}" \
+            --ks-key-alias "papa-test" \
             --ks-pass "pass:${KEYSTORE_PASSWORD}" \
-            --key-pass "pass:${KEY_PASSWORD}" \
+            --key-pass "pass:${KEYSTORE_PASSWORD}" \
             --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
             --out "${APK_NAME}" "${RUNNER_TEMP}/koreader-test-aligned.apk"
           "${build_tools}/apksigner" verify --verbose --print-certs "${APK_NAME}"
@@ -288,8 +282,6 @@ jobs:
         env:
           KEYSTORE_BASE64: ${{ secrets.RELEASE_APK_SIGNING_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.RELEASE_APK_SIGNING_STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.RELEASE_APK_SIGNING_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.RELEASE_APK_SIGNING_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           test -n "${KEYSTORE_BASE64}" || { echo "Missing Release signing secrets." >&2; exit 1; }
@@ -306,9 +298,9 @@ jobs:
           "${build_tools}/zipalign" -f -p 4 "${sanitized_apk}" "${RUNNER_TEMP}/koreader-release-aligned.apk"
           "${build_tools}/apksigner" sign \
             --ks "${RUNNER_TEMP}/release-signing.keystore" \
-            --ks-key-alias "${KEY_ALIAS}" \
+            --ks-key-alias "papa-release" \
             --ks-pass "pass:${KEYSTORE_PASSWORD}" \
-            --key-pass "pass:${KEY_PASSWORD}" \
+            --key-pass "pass:${KEYSTORE_PASSWORD}" \
             --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
             --out "${APK_NAME}" "${RUNNER_TEMP}/koreader-release-aligned.apk"
           "${build_tools}/apksigner" verify --verbose --print-certs "${APK_NAME}"
