@@ -840,9 +840,9 @@ function ReaderStyleTweak:refreshUserStyleTweaks()
     end
 
     for _, entry in ipairs(files) do
-        -- Newly created files are placed directly in koreader/styletweaks/.
-        if not entry.title:find("/", 1, true) then
-            local id = entry.title
+        -- Match the existing Style Tweaks convention: the CSS basename is
+        -- the tweak ID, including for files in nested folders.
+        local id = entry.title:match("([^/]+)$")
             if not known[id] then
                 local item = {
                     title = id:gsub("%.css$", ""):gsub("_", " "),
@@ -919,7 +919,6 @@ function ReaderStyleTweak:refreshUserStyleTweaks()
                     separator = item.separator,
                 })
             end
-        end
     end
     table.sort(submenu, function(a, b)
         local at = a.tweak_id and self.tweaks_by_id[a.tweak_id].title or ""
@@ -1009,6 +1008,7 @@ function ReaderStyleTweak:onEditUserStyleSheet(path, title)
             end
             -- updateCssText rereads active user stylesheets from disk and
             -- re-applies them through the existing ApplyStyleSheet pipeline.
+            self:refreshUserStyleTweaks()
             self:updateCssText(true)
             if not closing then UIManager:close(editor) end
             return true, _("CSS stylesheet saved.")
