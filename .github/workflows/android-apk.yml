@@ -2,6 +2,23 @@ name: android-apk
 
 on:
   workflow_dispatch:
+    inputs:
+      channel:
+        description: Build channel
+        type: choice
+        required: true
+        default: test
+        options:
+          - test
+          - release
+      test_topic:
+        description: Short test topic (letters, numbers, hyphens; e.g. FCParagraph)
+        type: string
+        required: false
+
+concurrency:
+  group: papa-koreader-android-apk
+  cancel-in-progress: false
 
 defaults:
   run:
@@ -18,9 +35,6 @@ jobs:
           - arch: arm64
             target: android-arm64
             abi: arm64-v8a
-          - arch: arm32
-            target: android-arm
-            abi: armeabi-v7a
     env:
       APK_ARCH: ${{ matrix.arch }}
       ANDROID_TARGET: ${{ matrix.target }}
@@ -33,6 +47,100 @@ jobs:
           fetch-depth: 0
           filter: tree:0
           show-progress: false
+ 
+      - name: Prepare build channel and unique APK identity
+        env:
+          BUILD_CHANNEL: ${{ inputs.channel }}
+          TEST_TOPIC: ${{ inputs.test_topic }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          import re
+          import subprocess
+
+          channel = os.environ["BUILD_CHANNEL"]
+          branch = os.environ["GITHUB_REF"]
+          run_number = int(os.environ["GITHUB_RUN_NUMBER"])
+
+          if channel == "test":
+              if branch != "refs/heads/Rev.001":
+                  raise SystemExit("Test APKs must be built from Rev.001.")
+              topic = os.environ.get("TEST_TOPIC", "").strip()
+              if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}", topic):
+                  raise SystemExit("Enter test_topic using 1-40 letters, numbers, hyphens or underscores.")
+              revision = f"Rev.001-Test-{topic}"
+              app_name = "Papa_KoReader Test"
+              app_id_suffix = ".test"
+          elif channel == "release":
+              if branch != "refs/heads/Rev.001":
+                  raise SystemExit("Release APKs for OPPO/G7S validation must be built from Rev.001.")
+              revision = "Rev.001-Release"
+              app_name = "Papa_KoReader"
+              app_id_suffix = ""
+          else:
+              raise SystemExit(f"Unsupported build channel: {channel}")
+
+          commit_count = int(subprocess.check_output(
+              ["git", "rev-list", "--count", "HEAD"], text=True
+          ).strip())
+          # The commit-count base preserves the existing version-code scale;
+          # the workflow run number makes every successive APK an upgrade.
+          android_version = commit_count + run_number
+          artifact_name = f"papa_koreader-thai_{revision}-#{run_number}"
+          apk_name = artifact_name + ".apk"
+
+          values = {
+              "BUILD_REVISION": revision,
+              "BUILD_NUMBER": str(run_number),
+              "ANDROID_PROJECT_NAME": app_name,
+              "ANDROID_APP_ID_SUFFIX": app_id_suffix,
+              "ANDROID_VERSION": str(android_version),
+              "APK_ARTIFACT_NAME": artifact_name,
+              "APK_NAME": apk_name,
+          }
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              for key, value in values.items():
+                  env.write(f"{key}={value}\n")
+          print(f"Prepared {channel} build: {apk_name}")
+          PY
+
+      - name: Check FrontLightWidget layout method does not collide with focus layout
+        run: |
+          set -euo pipefail
+          source_file="frontend/ui/widget/frontlightwidget.lua"
+          grep -Fq 'function FrontLightWidget:buildLayout()' "${source_file}"
+          grep -Fq 'self.layout = {}' "${source_file}"
+          test "$(grep -Fc 'self:buildLayout()' "${source_file}")" -eq 2
+          if grep -Eq 'function FrontLightWidget:layout\(\)|self:layout\(\)' "${source_file}"; then
+            echo "FrontLightWidget still calls the shadowed layout name" >&2
+            exit 1
+          fi
+
+      - name: Check Alt Status Bar uses Noto Sans Thai
+        run: |
+          set -euo pipefail
+          grep -Fq 'header_font = "Noto Sans Thai"' frontend/document/credocument.lua
+
+      - name: Verify blockquote background toggle and e-ink CSS
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("frontend/ui/data/css_tweaks.lua").read_text()
+          required = (
+              'id = "blockquote_background"',
+              'title = _("Show blockquote background")',
+              'blockquote, .blockquote, .quote, [class~="blockquote"], [class~="quote"]',
+              'background: #D0D0D0 !important;',
+              'background-color: #D0D0D0 !important;',
+              'blockquote p, .blockquote p, .quote p',
+          )
+          missing = [item for item in required if item not in source]
+          if missing:
+              raise SystemExit("Missing blockquote background rules: " + repr(missing))
+          PY
 
       - name: Install dependencies
         run: |
@@ -61,6 +169,30 @@ jobs:
       - name: Fetch thirdparty
         run: make TARGET= fetchthirdparty
 
+      - name: Release Android Activity frontlight override
+        run: |
+          set -euo pipefail
+          launcher_dir="platform/android/luajit-launcher"
+          launcher_file="${launcher_dir}/app/src/main/java/org/koreader/launcher/device/lights/GenericController.kt"
+          test -f "${launcher_file}"
+          git -C "${launcher_dir}" apply --check "$GITHUB_WORKSPACE/patches/android-frontlight-release.patch"
+          git -C "${launcher_dir}" apply "$GITHUB_WORKSPACE/patches/android-frontlight-release.patch"
+
+      - name: Apply Test APK application ID suffix
+        run: |
+          set -euo pipefail
+          launcher_dir="platform/android/luajit-launcher"
+          git -C "${launcher_dir}" apply --check "$GITHUB_WORKSPACE/patches/android-test-application-id.patch"
+          git -C "${launcher_dir}" apply "$GITHUB_WORKSPACE/patches/android-test-application-id.patch"
+
+      - name: Apply Alt Status Bar top offset
+        run: |
+          set -euo pipefail
+          crengine_dir="base/thirdparty/kpvcrlib/crengine"
+          test -f "${crengine_dir}/crengine/src/lvdocview.cpp"
+          git -C "${crengine_dir}" apply --check "$GITHUB_WORKSPACE/patches/crengine-alt-status-top-offset.patch"
+          git -C "${crengine_dir}" apply "$GITHUB_WORKSPACE/patches/crengine-alt-status-top-offset.patch"
+
       - name: Test Thai fiction word breaks
         if: matrix.arch == 'arm64'
         working-directory: base/thirdparty/kpvcrlib/crengine
@@ -72,6 +204,22 @@ jobs:
           printf '%s\n' "${results}"
           grep -Fxq 'breaks: good=21 BAD=0 not found=0' <<< "${results}"
 
+      - name: Embed build metadata for Help About
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          path = Path("frontend/build_info.lua")
+          source = path.read_text(encoding="utf-8")
+          source = source.replace("@REVISION@", os.environ["BUILD_REVISION"])
+          source = source.replace("@BUILD_NUMBER@", os.environ["BUILD_NUMBER"])
+          if "@REVISION@" in source or "@BUILD_NUMBER@" in source:
+              raise SystemExit("Build metadata placeholders were not fully replaced")
+          path.write_text(source, encoding="utf-8")
+          PY
+
       - name: Build Android APK
         run: |
           export JAVA_HOME="/usr/lib/jvm/java-17-openjdk-$(dpkg --print-architecture)"
@@ -79,44 +227,44 @@ jobs:
           unset ANDROID_HOME ANDROID_SDK_ROOT ANDROID_NDK_HOME ANDROID_NDK_ROOT
           ./kodev release "${ANDROID_TARGET}"
 
-      - name: Sign APK
+      - name: Sign APK with a temporary per-build Debug key
         run: |
           set -euo pipefail
           build_tools="$(find "${ANDROID_HOME}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
           unsigned_apk="$(find . -maxdepth 1 -name "koreader-${ANDROID_TARGET}-*.apk" -print -quit)"
           test -n "${unsigned_apk}"
-          sanitized_apk="${RUNNER_TEMP}/koreader-thai-unsigned-sanitized.apk"
+
+          # A fresh key is intentionally generated for every run. Therefore,
+          # each new Test or Release APK must be installed after uninstalling
+          # the previous APK of the same application identity.
+          keytool -genkeypair -noprompt -v \
+            -keystore "${RUNNER_TEMP}/papa-debug-signing.jks" \
+            -storetype JKS \
+            -storepass android -keypass android \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+          sanitized_apk="${RUNNER_TEMP}/koreader-unsigned-sanitized.apk"
           cp "${unsigned_apk}" "${sanitized_apk}"
           zip -d "${sanitized_apk}" \
             'META-INF/com/android/build/gradle/app-metadata.properties' \
             'META-INF/version-control-info.textproto' \
             'META-INF/*.kotlin_module' || true
-          keytool -genkeypair \
-            -keystore "${RUNNER_TEMP}/koreader-thai-debug.keystore" \
-            -storepass android \
-            -keypass android \
-            -alias androiddebugkey \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
-          "${build_tools}/zipalign" -f -p 4 "${sanitized_apk}" "${RUNNER_TEMP}/koreader-thai-aligned.apk"
+          "${build_tools}/zipalign" -f -p 4 "${sanitized_apk}" "${RUNNER_TEMP}/koreader-aligned.apk"
           "${build_tools}/apksigner" sign \
-            --ks "${RUNNER_TEMP}/koreader-thai-debug.keystore" \
+            --ks "${RUNNER_TEMP}/papa-debug-signing.jks" \
             --ks-key-alias androiddebugkey \
             --ks-pass pass:android \
             --key-pass pass:android \
-            --v1-signing-enabled true \
-            --v2-signing-enabled true \
-            --v3-signing-enabled true \
-            --out "koreader-thai-android-${APK_ARCH}.apk" \
-            "${RUNNER_TEMP}/koreader-thai-aligned.apk"
-          "${build_tools}/apksigner" verify --verbose --print-certs "koreader-thai-android-${APK_ARCH}.apk"
+            --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+            --out "${APK_NAME}" "${RUNNER_TEMP}/koreader-aligned.apk"
+          "${build_tools}/apksigner" verify --verbose --print-certs "${APK_NAME}"
+          rm -f "${RUNNER_TEMP}/papa-debug-signing.jks"
 
       - name: Verify bundled fonts, Thai assets and runtime
         run: |
           set -euo pipefail
-          apk="koreader-thai-android-${APK_ARCH}.apk"
+          apk="${APK_NAME}"
           entries="$(unzip -Z1 "${apk}")"
           grep -Eq "^lib/${APK_ABI}/[^/]+[.]so$" <<< "${entries}"
           if grep -Eq '/lib(onnxruntime|thai|datrie)[^/]*[.]so$' <<< "${entries}"; then
@@ -132,9 +280,11 @@ jobs:
           grep -Fx 'Path = data/wordbreak/th_fiction_words.txt' <<< "${assets}"
           grep -Fx 'Path = fonts/urw/NimbusMono-Regular.cff' <<< "${assets}"
           grep -Fx 'Path = fonts-thai/Sarabun/Sarabun-Regular.ttf' <<< "${assets}"
+          grep -Fx 'Path = fonts-thai/Sarabun/Sarabun-Bold.ttf' <<< "${assets}"
+          grep -Fx 'Path = fonts-thai/Sarabun/Sarabun-Medium.ttf' <<< "${assets}"
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          name: koreader-thai-android-${{ matrix.arch }}-apk
-          path: koreader-thai-android-${{ matrix.arch }}.apk
+          name: ${{ env.APK_ARTIFACT_NAME }}
+          path: ${{ env.APK_NAME }}
