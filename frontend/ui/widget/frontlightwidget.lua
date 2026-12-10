@@ -169,7 +169,7 @@ function FrontLightWidget:buildLayout()
         for i = 1, self.fl.steps - 2 do
             table.insert(ticks, i * self.fl.stride)
         end
-    
+
         self.fl_progress = ProgressWidget:new{
             width = self.inner_width,
             height = Size.item.height_big,
@@ -260,7 +260,7 @@ function FrontLightWidget:buildLayout()
             fl_max,
         }
         self.layout[2] = {fl_min, fl_toggle, fl_max}
-    
+
         if self.has_nl then
             -- Only insert a "Brightness" caption if we also add the full set of warmth widgets below,
             -- otherwise, it's implied by the title bar ;).
@@ -275,14 +275,14 @@ function FrontLightWidget:buildLayout()
         table.insert(main_group, fl_padding_span)
         table.insert(main_group, fl_group_below)
         table.insert(main_group, fl_padding_span)
-    
+
         -- Warmth
         if self.has_nl then
             -- Smaller spans, as ButtonProgressWidget appears to be ever so slightly taller than ProgressWidget ;).
             local nl_padding_span = VerticalSpan:new{ width = self.span }
             local nl_group_above = HorizontalGroup:new{ align = "center" }
             local nl_group_below = HorizontalGroup:new{ align = "center" }
-    
+
             self.nl_progress = ButtonProgressWidget:new{
                 width = self.inner_width,
                 font_size = 20, -- match Button's default
@@ -390,12 +390,12 @@ function FrontLightWidget:buildLayout()
                 table.insert(nl_buttons_below, 4, nl_spacer)
                 table.insert(self.layout[5], 2, nl_setup)
             end
-    
+
             table.insert(main_group, nl_span)
             table.insert(main_group, nl_header)
             table.insert(nl_group_above, nl_buttons_above)
             table.insert(nl_group_below, nl_buttons_below)
-    
+
             table.insert(main_group, nl_padding_span)
             table.insert(main_group, nl_group_above)
             table.insert(main_group, nl_padding_span)
@@ -403,9 +403,9 @@ function FrontLightWidget:buildLayout()
             table.insert(main_group, nl_padding_span)
             table.insert(main_group, nl_group_below)
             table.insert(main_group, nl_padding_span)
-    
+
         end
-    
+
 
     end
 
