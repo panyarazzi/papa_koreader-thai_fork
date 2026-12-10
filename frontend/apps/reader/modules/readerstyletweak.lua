@@ -790,6 +790,218 @@ function ReaderStyleTweak:onToggleStyleTweaks(no_notification)
     return true
 end
 
+
+-- Collect user-authored CSS files recursively. The editor only operates
+-- inside the writable user style-tweaks directory, never bundled CSS.
+local function collectUserCssFiles(dir, files, relative)
+    if lfs.attributes(dir, "mode") ~= "directory" then return end
+    local dirs, names = {}, {}
+    for name in lfs.dir(dir) do
+        if name ~= "." and name ~= ".." and not util.stringStartsWith(name, "._") then
+            local path = dir .. "/" .. name
+            local mode = lfs.attributes(path, "mode")
+            if mode == "directory" then
+                table.insert(dirs, name)
+            elseif mode == "file" and name:lower():match("%.css$") then
+                table.insert(names, name)
+            end
+        end
+    end
+    table.sort(dirs)
+    table.sort(names)
+    for _, name in ipairs(names) do
+        table.insert(files, {
+            path = dir .. "/" .. name,
+            title = (relative ~= "" and (relative .. "/") or "") .. name,
+        })
+    end
+    for _, name in ipairs(dirs) do
+        local child_relative = relative ~= "" and (relative .. "/" .. name) or name
+        collectUserCssFiles(dir .. "/" .. name, files, child_relative)
+    end
+end
+
+local function writeUserCssSafely(path, content)
+    local temp_path = path .. ".tmp"
+    local f, err = io.open(temp_path, "w")
+    if not f then return nil, err end
+    local ok, write_err = f:write(content)
+    if not ok then
+        f:close()
+        os.remove(temp_path)
+        return nil, write_err
+    end
+    f:flush()
+    f:close()
+
+    local backup_path
+    if lfs.attributes(path, "mode") == "file" then
+        local suffix = tostring(os.time())
+        backup_path = path .. ".bak." .. suffix
+        local index = 1
+        while lfs.attributes(backup_path) do
+            backup_path = path .. ".bak." .. suffix .. "." .. index
+            index = index + 1
+        end
+        local moved, move_err = os.rename(path, backup_path)
+        if not moved then
+            os.remove(temp_path)
+            return nil, move_err
+        end
+    end
+
+    local moved, move_err = os.rename(temp_path, path)
+    if not moved then
+        if backup_path then os.rename(backup_path, path) end
+        os.remove(temp_path)
+        return nil, move_err
+    end
+    return true
+end
+
+function ReaderStyleTweak:onEditUserStyleSheet(path, title)
+    local InputDialog = require("ui/widget/inputdialog")
+    local f = io.open(path, "r")
+    if not f then
+        UIManager:show(InfoMessage:new{ text = T(_("Could not open CSS file: %1"), path) })
+        return
+    end
+    local original = f:read("*all") or ""
+    f:close()
+
+    local editor
+    editor = InputDialog:new{
+        title = T(_("Edit stylesheet: %1"), title),
+        input = original,
+        input_hint = _("CSS stylesheet"),
+        input_face = Font:getFace("infont", 16),
+        para_direction_rtl = false,
+        lang = "en",
+        fullscreen = true,
+        condensed = true,
+        allow_newline = true,
+        cursor_at_end = false,
+        add_nav_bar = true,
+        scroll_by_pan = true,
+        reset_button_text = _("Restore"),
+        reset_callback = function()
+            return original, _("Original CSS restored in editor")
+        end,
+        save_button_text = _("Save"),
+        close_save_button_text = _("Save"),
+        save_callback = function(content, closing)
+            if content == original then
+                if not closing then UIManager:close(editor) end
+                return true, _("CSS stylesheet was not modified.")
+            end
+            local ok, err = writeUserCssSafely(path, content or "")
+            if not ok then
+                return true, T(_("Could not save CSS stylesheet: %1"), tostring(err))
+            end
+            -- updateCssText rereads active user stylesheets from disk and
+            -- re-applies them through the existing ApplyStyleSheet pipeline.
+            self:updateCssText(true)
+            if not closing then UIManager:close(editor) end
+            return true, _("CSS stylesheet saved.")
+        end,
+    }
+    UIManager:show(editor)
+    editor:onShowKeyboard(true)
+end
+
+function ReaderStyleTweak:onCreateUserStyleSheet()
+    local InputDialog = require("ui/widget/inputdialog")
+    local directory = DataStorage:getDataDir() .. "/styletweaks"
+    if lfs.attributes(directory, "mode") ~= "directory" then
+        local ok, err = lfs.mkdir(directory)
+        if not ok and lfs.attributes(directory, "mode") ~= "directory" then
+            UIManager:show(InfoMessage:new{ text = T(_("Could not create stylesheet folder: %1"), tostring(err)) })
+            return
+        end
+    end
+    local dialog
+    dialog = InputDialog:new{
+        title = _("Create CSS stylesheet"),
+        input = "",
+        input_hint = _("Stylesheet name (without .css)"),
+        buttons = {{
+            {
+                text = _("Create"),
+                callback = function()
+                    local name = util.trim(dialog:getInputText() or "")
+                    if name == "" or name == "." or name == ".."
+                        or name:find("/", 1, true) or name:find("\\", 1, true) then
+                        UIManager:show(InfoMessage:new{ text = _("Enter a valid stylesheet name.") })
+                        return
+                    end
+                    name = name:gsub("%.css$", "")
+                    local path = directory .. "/" .. name .. ".css"
+                    if lfs.attributes(path) then
+                        UIManager:show(InfoMessage:new{ text = _("A stylesheet with that name already exists.") })
+                        return
+                    end
+                    local f, err = io.open(path, "w")
+                    if not f then
+                        UIManager:show(InfoMessage:new{ text = T(_("Could not create stylesheet: %1"), tostring(err)) })
+                        return
+                    end
+                    f:close()
+                    UIManager:close(dialog)
+                    UIManager:scheduleIn(0.2, function()
+                        self:onEditUserStyleSheet(path, name .. ".css")
+                    end)
+                end,
+            },
+            {
+                text = _("Cancel"),
+                callback = function() UIManager:close(dialog) end,
+            },
+        }},
+    }
+    UIManager:show(dialog)
+    dialog:onShowKeyboard(true)
+end
+
+function ReaderStyleTweak:onShowCSSStyleEditor()
+    local directory = DataStorage:getDataDir() .. "/styletweaks"
+    local files = {}
+    collectUserCssFiles(directory, files, "")
+    local buttons = {{
+        {
+            text = _("Create new stylesheet"),
+            callback = function()
+                UIManager:close(self.css_style_editor_dialog)
+                self.css_style_editor_dialog = nil
+                self:onCreateUserStyleSheet()
+            end,
+        },
+    }}
+    for _, item in ipairs(files) do
+        table.insert(buttons, {{
+            text = item.title,
+            align = "left",
+            callback = function()
+                UIManager:close(self.css_style_editor_dialog)
+                self.css_style_editor_dialog = nil
+                self:onEditUserStyleSheet(item.path, item.title)
+            end,
+        }})
+    end
+    if #files == 0 then
+        table.insert(buttons, {{
+            text = _("No user CSS files found in koreader/styletweaks/"),
+            enabled = false,
+        }})
+    end
+    self.css_style_editor_dialog = ButtonDialog:new{
+        title = _("CSS Style Editor"),
+        buttons = buttons,
+        width = math.floor(Screen:getWidth() * 0.9),
+        shrink_unneeded_width = true,
+    }
+    UIManager:show(self.css_style_editor_dialog)
+end
+
 function ReaderStyleTweak:onToggleBookTweak(touchmenu_instance, no_notification)
     if self.book_style_tweak then
         -- There is a tweak: toggle it on tap, like other tweaks
