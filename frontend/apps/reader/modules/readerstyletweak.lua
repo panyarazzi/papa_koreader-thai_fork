@@ -1190,9 +1190,102 @@ function ReaderStyleTweak:onEditVisualCSSGroup(path, title, group)
     UIManager:show(self.visual_css_group_dialog)
 end
 
-function ReaderStyleTweak:onEditVisualCSSProperty(path, title, group, property, current_declarations)
-    local InputDialog = require("ui/widget/inputdialog")
+function ReaderStyleTweak:onSaveVisualCSSProperty(path, title, group, property, current_declarations, value, dialog_to_close)
     local CssStyleEditor = require("apps/reader/modules/cssstyleeditor")
+    local declarations = {}
+    for key, existing_value in pairs(current_declarations) do
+        declarations[key] = existing_value
+    end
+    declarations[property] = value ~= nil and value ~= "" and value or nil
+
+    local f = io.open(path, "r")
+    if not f then
+        UIManager:show(InfoMessage:new{ text = T(_("Could not open CSS file: %1"), path) })
+        return false
+    end
+    local css = f:read("*all") or ""
+    f:close()
+
+    local updated, update_error = CssStyleEditor.updateGroup(css, group, declarations)
+    if not updated then
+        UIManager:show(InfoMessage:new{ text = T(_("Invalid CSS value: %1"), tostring(update_error)) })
+        return false
+    end
+    local ok, write_error = writeUserCssSafely(path, updated)
+    if not ok then
+        UIManager:show(InfoMessage:new{ text = T(_("Could not save CSS stylesheet: %1"), tostring(write_error)) })
+        return false
+    end
+
+    self:refreshUserStyleTweaks()
+    self:updateCssText(true)
+    if dialog_to_close then
+        UIManager:close(dialog_to_close)
+    end
+    UIManager:scheduleIn(0.2, function()
+        self:onEditVisualCSSGroup(path, title, group)
+    end)
+    return true
+end
+
+function ReaderStyleTweak:onSelectVisualCSSFontFamily(path, title, group, property, current_declarations)
+    local FontList = require("fontlist")
+    FontList:getFontList()
+    local families = {}
+    for family_name in pairs(FontList.fontnames) do
+        table.insert(families, family_name)
+    end
+    table.sort(families, function(a, b) return a:lower() < b:lower() end)
+
+    local dialog
+    local buttons = {}
+    for _, family_name in ipairs(families) do
+        local selected_family = family_name
+        table.insert(buttons, {{
+            text = selected_family,
+            align = "left",
+            callback = function()
+                local value = '"' .. selected_family:gsub("\\", "\\\\"):gsub('"', '\\"') .. '"'
+                self:onSaveVisualCSSProperty(path, title, group, property,
+                    current_declarations, value, dialog)
+            end,
+        }})
+    end
+    if #families == 0 then
+        table.insert(buttons, {{
+            text = _("No font families with readable metadata were found."),
+            enabled = false,
+        }})
+    end
+    table.insert(buttons, {{
+        text = _("Enter custom CSS font-family value"),
+        callback = function()
+            UIManager:close(dialog)
+            self:onEditVisualCSSProperty(path, title, group, property, current_declarations, true)
+        end,
+    }})
+    table.insert(buttons, {{
+        text = _("Back to CSS properties"),
+        callback = function()
+            UIManager:close(dialog)
+            self:onEditVisualCSSGroup(path, title, group)
+        end,
+    }})
+    dialog = ButtonDialog:new{
+        title = _("Choose font family (font metadata name)"),
+        buttons = buttons,
+        width = math.floor(Screen:getWidth() * 0.9),
+        shrink_unneeded_width = true,
+    }
+    UIManager:show(dialog)
+end
+
+function ReaderStyleTweak:onEditVisualCSSProperty(path, title, group, property, current_declarations, force_text_input)
+    if property == "font-family" and not force_text_input then
+        self:onSelectVisualCSSFontFamily(path, title, group, property, current_declarations)
+        return
+    end
+    local InputDialog = require("ui/widget/inputdialog")
     local dialog
     dialog = InputDialog:new{
         title = T(_("Edit %1"), property),
@@ -1207,67 +1300,15 @@ function ReaderStyleTweak:onEditVisualCSSProperty(path, title, group, property, 
                 is_enter_default = true,
                 callback = function()
                     local value = util.trim(dialog:getInputText() or "")
-                    local declarations = {}
-                    for key, existing_value in pairs(current_declarations) do
-                        declarations[key] = existing_value
-                    end
-                    declarations[property] = value ~= "" and value or nil
-                    local f = io.open(path, "r")
-                    if not f then
-                        UIManager:show(InfoMessage:new{ text = T(_("Could not open CSS file: %1"), path) })
-                        return
-                    end
-                    local css = f:read("*all") or ""
-                    f:close()
-                    local updated, update_error = CssStyleEditor.updateGroup(css, group, declarations)
-                    if not updated then
-                        UIManager:show(InfoMessage:new{ text = T(_("Invalid CSS value: %1"), tostring(update_error)) })
-                        return
-                    end
-                    local ok, write_error = writeUserCssSafely(path, updated)
-                    if not ok then
-                        UIManager:show(InfoMessage:new{ text = T(_("Could not save CSS stylesheet: %1"), tostring(write_error)) })
-                        return
-                    end
-                    self:refreshUserStyleTweaks()
-                    self:updateCssText(true)
-                    UIManager:close(dialog)
-                    UIManager:scheduleIn(0.2, function()
-                        self:onEditVisualCSSGroup(path, title, group)
-                    end)
+                    self:onSaveVisualCSSProperty(path, title, group, property,
+                        current_declarations, value, dialog)
                 end,
             },
             {
                 text = _("Clear"),
                 callback = function()
-                    local declarations = {}
-                    for key, existing_value in pairs(current_declarations) do
-                        declarations[key] = existing_value
-                    end
-                    declarations[property] = nil
-                    local f = io.open(path, "r")
-                    if not f then
-                        UIManager:show(InfoMessage:new{ text = T(_("Could not open CSS file: %1"), path) })
-                        return
-                    end
-                    local css = f:read("*all") or ""
-                    f:close()
-                    local updated, update_error = CssStyleEditor.updateGroup(css, group, declarations)
-                    if not updated then
-                        UIManager:show(InfoMessage:new{ text = T(_("Could not update CSS: %1"), tostring(update_error)) })
-                        return
-                    end
-                    local ok, write_error = writeUserCssSafely(path, updated)
-                    if not ok then
-                        UIManager:show(InfoMessage:new{ text = T(_("Could not save CSS stylesheet: %1"), tostring(write_error)) })
-                        return
-                    end
-                    self:refreshUserStyleTweaks()
-                    self:updateCssText(true)
-                    UIManager:close(dialog)
-                    UIManager:scheduleIn(0.2, function()
-                        self:onEditVisualCSSGroup(path, title, group)
-                    end)
+                    self:onSaveVisualCSSProperty(path, title, group, property,
+                        current_declarations, nil, dialog)
                 end,
             },
             {
