@@ -102,7 +102,7 @@ describe("CSS style editor source-preserving patches", function()
     it("reads back only declarations owned by the visual editor", function()
         local editor, schema = getModules()
         local group = findGroup(schema, "inline_em")
-        local css = "em { color: blue; }\\n"
+        local css = "em { color: blue; }\n"
         css = assert(editor.updateGroup(css, group, {
             ["font-family"] = '"FC Hype [Non-commercial use]"',
             ["font-weight"] = "300",
