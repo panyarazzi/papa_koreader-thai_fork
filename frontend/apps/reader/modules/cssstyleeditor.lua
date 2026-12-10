@@ -153,6 +153,106 @@ function CssStyleEditor.updateGroup(css, group, declarations)
     return css .. separator .. block
 end
 
+-- Read declarations from existing author rules without modifying the source.
+-- This is deliberately a read-only, conservative scanner: it handles ordinary
+-- rule blocks and declaration separators while ignoring braces/semicolons in
+-- comments, strings, and parenthesized values.
+local function stripComments(text)
+    return (text:gsub("/%*.-%*/", " "))
+end
+
+local function splitDeclarations(body)
+    local result = {}
+    local start, quote, escaped, depth, comment = 1, nil, false, 0, false
+    local i = 1
+    while i <= #body do
+        local c, nextc = body:sub(i, i), body:sub(i + 1, i + 1)
+        if comment then
+            if c == "*" and nextc == "/" then comment = false; i = i + 1 end
+        elseif quote then
+            if escaped then escaped = false
+            elseif c == "\\\\" then escaped = true
+            elseif c == quote then quote = nil end
+        elseif c == "/" and nextc == "*" then
+            comment = true; i = i + 1
+        elseif c == "\\\"" or c == "'" then quote = c
+        elseif c == "(" then depth = depth + 1
+        elseif c == ")" and depth > 0 then depth = depth - 1
+        elseif c == ";" and depth == 0 then
+            local part = stripComments(body:sub(start, i - 1))
+            local property, value = part:match("^%s*([%w%-]+)%s*:%s*(.-)%s*$")
+            if property and value ~= "" then result[property:lower()] = value end
+            start = i + 1
+        end
+        i = i + 1
+    end
+    local part = stripComments(body:sub(start))
+    local property, value = part:match("^%s*([%w%-]+)%s*:%s*(.-)%s*$")
+    if property and value ~= "" then result[property:lower()] = value end
+    return result
+end
+
+local function readAuthorDeclarations(css, group)
+    local wanted = {}
+    for _, selector in ipairs(group.selectors) do
+        wanted[selector:gsub("%\\s+", " "):gsub("^%s+", ""):gsub("%s+$", "")] = true
+    end
+    local declarations = {}
+    local i, length, quote, escaped, comment = 1, #css, nil, false, false
+    while i <= length do
+        local c, nextc = css:sub(i, i), css:sub(i + 1, i + 1)
+        if comment then
+            if c == "*" and nextc == "/" then comment = false; i = i + 1 end
+        elseif quote then
+            if escaped then escaped = false
+            elseif c == "\\\\" then escaped = true
+            elseif c == quote then quote = nil end
+        elseif c == "/" and nextc == "*" then comment = true; i = i + 1
+        elseif c == "\\\"" or c == "'" then quote = c
+        elseif c == "{" then
+            local selector_start = i - 1
+            while selector_start > 0 and css:sub(selector_start, selector_start):match("%s") do selector_start = selector_start - 1 end
+            while selector_start > 0 and css:sub(selector_start, selector_start) ~= "}" and css:sub(selector_start, selector_start) ~= "{" do selector_start = selector_start - 1 end
+            local prelude = stripComments(css:sub(selector_start + 1, i - 1))
+            local matched = false
+            for selector in prelude:gmatch("([^,]+)") do
+                selector = selector:gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " ")
+                if wanted[selector] then matched = true; break end
+            end
+            local j, q, esc, dep, comm = i + 1, nil, false, 0, false
+            while j <= length do
+                local d, n = css:sub(j, j), css:sub(j + 1, j + 1)
+                if comm then
+                    if d == "*" and n == "/" then comm = false; j = j + 1 end
+                elseif q then
+                    if esc then esc = false elseif d == "\\\\" then esc = true elseif d == q then q = nil end
+                elseif d == "/" and n == "*" then comm = true; j = j + 1
+                elseif d == "\\\"" or d == "'" then q = d
+                elseif d == "{" then dep = dep + 1
+                elseif d == "}" then
+                    if dep == 0 then break else dep = dep - 1 end
+                end
+                j = j + 1
+            end
+            if j > length then break end
+            if matched then
+                local found = splitDeclarations(css:sub(i + 1, j - 1))
+                for property, value in pairs(found) do
+                    if declarations[property] == nil then declarations[property] = value end
+                end
+            end
+            i = j
+        end
+        i = i + 1
+    end
+    local allowed, filtered = {}, {}
+    for _, property in ipairs(group.properties) do allowed[property] = true end
+    for property, value in pairs(declarations) do
+        if allowed[property] then filtered[property] = value end
+    end
+    return filtered
+end
+
 -- Read only this editor's marked block. Existing author CSS is intentionally
 -- not guessed or parsed; it remains untouched until a user explicitly adds
 -- an override through the editor.
@@ -169,7 +269,7 @@ function CssStyleEditor.readGroup(css, group)
     local begin_count = countPlain(css, begin_marker)
     local end_count = countPlain(css, end_marker)
     if begin_count == 0 and end_count == 0 then
-        return {}
+        return readAuthorDeclarations(css, group)
     end
     if begin_count ~= 1 or end_count ~= 1 then
         return nil, "ambiguous or incomplete editor block"
