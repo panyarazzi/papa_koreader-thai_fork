@@ -105,6 +105,31 @@ jobs:
           print(f"Prepared {channel} build: {apk_name}")
           PY
 
+      - name: Verify persistent signing key is configured
+        env:
+          TEST_KEYSTORE: ${{ secrets.TEST_APK_SIGNING_KEYSTORE_BASE64 }}
+          TEST_STORE_PASSWORD: ${{ secrets.TEST_APK_SIGNING_STORE_PASSWORD }}
+          TEST_KEY_ALIAS: ${{ secrets.TEST_APK_SIGNING_KEY_ALIAS }}
+          TEST_KEY_PASSWORD: ${{ secrets.TEST_APK_SIGNING_KEY_PASSWORD }}
+          RELEASE_KEYSTORE: ${{ secrets.RELEASE_APK_SIGNING_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_APK_SIGNING_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_APK_SIGNING_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_APK_SIGNING_KEY_PASSWORD }}
+          BUILD_CHANNEL: ${{ inputs.channel }}
+        run: |
+          set -euo pipefail
+          if [[ "${BUILD_CHANNEL}" == "test" ]]; then
+            test -n "${TEST_KEYSTORE}" -a -n "${TEST_STORE_PASSWORD}" -a -n "${TEST_KEY_ALIAS}" -a -n "${TEST_KEY_PASSWORD}" || {
+              echo "Configure all four TEST_APK_SIGNING_* repository secrets before building Test APKs." >&2
+              exit 1
+            }
+          else
+            test -n "${RELEASE_KEYSTORE}" -a -n "${RELEASE_STORE_PASSWORD}" -a -n "${RELEASE_KEY_ALIAS}" -a -n "${RELEASE_KEY_PASSWORD}" || {
+              echo "Configure all four RELEASE_APK_SIGNING_* repository secrets before building Release APKs." >&2
+              exit 1
+            }
+          fi
+
       - name: Check FrontLightWidget layout method does not collide with focus layout
         run: |
           set -euo pipefail
