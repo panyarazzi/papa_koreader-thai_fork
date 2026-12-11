@@ -1,9 +1,6 @@
 name: android-apk
 
 on:
-  push:
-    branches:
-      - Rev.002
   workflow_dispatch:
     inputs:
       channel:
@@ -54,8 +51,8 @@ jobs:
  
       - name: Prepare build channel and unique APK identity
         env:
-          BUILD_CHANNEL: ${{ inputs.channel || 'test' }}
-          TEST_TOPIC: ${{ inputs.test_topic || 'InputRepeatFix' }}
+          BUILD_CHANNEL: ${{ inputs.channel }}
+          TEST_TOPIC: ${{ inputs.test_topic }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
