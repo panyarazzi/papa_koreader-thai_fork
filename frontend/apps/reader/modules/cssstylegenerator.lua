@@ -14,22 +14,10 @@ Generator.FORMAT_VERSION = 1
 -- Papa_KoReader style controls. Values are supplied by the UI, never defaults.
 Generator.groups = {
     {
-        id = "body",
-        title = _("Body and general text"),
-        selectors = { "body" },
-        properties = { "font-family", "font-weight", "font-size", "line-height", "text-align", "text-align-last", "word-break", "hyphens" },
-    },
-    {
-        id = "paragraph",
-        title = _("Normal paragraphs"),
-        selectors = { "p:not(.strong):not(.em)", ".body-text", ".p-body-text" },
-        properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "margin-top", "margin-bottom", "text-align", "text-align-last", "word-break", "hyphens" },
-    },
-    {
         id = "strong_em_paragraphs",
         title = _("Strong / Em paragraphs"),
         selectors = { "p.strong", "p.em" },
-        properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "margin-top", "margin-bottom" },
+        properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent" },
     },
     {
         id = "inline_strong",
@@ -42,6 +30,18 @@ Generator.groups = {
         title = _("Inline Em"),
         selectors = { "em" },
         properties = { "font-family", "font-weight" },
+    },
+    {
+        id = "body",
+        title = _("Body and general text"),
+        selectors = { "body" },
+        properties = { "font-family", "font-weight", "font-size", "line-height", "text-align", "text-align-last", "word-break", "hyphens" },
+    },
+    {
+        id = "paragraph",
+        title = _("Normal paragraphs"),
+        selectors = { "p:not(.strong):not(.em)", ".body-text", ".p-body-text" },
+        properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "margin-top", "margin-bottom", "text-align", "text-align-last", "word-break", "hyphens" },
     },
     {
         id = "blockquote",
