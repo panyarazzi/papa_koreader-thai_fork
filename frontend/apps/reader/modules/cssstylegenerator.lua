@@ -3,6 +3,8 @@
 -- parameter model into a versioned, predictable stylesheet template and reads
 -- back only files carrying this generator's metadata.
 
+local _ = require("gettext")
+
 local Generator = {}
 
 Generator.FORMAT_ID = "papa-koreader-font-style"
@@ -73,10 +75,6 @@ Generator.groups = {
     },
 }
 
-local function trim(value)
-    return (value:gsub("^%s+", ""):gsub("%s+$", ""))
-end
-
 local function validValue(value)
     return type(value) == "string"
         and value ~= ""
@@ -136,11 +134,13 @@ function Generator.build(parameters)
             end
         end
         if #declarations > 0 then
+            lines[#lines + 1] = "/* BEGIN PAPA_GENERATOR_GROUP:" .. group.id .. " */"
             lines[#lines + 1] = table.concat(group.selectors, ",\n") .. " {"
             for _, declaration in ipairs(declarations) do
                 lines[#lines + 1] = declaration
             end
             lines[#lines + 1] = "}"
+            lines[#lines + 1] = "/* END PAPA_GENERATOR_GROUP:" .. group.id .. " */"
             lines[#lines + 1] = ""
         end
     end
