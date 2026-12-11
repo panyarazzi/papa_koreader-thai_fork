@@ -69,6 +69,20 @@ describe("Font-based CSS generator", function()
         assert.equals("300", restored.inline_em["font-weight"])
     end)
 
+    it("preserves a comma-separated font-family fallback stack", function()
+        local generator = getGenerator()
+        local original = {
+            paragraph = {
+                ["font-family"] = "Sarabun, TH Sarabun New, sans-serif",
+            },
+        }
+        local css = assert(generator.build(original))
+        assert.is_true(css:find('font-family: "Sarabun", "TH Sarabun New", sans-serif !important;', 1, true) ~= nil)
+        local restored = assert(generator.read(css))
+        assert.equals("Sarabun, TH Sarabun New, sans-serif", restored.paragraph["font-family"])
+        assert.equals("Sarabun.css", generator.getDefaultFilename(original))
+    end)
+
     it("refuses to treat arbitrary CSS as a generated file", function()
         local generator = getGenerator()
         assert.is_false(generator.isGenerated("p { font-size: 1em; }"))
