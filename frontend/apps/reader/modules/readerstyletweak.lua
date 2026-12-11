@@ -1151,7 +1151,13 @@ function ReaderStyleTweak:onShowFontStyleGroups()
         text = self.font_style_path and _("Save changes") or _("Generate stylesheet"),
         callback = StyleDiagnostics.guard("save-style-tweaks", function()
             UIManager:close(self.font_style_group_dialog)
-            self:onSaveGeneratedFontStyle()
+            local save_ok, save_err = pcall(function() self:onSaveGeneratedFontStyle() end)
+            if not save_ok then
+                StyleDiagnostics.log("save-unhandled-error", tostring(save_err))
+                UIManager:show(InfoMessage:new{
+                    text = T(_("Style Tweaks could not be saved: %1"), tostring(save_err)),
+                })
+            end
         end),
     }})
     table.insert(buttons, {{
