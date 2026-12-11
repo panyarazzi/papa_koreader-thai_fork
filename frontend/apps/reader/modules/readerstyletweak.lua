@@ -1007,17 +1007,17 @@ function ReaderStyleTweak:onShowCSSStyleEditor()
         buttons = {
             {{
                 text = _("Create Style Tweaks"),
-                callback = function()
+                callback = StyleDiagnostics.guard("create-new-open", function()
                     UIManager:close(dialog)
                     self:onStartFontStyleCreate()
-                end,
+                end),
             }},
             {{
                 text = _("Edit Style Tweaks"),
-                callback = function()
+                callback = StyleDiagnostics.guard("edit-style-open", function()
                     UIManager:close(dialog)
                     self:onChooseGeneratedStyleToEdit()
-                end,
+                end),
             }},
             {{
                 text = _("View diagnostics"),
@@ -1081,7 +1081,7 @@ function ReaderStyleTweak:onChooseGeneratedStyleToEdit()
             table.insert(buttons, {{
                 text = selected.title,
                 align = "left",
-                callback = function()
+                callback = StyleDiagnostics.guard("edit-select-file:" .. tostring(selected.title), function()
                     UIManager:close(self.font_style_file_dialog)
                     local parameters, err = Generator.read(css)
                     if not parameters then
@@ -1091,8 +1091,9 @@ function ReaderStyleTweak:onChooseGeneratedStyleToEdit()
                     self.font_style_parameters = parameters
                     self.font_style_path = selected.path
                     self.font_style_title = selected.title
+                    StyleDiagnostics.log("edit-file-loaded", selected.path)
                     self:onShowFontStyleGroups()
-                end,
+                end),
             }})
         end
     end
