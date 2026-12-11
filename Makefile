@@ -136,6 +136,8 @@ endif
 	bash -O extglob -c '$(SYMLINK) $(OUTPUT_DIR_ARTIFACTS) $(INSTALL_DIR)/koreader/'
 ifneq (,$(EMULATE_READER))
 	@echo "[*] Install front spec only for the emulator"
+	# Replace any stale install-tree spec directory before linking the current tests.
+	rm -rf $(INSTALL_DIR)/koreader/spec/front
 	$(SYMLINK) spec $(INSTALL_DIR)/koreader/spec/front
 	$(SYMLINK) test $(INSTALL_DIR)/koreader/spec/front/unit/data
 	@echo "[*] Install launcher for the emulator"
