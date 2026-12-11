@@ -267,7 +267,12 @@ import os
 import sys
 
 seen_directories = set()
-for current, directories, files in os.walk(".", followlinks=True):
+
+def fail_walk(error):
+    print(f"ERROR: cannot scan release tree: {error}", file=sys.stderr)
+    raise SystemExit(2)
+
+for current, directories, files in os.walk(".", followlinks=True, onerror=fail_walk):
     try:
         stat = os.stat(current)
     except OSError as error:
