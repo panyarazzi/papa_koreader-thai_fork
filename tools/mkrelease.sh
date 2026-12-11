@@ -255,7 +255,7 @@ if [[ -n "${input_archive}" ]]; then
 fi
 
 # Extract list of paths from manifest.
-rev <"${tmpdir}/manifest" | cut -f3- -d' ' | rev >"${tmpdir}/paths"
+awk '{ sub(/^[^ ]+ [^ ]+ /, ""); print }' "${tmpdir}/manifest" >"${tmpdir}/paths"
 # Quick sanity check: no path outside the current directory.
 if grep '^(/|\.\./)' <"${tmpdir}/paths"; then
     echo "ERROR: ^ some paths are outside the current directory!"
