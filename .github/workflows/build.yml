@@ -43,7 +43,22 @@ on:
         required: false
         type: boolean
   workflow_dispatch:
-    inputs: *INPUTS
+    inputs:
+      jobs:
+        description: 'Android ARM64 build (change only if needed)'
+        required: false
+        default: 'android-arm64'
+        type: string
+      artifacts:
+        description: 'Generate APK artifact'
+        required: false
+        default: true
+        type: boolean
+      cache_epoch:
+        description: 'Build cache generation'
+        required: false
+        default: 'rev002-android-arm64'
+        type: string
 
 defaults:
   run:
