@@ -347,8 +347,11 @@ function Generator.parse(css)
 end
 
 function Generator.getDefaultFilename(parameters)
-    local family = parameters and parameters.paragraph
-        and parameters.paragraph["font-family"]
+    local family = parameters and (
+        (parameters.paragraph and parameters.paragraph["font-family"])
+        or (parameters.body and parameters.body["font-family"])
+        or (parameters.headings and parameters.headings["font-family"])
+    )
     if not family or family == "" then return nil end
     family = splitFamilyList(family)[1] or family
     family = family:match("^%s*(.-)%s*$")
