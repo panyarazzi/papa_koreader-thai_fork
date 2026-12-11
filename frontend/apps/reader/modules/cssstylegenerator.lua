@@ -32,9 +32,15 @@ Generator.groups = {
         properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "margin-top", "margin-bottom", "text-align", "text-align-last", "word-break", "hyphens" },
     },
     {
-        id = "strong_em_paragraphs",
-        title = _("Bold / Italic Paragraphs"),
-        selectors = { "p.strong", "p.em" },
+        id = "strong_paragraph",
+        title = _("Bold Paragraphs"),
+        selectors = { "p.strong" },
+        properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent" },
+    },
+    {
+        id = "em_paragraph",
+        title = _("Italic Paragraphs"),
+        selectors = { "p.em" },
         properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent" },
     },
     {
@@ -62,9 +68,15 @@ Generator.groups = {
         properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "margin-top", "margin-bottom" },
     },
     {
-        id = "blockquote_strong_em_paragraphs",
-        title = _("Bold / Italic Paragraphs in Blockquotes"),
-        selectors = { "blockquote p.strong", "blockquote p.em" },
+        id = "blockquote_strong_paragraph",
+        title = _("Bold Paragraphs in Blockquotes"),
+        selectors = { "blockquote p.strong" },
+        properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "margin-top", "margin-bottom" },
+    },
+    {
+        id = "blockquote_em_paragraph",
+        title = _("Italic Paragraphs in Blockquotes"),
+        selectors = { "blockquote p.em" },
         properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "margin-top", "margin-bottom" },
     },
     {
