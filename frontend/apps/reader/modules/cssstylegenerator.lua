@@ -189,6 +189,8 @@ local function validateProperty(property, value)
     return nil, _("Invalid CSS value for ") .. property
 end
 
+Generator.validateProperty = validateProperty
+
 splitFamilyList = function(value)
     local parts, current = {}, {}
     local quote, escaped = nil, false
@@ -268,7 +270,7 @@ function Generator.getDefaultFilename(parameters)
     if (quote == "'" or quote == '"') and family:sub(-1) == quote then
         family = family:sub(2, -2)
     end
-    family = family:gsub("[/\\:%*%?\"<>|]", "_"):gsub("%s+", "_")
+    family = family:gsub("[/\\:%*%?\"<>|]", "_")
     if family == "" then return nil end
     return family .. ".css"
 end
@@ -391,8 +393,16 @@ function Generator.read(css)
     -- Refuse to rewrite a stylesheet with hand-added declarations or comments.
     local rebuilt, err = Generator.build(parameters)
     if not rebuilt then return nil, err end
-    if css:gsub("%s+$", "") ~= rebuilt then
-        return nil, _("This generated stylesheet was modified outside the supported parameters. It was left untouched.")
+    local original = css:gsub("%s+$", "")
+    if original ~= rebuilt then
+        local mismatch = 1
+        while mismatch <= #original and mismatch <= #rebuilt
+            and original:sub(mismatch, mismatch) == rebuilt:sub(mismatch, mismatch) do
+            mismatch = mismatch + 1
+        end
+        return nil, _("This generated stylesheet was modified outside the supported parameters at byte ")
+            .. tostring(mismatch) .. ": [" .. original:sub(mismatch, mismatch + 35)
+            .. "] / [" .. rebuilt:sub(mismatch, mismatch + 35) .. "]."
     end
     return parameters
 end
