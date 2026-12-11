@@ -17,14 +17,25 @@ OPTIONS:
 "
 
 # Note: we ignore directories (entries with no CRC).
+# Preserve the complete path: font filenames may contain spaces.
 # shellcheck disable=SC2016
 declare -r AWK_HELPERS='
-function print_entry(path, size, crc) {
-    if (crc != "")
-        print path, size, crc
+function print_entry(path, size, crc, rest) {
+    if (crc != "") {
+        rest = $0
+        sub(/^[^ ]+ [^ ]+ /, "", rest)
+        print $1, $2, rest
+    }
 }
-function reverse_entry() {
-    $0 = $3" "$2" "$1;
+function reverse_entry(line, crc, size) {
+    line = $0
+    crc = line
+    sub(/^.*[[:space:]]/, "", crc)
+    sub(/[[:space:]]+[^[:space:]]+$/, "", line)
+    size = line
+    sub(/^.*[[:space:]]/, "", size)
+    sub(/[[:space:]]+[^[:space:]]+$/, "", line)
+    $0 = crc " " size " " line
 }
 '
 
