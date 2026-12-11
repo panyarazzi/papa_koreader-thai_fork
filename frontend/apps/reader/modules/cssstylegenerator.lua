@@ -932,7 +932,7 @@ function Generator.applyChanges(original_css, changes)
                         local value = group_changes[property]
                         if value ~= false then
                             declarations[#declarations + 1] = "    " .. property .. ": "
-                                .. cssQuoteEditedValue(property, value) .. ";"
+                                .. cssFormatEditedValue(group, property, value) .. ";"
                         end
                     end
                     if #declarations > 0 then
