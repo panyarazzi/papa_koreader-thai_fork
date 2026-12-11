@@ -326,15 +326,20 @@ jobs:
           # The APK-normalized FCParagraph files deliberately replace the
           # same-named source files. Verify the exact expected source for each
           # archive path, not merely the presence of a filename.
+          # Only actual font binaries belong in the APK. README/license
+          # text files are intentionally excluded by the release packaging
+          # rules and must not be treated as missing font assets.
+          font_suffixes = {".ttf", ".otf", ".ttc", ".otc", ".cff", ".woff", ".woff2"}
+          is_font = lambda path: Path(path).suffix.lower() in font_suffixes
           expected_sources = {
               path: Path(path)
               for path in tracked
-              if path.startswith("fonts-thai/")
+              if path.startswith("fonts-thai/") and is_font(path)
           }
           normalized = {
               path.replace("fonts-thai-apk/FCParagraph/", "fonts-thai/FCParagraph/"): Path(path)
               for path in tracked
-              if path.startswith("fonts-thai-apk/FCParagraph/")
+              if path.startswith("fonts-thai-apk/FCParagraph/") and is_font(path)
           }
           if not normalized:
               raise SystemExit("No APK-normalized FCParagraph files were tracked.")
