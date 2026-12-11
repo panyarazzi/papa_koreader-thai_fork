@@ -73,9 +73,12 @@ jobs:
               app_name = "Papa_KoReader Test"
               app_id_suffix = ".test"
           elif channel == "release":
-              if branch != "refs/heads/Rev.001":
-                  raise SystemExit("Release APKs for OPPO/G7S validation must be built from Rev.001.")
-              revision = "Rev.001-Release-01"
+              if branch == "refs/heads/Rev.001":
+                  revision = "Rev.001-Release-01"
+              elif branch == "refs/heads/Rev.001-Font-Release":
+                  revision = "Rev.001-Font-Release-01"
+              else:
+                  raise SystemExit("Release APKs may only be built from Rev.001 or Rev.001-Font-Release.")
               app_name = "Papa_KoReader"
               app_id_suffix = ""
           else:
@@ -295,9 +298,38 @@ jobs:
           grep -Fx 'Path = data/wordbreak/th_weak_words.txt' <<< "${assets}"
           grep -Fx 'Path = data/wordbreak/th_fiction_words.txt' <<< "${assets}"
           grep -Fx 'Path = fonts/urw/NimbusMono-Regular.cff' <<< "${assets}"
-          grep -Fx 'Path = fonts-thai/Sarabun/Sarabun-Regular.ttf' <<< "${assets}"
-          grep -Fx 'Path = fonts-thai/Sarabun/Sarabun-Bold.ttf' <<< "${assets}"
-          grep -Fx 'Path = fonts-thai/Sarabun/Sarabun-Medium.ttf' <<< "${assets}"
+          python3 - <<'PY'
+          import subprocess
+          import sys
+
+          listing = subprocess.check_output(
+              ["7z", "l", "-slt", "${RUNNER_TEMP}/koreader.7z"], text=True
+          )
+          packaged = {
+              line.removeprefix("Path = ").strip()
+              for line in listing.splitlines()
+              if line.startswith("Path = ")
+          }
+          tracked = subprocess.check_output(
+              ["git", "ls-files", "fonts-thai", "fonts-thai-apk/FCParagraph"],
+              text=True,
+          ).splitlines()
+          expected = {
+              path for path in tracked
+              if path.startswith("fonts-thai/")
+              or path.startswith("fonts-thai-apk/FCParagraph/")
+          }
+          # FCParagraph APK-normalized files are copied into fonts-thai/FCParagraph.
+          expected = {
+              path.replace("fonts-thai-apk/FCParagraph/", "fonts-thai/FCParagraph/")
+              for path in expected
+          }
+          missing = sorted(expected - packaged)
+          if missing:
+              print("Missing bundled Thai font assets:", *missing, sep="\\n", file=sys.stderr)
+              raise SystemExit(1)
+          print(f"Verified {len(expected)} bundled Thai font and metadata files.")
+          PY
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
