@@ -821,25 +821,26 @@ function Generator.applyChanges(original_css, changes)
             end
             if #selected_properties > 0 then
                 local selector_set = cssGroupSelectorSet(group)
-                local candidates = {}
+                local candidates, represented = {}, {}
                 for _, rule in ipairs(rules) do
                     local selectors = cssSplitSelectors(rule.selectors)
                     local has_group_selector, all_in_group = false, true
                     for _, selector in ipairs(selectors) do
                         if selector_set[selector] then
                             has_group_selector = true
+                            represented[selector] = true
                         else
                             all_in_group = false
                         end
                     end
                     if has_group_selector and not all_in_group then
                         return nil, _("Cannot safely edit this combined selector rule: ") .. rule.selectors
-                    elseif has_group_selector and all_in_group then
+                    elseif has_group_selector then
                         candidates[#candidates + 1] = rule
                     end
                 end
 
-                local additions = {}
+                local insertions = {}
                 for _, property in ipairs(selected_properties) do
                     local value = group_changes[property]
                     if value ~= false then
@@ -847,59 +848,85 @@ function Generator.applyChanges(original_css, changes)
                         if not valid then return nil, validation_error end
                     end
 
-                    local found = {}
                     for _, rule in ipairs(candidates) do
                         local declarations, declaration_err = cssReadDeclarations(original_css, rule)
                         if not declarations then return nil, declaration_err end
+                        local found
                         for _, declaration in ipairs(declarations) do
                             if declaration.property == property then
-                                found[#found + 1] = declaration
+                                found = declaration
+                                break
                             end
                         end
-                    end
 
-                    if value == false then
-                        for _, declaration in ipairs(found) do
-                            patches[#patches + 1] = {
-                                start_pos = declaration.start_pos + (declaration.leading_length or 0),
-                                end_pos = declaration.end_pos,
-                                text = "",
-                            }
-                        end
-                    else
-                        local formatted = cssQuoteEditedValue(property, value)
-                        if #found > 0 then
-                            for _, declaration in ipairs(found) do
-                                local important = declaration.value:match("!important%s*$") ~= nil
-                                local replacement = formatted
-                                if important and not replacement:match("!important%s*$") then
-                                    replacement = replacement .. " !important"
-                                end
+                        if value == false then
+                            if found then
                                 patches[#patches + 1] = {
-                                    start_pos = declaration.value_start,
-                                    end_pos = declaration.value_end,
-                                    text = replacement,
+                                    start_pos = found.start_pos + (found.leading_length or 0),
+                                    end_pos = found.end_pos,
+                                    text = "",
                                 }
                             end
+                        elseif found then
+                            -- A comment embedded in a declaration value is ambiguous:
+                            -- refuse the edit rather than deleting or relocating it.
+                            if found.value:find("/*", 1, true) then
+                                return nil, _("Cannot safely edit a declaration containing an inline CSS comment.")
+                            end
+                            local formatted = cssQuoteEditedValue(property, value)
+                            local important = found.value:match("!important%s*$") ~= nil
+                            local replacement_value = formatted
+                            if important and not replacement_value:match("!important%s*$") then
+                                replacement_value = replacement_value .. " !important"
+                            end
+                            patches[#patches + 1] = {
+                                start_pos = found.value_start,
+                                end_pos = found.value_end,
+                                text = replacement_value,
+                            }
                         else
-                            additions[#additions + 1] = "    " .. property .. ": " .. formatted .. ";"
+                            insertions[rule.close_pos] = insertions[rule.close_pos] or {}
+                            insertions[rule.close_pos][#insertions[rule.close_pos] + 1] =
+                                "    " .. property .. ": " .. cssQuoteEditedValue(property, value) .. ";"
                         end
                     end
                 end
 
-                if #additions > 0 then
-                    if #candidates > 0 then
-                        local target = candidates[#candidates]
-                        local insertion = "\n" .. table.concat(additions, "\n") .. "\n"
-                        patches[#patches + 1] = {
-                            start_pos = target.close_pos,
-                            end_pos = target.close_pos - 1,
-                            text = insertion,
-                        }
-                    else
-                        local selectors = table.concat(group.selectors, ",\n")
-                        appended[#appended + 1] = selectors .. " {\n"
-                            .. table.concat(additions, "\n") .. "\n}"
+                for close_pos, declarations in pairs(insertions) do
+                    patches[#patches + 1] = {
+                        start_pos = close_pos,
+                        end_pos = close_pos - 1,
+                        text = "\n" .. table.concat(declarations, "\n") .. "\n",
+                    }
+                end
+
+                -- A selector absent from the source needs a narrowly-scoped rule.
+                -- Existing selectors are left in their original rules.
+                local missing = {}
+                for _, selector in ipairs(group.selectors or {}) do
+                    if not represented[selector] then
+                        local needs_rule = false
+                        for _, property in ipairs(selected_properties) do
+                            if group_changes[property] ~= false then
+                                needs_rule = true
+                                break
+                            end
+                        end
+                        if needs_rule then missing[#missing + 1] = selector end
+                    end
+                end
+                if #missing > 0 then
+                    local declarations = {}
+                    for _, property in ipairs(selected_properties) do
+                        local value = group_changes[property]
+                        if value ~= false then
+                            declarations[#declarations + 1] = "    " .. property .. ": "
+                                .. cssQuoteEditedValue(property, value) .. ";"
+                        end
+                    end
+                    if #declarations > 0 then
+                        appended[#appended + 1] = table.concat(missing, ",\n") .. " {\n"
+                            .. table.concat(declarations, "\n") .. "\n}"
                     end
                 end
             end
