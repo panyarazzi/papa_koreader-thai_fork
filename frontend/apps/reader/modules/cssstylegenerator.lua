@@ -394,15 +394,9 @@ function Generator.read(css)
     local rebuilt, err = Generator.build(parameters)
     if not rebuilt then return nil, err end
     local original = css:gsub("%s+$", "")
-    if original ~= rebuilt then
-        local mismatch = 1
-        while mismatch <= #original and mismatch <= #rebuilt
-            and original:sub(mismatch, mismatch) == rebuilt:sub(mismatch, mismatch) do
-            mismatch = mismatch + 1
-        end
-        return nil, _("This generated stylesheet was modified outside the supported parameters at byte ")
-            .. tostring(mismatch) .. ": [" .. original:sub(mismatch, mismatch + 35)
-            .. "] / [" .. rebuilt:sub(mismatch, mismatch + 35) .. "]."
+    local expected = rebuilt:gsub("%s+$", "")
+    if original ~= expected then
+        return nil, _("This generated stylesheet was modified outside the supported parameters. It was left untouched.")
     end
     return parameters
 end
