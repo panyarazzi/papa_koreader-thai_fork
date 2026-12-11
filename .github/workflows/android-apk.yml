@@ -170,6 +170,9 @@ jobs:
             unzip \
             wget
 
+      - name: Test release manifest with unusual font filenames
+        run: bash .ci/test-mkrelease.sh
+
       - name: Fetch thirdparty
         run: make TARGET= fetchthirdparty
 
