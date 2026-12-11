@@ -508,7 +508,11 @@ function Generator.read(css)
         return nil, _("This stylesheet was not created by the Font-based CSS Generator.")
     end
     local parameters = {}
-    local read_groups = { legacy_strong_em_group }
+    local read_groups = {}
+    local legacy_begin = "/* BEGIN PAPA_GENERATOR_GROUP:" .. legacy_strong_em_group.id .. " */"
+    if css:find(legacy_begin, 1, true) then
+        read_groups[#read_groups + 1] = legacy_strong_em_group
+    end
     for _, group in ipairs(Generator.groups) do
         table.insert(read_groups, group)
     end
