@@ -112,6 +112,22 @@ describe("Font-based CSS generator", function()
         assert.is_nil(err)
     end)
 
+    it("requires the generator header at the start and refuses unmodeled edits", function()
+        local generator = getGenerator()
+        local marker = "/* papa-koreader-font-style v1 */"
+        assert.is_false(generator.isGenerated("p { font-size: 1em; }\n" .. marker))
+        local css = assert(generator.build({
+            paragraph = { ["font-family"] = "TH Sarabun New", ["font-size"] = "1em" },
+        }))
+        assert.is_true(generator.isGenerated(css))
+        local parameters = assert(generator.read(css))
+        assert.equals("TH Sarabun New", parameters.paragraph["font-family"])
+        local modified = css .. "\np { color: red; }"
+        local restored, err = generator.read(modified)
+        assert.is_nil(restored)
+        assert.is_not_nil(err)
+    end)
+
     it("validates common CSS property values before accepting generator input", function()
         local generator = getGenerator()
         assert.is_true(generator.validateProperty("font-weight", "400"))
