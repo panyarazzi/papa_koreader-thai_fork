@@ -948,8 +948,28 @@ local function writeUserCssSafely(path, content)
         os.remove(temp_path)
         return nil, write_err
     end
-    f:flush()
-    f:close()
+    local flushed, flush_err = f:flush()
+    if not flushed then
+        f:close()
+        os.remove(temp_path)
+        return nil, flush_err
+    end
+    local closed, close_err = f:close()
+    if not closed then
+        os.remove(temp_path)
+        return nil, close_err
+    end
+    local verify = io.open(temp_path, "r")
+    if not verify then
+        os.remove(temp_path)
+        return nil, _("Could not verify the temporary stylesheet.")
+    end
+    local written_content = verify:read("*all")
+    verify:close()
+    if written_content ~= content then
+        os.remove(temp_path)
+        return nil, _("The temporary stylesheet did not match the generated content.")
+    end
 
     local backup_path
     if lfs.attributes(path, "mode") == "file" then
@@ -1354,7 +1374,7 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle()
         end
         if conflicting_file then
             UIManager:show(InfoMessage:new{
-                text = T(_("A stylesheet with this filename already exists at %1. Edit the existing generated stylesheet or choose another paragraph font."), conflicting_file),
+                text = T(_("A stylesheet with this filename already exists at %1. Choose another paragraph font so the generator does not overwrite it."), conflicting_file),
             })
             self:onShowFontStyleGroups()
             return
