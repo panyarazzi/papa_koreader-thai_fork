@@ -1532,17 +1532,38 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle()
             end
         end
     end
-    local build_ok, css, err = pcall(Generator.build, self.font_style_parameters, cleared)
-    if not build_ok then
+    local editing = self.font_style_path ~= nil
+    local save_ok, css, err
+    if editing then
+        local changes = {}
+        local original_parameters = self.font_style_original_parameters or {}
+        for _, group in ipairs(Generator.groups) do
+            local group_id = group.id
+            local original_values = original_parameters[group_id] or {}
+            local current_values = self.font_style_parameters[group_id] or {}
+            for _, property in ipairs(group.properties) do
+                local old_value = original_values[property]
+                local new_value = current_values[property]
+                if old_value ~= new_value then
+                    changes[group_id] = changes[group_id] or {}
+                    changes[group_id][property] = (new_value == nil or new_value == "") and false or new_value
+                end
+            end
+        end
+        save_ok, css, err = pcall(Generator.applyChanges, self.font_style_original_css or "", changes)
+    else
+        save_ok, css, err = pcall(Generator.build, self.font_style_parameters, cleared)
+    end
+    if not save_ok then
         err, css = css, nil
     end
     if not css then
-        StyleDiagnostics.log("save-build-failed", tostring(err))
+        StyleDiagnostics.log("save-css-failed", tostring(err))
         UIManager:show(InfoMessage:new{ text = tostring(err) })
         self:onShowFontStyleGroups()
         return
     end
-    StyleDiagnostics.log("save-build-ok", "bytes=" .. tostring(#css))
+    StyleDiagnostics.log("save-css-ok", "bytes=" .. tostring(#css) .. "; editing=" .. tostring(editing))
     local directory = DataStorage:getDataDir() .. "/styletweaks"
     if lfs.attributes(directory, "mode") ~= "directory" then
         local ok, mkdir_err = lfs.mkdir(directory)
@@ -1577,17 +1598,6 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle()
             self:onShowFontStyleGroups()
             return
         end
-    else
-        local original = self.font_style_original_css or ""
-        local begin_marker = "/* PAPA_KOREADER_EDITOR_OVERRIDE_BEGIN */"
-        local end_marker = "/* PAPA_KOREADER_EDITOR_OVERRIDE_END */"
-        local first = original:find(begin_marker, 1, true)
-        local last = original:find(end_marker, 1, true)
-        if first and last and last > first then
-            original = original:sub(1, first - 1) .. original:sub(last + #end_marker)
-        end
-        css = original:gsub("%s*$", "") .. "\n\n" .. begin_marker .. "\n" .. css
-            .. "\n" .. end_marker .. "\n"
     end
     StyleDiagnostics.log("save-before-write", tostring(path) .. "; bytes=" .. tostring(#css))
     local write_call_ok, ok, write_err = pcall(writeUserCssSafely, path, css)
