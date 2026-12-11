@@ -180,13 +180,68 @@ local function validateProperty(property, value)
     return nil, _("Invalid CSS value for ") .. property
 end
 
-local function quoteFamily(value)
-    if not value or value == "" then return nil end
-    if value:match("^['\"].*['\"]$") then return value end
-    return '"' .. value:gsub("\\", "\\\\"):gsub('"', '\\"') .. '"'
+local function splitFamilyList(value)
+    local parts, current = {}, {}
+    local quote, escaped = nil, false
+    for i = 1, #value do
+        local char = value:sub(i, i)
+        if escaped then
+            current[#current + 1] = char
+            escaped = false
+        elseif quote and char == "\\" then
+            current[#current + 1] = char
+            escaped = true
+        elseif quote then
+            current[#current + 1] = char
+            if char == quote then quote = nil end
+        elseif char == "'" or char == '"' then
+            current[#current + 1] = char
+            quote = char
+        elseif char == "," then
+            parts[#parts + 1] = table.concat(current)
+            current = {}
+        else
+            current[#current + 1] = char
+        end
+    end
+    parts[#parts + 1] = table.concat(current)
+    return parts
 end
 
-Generator.validateProperty = validateProperty
+local generic_families = {
+    serif = true, ["sans-serif"] = true, monospace = true,
+    cursive = true, fantasy = true, ["system-ui"] = true,
+    ["ui-serif"] = true, ["ui-sans-serif"] = true,
+    ["ui-monospace"] = true, ["ui-rounded"] = true,
+    emoji = true, math = true, fangsong = true,
+}
+
+local function quoteFamily(value)
+    if not value or value == "" then return nil end
+    local result = {}
+    for _, part in ipairs(splitFamilyList(value)) do
+        part = part:match("^%s*(.-)%s*$")
+        if part:match("^(['\"]).*%1$") or generic_families[part:lower()] then
+            result[#result + 1] = part
+        else
+            result[#result + 1] = '"' .. part:gsub("\\", "\\\\"):gsub('"', '\\"') .. '"'
+        end
+    end
+    return table.concat(result, ", ")
+end
+
+local function unquoteFamily(value)
+    local result = {}
+    for _, part in ipairs(splitFamilyList(value)) do
+        part = part:match("^%s*(.-)%s*$")
+        local quote = part:sub(1, 1)
+        if (quote == "'" or quote == '"') and part:sub(-1) == quote then
+            part = part:sub(2, -2):gsub("\\([\\'"])", "%1")
+        end
+        result[#result + 1] = part
+    end
+    return table.concat(result, ", ")
+end
 
 function Generator.getGroup(group_id)
     for _, group in ipairs(Generator.groups) do
@@ -288,7 +343,7 @@ function Generator.read(css)
                         if property == allowed then
                             value = value:gsub("%s*!important%s*$", "")
                             if property == "font-family" then
-                                value = value:gsub("^['\"]", ""):gsub("['\"]$", "")
+                                value = unquoteFamily(value)
                             end
                             parameters[group.id][property] = value
                             break
