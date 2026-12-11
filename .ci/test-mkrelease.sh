@@ -28,9 +28,10 @@ from pathlib import Path
 archive = sys.argv[1]
 listing = subprocess.check_output(["7z", "l", "-slt", archive], text=True)
 entries = {
-    line.removeprefix("Path = ")
+    (entry[2:] if entry.startswith("./") else entry)
     for line in listing.splitlines()
     if line.startswith("Path = ")
+    for entry in [line.removeprefix("Path = ")]
 }
 entries.discard(str(Path(archive).resolve()))
 expected = {
