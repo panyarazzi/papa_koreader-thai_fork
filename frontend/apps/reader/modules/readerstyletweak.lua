@@ -1198,41 +1198,22 @@ function ReaderStyleTweak:onEditFontStyleProperty(group, property)
             })
             return
         end
-        local weight_labels = {
-            { "ultrabold", "800" }, { "extrabold", "800" },
-            { "semibold", "600" }, { "demibold", "600" },
-            { "ultralight", "200" }, { "extralight", "200" },
-            { "heavy", "900" }, { "black", "900" },
-            { "medium", "500" }, { "regular", "400" },
-            { "normal", "400" }, { "light", "300" },
-            { "bold", "700" }, { "thin", "100" },
-        }
-        local choices = {}
-        local seen = {}
+        -- FontList metadata exposes FreeType's regular/bold face flags,
+        -- not numeric OS/2 weight classes. Offer only weights we can verify.
+        local has_regular, has_bold = false, false
         for _, face in ipairs(FontList.fontnames[family]) do
-            local weight = tonumber(face.weight or face.font_weight or face.usWeightClass)
-            local style_name = tostring(face.style_name or face.style or face.subfamily or "")
-            if not weight then
-                local normalized = style_name:lower():gsub("[%s%-_]", "")
-                for _, mapping in ipairs(weight_labels) do
-                    if normalized:find(mapping[1], 1, true) then
-                        weight = tonumber(mapping[2])
-                        break
-                    end
-                end
-            end
-            if weight and weight >= 100 and weight <= 900 then
-                local value = tostring(math.floor(weight / 100 + 0.5) * 100)
-                if not seen[value] then
-                    seen[value] = true
-                    table.insert(choices, value)
-                end
+            if face.bold then
+                has_bold = true
+            else
+                has_regular = true
             end
         end
-        table.sort(choices, function(a, b) return tonumber(a) < tonumber(b) end)
+        local choices = {}
+        if has_regular then table.insert(choices, "400") end
+        if has_bold then table.insert(choices, "700") end
         if #choices == 0 then
             UIManager:show(InfoMessage:new{
-                text = _("No weight information was found in the selected font's metadata. Enter the CSS font-weight value manually."),
+                text = _("No regular/bold face information was found for this family. Enter the CSS font-weight value manually."),
             })
             self:onEditFontStyleTextValue(group, property, current[property] or "")
             return
@@ -1269,11 +1250,30 @@ end
 
 function ReaderStyleTweak:onEditFontStyleTextValue(group, property, initial)
     local InputDialog = require("ui/widget/inputdialog")
+    local Generator = require("apps/reader/modules/cssstylegenerator")
+    local hints = {
+        ["font-size"] = _("Examples: 1em, 18px, 100%."),
+        ["font-weight"] = _("Use 400 for regular, 700 for bold, or another CSS numeric weight."),
+        ["line-height"] = _("Examples: 1.7, 1.9, 24px."),
+        ["text-indent"] = _("Examples: 2em, 1.2em, or 0. A nonzero value needs a unit."),
+        ["margin-top"] = _("Examples: 0, 0.5em, 12px, or auto."),
+        ["margin-bottom"] = _("Examples: 0, 0.5em, 12px, or auto."),
+        ["margin"] = _("Examples: 0, 1em, or 0 1em."),
+        ["padding"] = _("Examples: 0, 1em, or 0.5em 1em."),
+        ["text-align"] = _("Choose left, right, center, justify, start, or end."),
+        ["text-align-last"] = _("Choose left, right, center, justify, start, or end."),
+        ["word-break"] = _("Choose normal, break-all, keep-all, or break-word."),
+        ["hyphens"] = _("Choose none, manual, or auto."),
+        ["display"] = _("Choose block, inline, inline-block, none, flex, or grid."),
+        ["box-sizing"] = _("Choose content-box or border-box."),
+        ["max-width"] = _("Examples: 100%, 20em, 300px, or 0."),
+        ["height"] = _("Examples: auto, 100%, 20em, 300px, or 0."),
+    }
     local dialog
     dialog = InputDialog:new{
         title = T(_("Set %1"), property),
         input = initial,
-        input_hint = _("Enter a CSS value; leave blank to clear it."),
+        input_hint = hints[property] or _("Enter a value for this CSS property; leave blank to clear it."),
         input_face = Font:getFace("infont", 16),
         para_direction_rtl = false,
         lang = "en",
@@ -1283,6 +1283,13 @@ function ReaderStyleTweak:onEditFontStyleTextValue(group, property, initial)
                 is_enter_default = true,
                 callback = function()
                     local value = util.trim(dialog:getInputText() or "")
+                    if value ~= "" then
+                        local valid, validation_error = Generator.validateProperty(property, value)
+                        if not valid then
+                            UIManager:show(InfoMessage:new{ text = tostring(validation_error) })
+                            return
+                        end
+                    end
                     UIManager:close(dialog)
                     self.font_style_parameters[group.id] = self.font_style_parameters[group.id] or {}
                     self.font_style_parameters[group.id][property] = value ~= "" and value or nil
