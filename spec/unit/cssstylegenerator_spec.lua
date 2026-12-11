@@ -177,7 +177,7 @@ describe("Font-based CSS generator", function()
             nested_emphasis = { ["font-size"] = "inherit" },
         })
         assert.is_nil(err)
-        assert.is_true(updated:find("font-size: inherit;", 1, true) ~= nil)
+        assert.is_true(updated:find("font-size: inherit !important;", 1, true) ~= nil)
         assert.is_true(updated:find("color: red;", 1, true) ~= nil)
         assert.is_true(updated:find("font-weight: 700;", 1, true) ~= nil)
         assert.is_nil(updated:find("font-size: 0.8em;", 1, true))
@@ -195,7 +195,7 @@ describe("Font-based CSS generator", function()
             nested_emphasis = { ["font-size"] = "inherit" },
         })
         assert.is_nil(err)
-        assert.is_true(updated:find("p.em strong { font-size: inherit; color: red; }", 1, true) ~= nil)
+        assert.is_true(updated:find("p.em strong { font-size: inherit !important; color: red; }", 1, true) ~= nil)
         assert.is_true(updated:find("p.strong em {", 1, true) ~= nil)
         assert.is_true(updated:find("font-size: inherit;", 1, true) ~= nil)
         assert.is_true(updated:find("p.em em", 1, true) ~= nil)
@@ -204,6 +204,22 @@ describe("Font-based CSS generator", function()
         assert.is_true(updated:find("blockquote p.strong em", 1, true) ~= nil)
         assert.is_true(updated:find("color: red;", 1, true) ~= nil)
         assert.is_true(updated:find("font-weight: 700;", 1, true) ~= nil)
+    end)
+
+    it("forces nested emphasis overrides to be important when updating and appending rules", function()
+        local generator = getGenerator()
+        local original = table.concat({
+            "p.em strong { font-size: 0.8em; color: red; }",
+            "p.strong em { font-size: 0.7em !important; }",
+        }, "\\n")
+        local updated, err = generator.applyChanges(original, {
+            nested_emphasis = { ["font-size"] = "inherit" },
+        })
+        assert.is_nil(err)
+        assert.is_true(updated:find("font-size: inherit !important;", 1, true) ~= nil)
+        assert.is_true(updated:find("color: red;", 1, true) ~= nil)
+        assert.is_true(updated:find("blockquote p.em strong", 1, true) ~= nil)
+        assert.is_true(updated:find("blockquote p.strong em", 1, true) ~= nil)
     end)
 
     it("preserves surrounding CSS comments and refuses ambiguous inline comments", function()
