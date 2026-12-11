@@ -699,7 +699,7 @@ You can enable individual tweaks on this book with a tap, or view more details a
 
     -- Font-based generator for creating and editing user Style Tweaks.
     table.insert(self.tweaks_table, {
-        text = _("Font-based CSS Generator"),
+        text = _("CSS Style Editor"),
         callback = StyleDiagnostics.guard("open-css-style-editor", function()
             self:onShowCSSStyleEditor()
         end),
@@ -1548,7 +1548,7 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle()
     if not path then
         local filename = Generator.getDefaultFilename(self.font_style_parameters)
         if not filename then
-            UIManager:show(InfoMessage:new{ text = _("Set the font family for Normal paragraphs before generating the file.") })
+            UIManager:show(InfoMessage:new{ text = _("Set a font family for Paragraphs, Body, or Headings before generating the file.") })
             self:onShowFontStyleGroups()
             return
         end
