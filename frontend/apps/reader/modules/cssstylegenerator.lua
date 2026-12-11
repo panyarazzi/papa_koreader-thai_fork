@@ -198,7 +198,8 @@ local function validateProperty(property, value)
     elseif property == "text-indent" or property == "margin-top" or property == "margin-bottom"
         or property == "max-width" or property == "height"
         or property == "margin-left" or property == "margin-right" then
-        if (property == "margin-top" or property == "margin-bottom" or property == "height") and lower == "auto" then
+        if (property == "margin-top" or property == "margin-bottom" or property == "margin-left"
+            or property == "margin-right" or property == "height") and lower == "auto" then
             return true
         end
         if isLength(value) then return true end
