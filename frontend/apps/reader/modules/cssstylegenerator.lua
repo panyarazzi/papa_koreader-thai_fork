@@ -36,7 +36,9 @@ Generator.groups = {
         id = "strong_paragraph",
         title = _("Bold Paragraphs"),
         selectors = { "p.strong" },
-        properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent" },
+        -- Paragraph-level strong text follows the book's own paragraph layout;
+        -- first-line indentation is intentionally not exposed for this selector.
+        properties = { "font-family", "font-weight", "font-size", "line-height" },
     },
     {
         id = "em_paragraph",
