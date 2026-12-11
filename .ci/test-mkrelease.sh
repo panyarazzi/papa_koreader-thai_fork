@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+tmpdir="$(mktemp -d)"
+trap 'rm -rf "${tmpdir}"' EXIT
+fixture="${tmpdir}/fixture"
+archive="${tmpdir}/manifest-regression.tar.gz"
+epoch=946684800
+
+mkdir -p "${fixture}/fonts-thai/TH Chara" "${fixture}/fonts-thai/FC-Luxurious" "${fixture}/fonts-thai/ภาษาไทย"
+printf 'thai font fixture\n' >"${fixture}/fonts-thai/TH Chara/TH-Chara Font.ttf"
+printf 'double space fixture\n' >"${fixture}/fonts-thai/FC-Luxurious/FC  Luxurious.otf"
+printf 'unicode fixture\n' >"${fixture}/fonts-thai/ภาษาไทย/ตัวอย่าง ฟอนต์.otf"
+printf 'punctuation fixture\n' >"${fixture}/fonts-thai/font (regular) [v2].otf"
+printf 'leading dash fixture\n' >"${fixture}/fonts-thai/-leading-name.otf"
+
+(
+    cd "${fixture}"
+    "${repo_root}/tools/mkrelease.sh" --epoch="${epoch}" "${archive}" .
+)
+
+python3 - "${archive}" <<'PY'
+import subprocess
+import sys
+
+archive = sys.argv[1]
+entries = subprocess.check_output(["tar", "-tzf", archive], text=True).splitlines()
+entries = {entry[2:] if entry.startswith("./") else entry for entry in entries}
+expected = {
+    "fonts-thai/TH Chara/TH-Chara Font.ttf",
+    "fonts-thai/FC-Luxurious/FC  Luxurious.otf",
+    "fonts-thai/ภาษาไทย/ตัวอย่าง ฟอนต์.otf",
+    "fonts-thai/font (regular) [v2].otf",
+    "fonts-thai/-leading-name.otf",
+}
+missing = sorted(expected - entries)
+if missing:
+    raise SystemExit("Archive lost or corrupted paths: " + repr(missing))
+if entries != expected:
+    raise SystemExit("Unexpected archive entries: " + repr(sorted(entries - expected)))
+print(f"Verified all {len(expected)} unusual filename fixtures in the archive.")
+PY
+
+# An unchanged archive must be recognized by the -slt manifest comparison.
+touch -d "@${epoch}" "${archive}"
+(
+    cd "${fixture}"
+    "${repo_root}/tools/mkrelease.sh" --epoch="${epoch}" "${archive}" .
+)
+if [[ "$(stat -c %Y "${archive}")" != "${epoch}" ]]; then
+    echo "ERROR: unchanged archive was rebuilt instead of recognized as identical." >&2
+    exit 1
+fi
+
+# Newline and edge-whitespace names cannot be represented safely in the
+# line-based 7z/tar manifest; they must fail closed before archive creation.
+printf 'invalid fixture\n' >"${fixture}/bad
+name.ttf"
+if (
+    cd "${fixture}"
+    "${repo_root}/tools/mkrelease.sh" --epoch="${epoch}" "${tmpdir}/newline.tar.gz" .
+) >/dev/null 2>&1; then
+    echo "ERROR: newline filename was not rejected." >&2
+    exit 1
+fi
+rm -f "${fixture}/bad
+name.ttf"
+printf 'invalid fixture\n' >"${fixture}/ leading-space.ttf"
+if (
+    cd "${fixture}"
+    "${repo_root}/tools/mkrelease.sh" --epoch="${epoch}" "${tmpdir}/whitespace.tar.gz" .
+) >/dev/null 2>&1; then
+    echo "ERROR: leading-whitespace filename was not rejected." >&2
+    exit 1
+fi
+
+echo "Release manifest regression tests passed."
