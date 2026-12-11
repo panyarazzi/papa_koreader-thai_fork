@@ -113,6 +113,8 @@ local function isLength(value)
         or value:match("^[%+%-]?%d*%.?%d+([%%a-zA-Z]+)$") ~= nil
 end
 
+local splitFamilyList
+
 local function validateProperty(property, value)
     if not validValue(value) then
         return nil, _("Invalid value for ") .. property
@@ -187,7 +189,7 @@ local function validateProperty(property, value)
     return nil, _("Invalid CSS value for ") .. property
 end
 
-local function splitFamilyList(value)
+splitFamilyList = function(value)
     local parts, current = {}, {}
     local quote, escaped = nil, false
     for i = 1, #value do
@@ -303,7 +305,7 @@ function Generator.build(parameters)
             end
         end
         if #declarations > 0 then
-            lines[#lines + 1] = "/* " .. group.title .. " */"
+            lines[#lines + 1] = "/* PAPA_GENERATOR_GROUP_LABEL:" .. group.id .. " */"
             if group.id == "inline_em" or group.id == "blockquote_inline_em" then
                 lines[#lines + 1] = "/* Preserve original EPUB italic styling. Do not force font-style. */"
             end
