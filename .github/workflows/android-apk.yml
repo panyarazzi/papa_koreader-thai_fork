@@ -6,7 +6,7 @@ on:
       channel:
         description: Build channel
         type: choice
-        required: true
+        required: false
         default: test
         options:
           - test
@@ -303,6 +303,18 @@ jobs:
           grep -Fx 'Path = fonts-thai/Sarabun/Sarabun-Regular.ttf' <<< "${assets}"
           grep -Fx 'Path = fonts-thai/Sarabun/Sarabun-Bold.ttf' <<< "${assets}"
           grep -Fx 'Path = fonts-thai/Sarabun/Sarabun-Medium.ttf' <<< "${assets}"
+
+      - name: Verify APK application identity
+        run: |
+          set -euo pipefail
+          build_tools="$(find "${ANDROID_HOME}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
+          actual_id="$("${build_tools}/aapt" dump badging "${APK_NAME}" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")"
+          expected_id="org.koreader.launcher${ANDROID_APP_ID_SUFFIX}"
+          if [[ "${actual_id}" != "${expected_id}" ]]; then
+            echo "Wrong APK application ID: expected ${expected_id}, got ${actual_id}" >&2
+            exit 1
+          fi
+          echo "Verified APK application ID: ${actual_id}"
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
