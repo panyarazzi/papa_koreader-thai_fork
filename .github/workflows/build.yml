@@ -82,7 +82,7 @@ jobs:
     name: Emulator
     uses: $/.github/workflows/build_matrix.yml
     with:
-      cache_epoch: ${{ inputs.cache_epoch }}
+      cache_epoch: ${{ github.event_name == 'workflow_dispatch' && 'rev002-android-arm64' || inputs.cache_epoch }}
       fail_fast: ${{ inputs.fail_fast || true }}
       jobs: ${{ fromJSON(needs.prepare.outputs.jobs).emulator }}
 
@@ -96,7 +96,7 @@ jobs:
     uses: $/.github/workflows/build_matrix.yml
     with:
       cache_epoch: ${{ inputs.cache_epoch }}
-      fail_fast: ${{ inputs.fail_fast }}
+      fail_fast: ${{ github.event_name == 'workflow_dispatch' && false || inputs.fail_fast || false }}
       jobs: ${{ fromJSON(needs.prepare.outputs.jobs).platform }}
 
 # vim: foldmethod=marker foldlevel=0
