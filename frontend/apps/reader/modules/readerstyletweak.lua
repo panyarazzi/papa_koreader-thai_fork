@@ -1191,11 +1191,12 @@ end
 
 function ReaderStyleTweak:onEditFontStyleGroup(group)
     StyleDiagnostics.log("create-open-group", tostring(group and group.id))
+    local translate = _
     local current = self.font_style_parameters[group.id] or {}
     local buttons = {}
-    for property_index, property in ipairs(group.properties) do
+    for _, property in ipairs(group.properties) do
         local value = current[property]
-        local label = property .. ": " .. (value and tostring(value) or _("Not set"))
+        local label = property .. ": " .. (value and tostring(value) or translate("Not set"))
         local selected_property = property
         table.insert(buttons, {{
             text = label,
