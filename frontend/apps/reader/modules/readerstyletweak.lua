@@ -1189,7 +1189,53 @@ function ReaderStyleTweak:onEditFontStyleProperty(group, property)
         return
     end
     if property == "font-weight" then
-        local choices = { "normal", "bold", "100", "200", "300", "400", "500", "600", "700", "800", "900" }
+        local FontList = require("fontlist")
+        FontList:getFontList()
+        local family = current["font-family"]
+        family = family and family:gsub("^['\"]", ""):gsub("['\"]$", "")
+        if not family or not FontList.fontnames[family] then
+            UIManager:show(InfoMessage:new{
+                text = _("Choose a font family in this selector group first. Available weights are based on that font's installed metadata."),
+            })
+            return
+        end
+        local weight_labels = {
+            thin = "100", extralight = "200", ultralight = "200",
+            light = "300", regular = "400", normal = "400",
+            medium = "500", semibold = "600", demibold = "600",
+            bold = "700", extrabold = "800", ultrabold = "800",
+            black = "900", heavy = "900",
+        }
+        local choices = {}
+        local seen = {}
+        for _, face in ipairs(FontList.fontnames[family]) do
+            local weight = tonumber(face.weight or face.font_weight or face.usWeightClass)
+            local style_name = tostring(face.style_name or face.style or face.subfamily or "")
+            if not weight then
+                local normalized = style_name:lower():gsub("[%s%-_]", "")
+                for label, mapped in pairs(weight_labels) do
+                    if normalized:find(label, 1, true) then
+                        weight = tonumber(mapped)
+                        break
+                    end
+                end
+            end
+            if weight and weight >= 100 and weight <= 900 then
+                local value = tostring(math.floor(weight / 100 + 0.5) * 100)
+                if not seen[value] then
+                    seen[value] = true
+                    table.insert(choices, value)
+                end
+            end
+        end
+        table.sort(choices, function(a, b) return tonumber(a) < tonumber(b) end)
+        if #choices == 0 then
+            UIManager:show(InfoMessage:new{
+                text = _("No weight information was found in the selected font's metadata. Enter the CSS font-weight value manually."),
+            })
+            self:onEditFontStyleTextValue(group, property, current[property] or "")
+            return
+        end
         local buttons = {}
         for _, choice in ipairs(choices) do
             local selected = choice
@@ -1209,7 +1255,7 @@ function ReaderStyleTweak:onEditFontStyleProperty(group, property)
             end,
         }})
         self.font_style_value_dialog = ButtonDialog:new{
-            title = _("Choose font weight"),
+            title = T(_("Available font weights for %1"), family),
             buttons = buttons,
             width = math.floor(Screen:getWidth() * 0.9),
             shrink_unneeded_width = true,
