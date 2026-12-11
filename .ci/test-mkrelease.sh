@@ -23,6 +23,7 @@ printf 'leading dash fixture\n' >"${fixture}/fonts-thai/-leading-name.otf"
 python3 - "${archive}" <<'PY'
 import subprocess
 import sys
+from pathlib import Path
 
 archive = sys.argv[1]
 listing = subprocess.check_output(["7z", "l", "-slt", archive], text=True)
@@ -31,6 +32,7 @@ entries = {
     for line in listing.splitlines()
     if line.startswith("Path = ")
 }
+entries.discard(str(Path(archive).resolve()))
 expected = {
     "fonts-thai/TH Chara/TH-Chara Font.ttf",
     "fonts-thai/FC-Luxurious/FC  Luxurious.otf",
