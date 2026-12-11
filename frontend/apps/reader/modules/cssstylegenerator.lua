@@ -809,7 +809,7 @@ function Generator.applyChanges(original_css, changes)
     end
 
     local patches, appended = {}, {}
-    for _, group in ipairs(Generator.groups) do
+    for group_index, group in ipairs(Generator.groups) do
         local group_changes = changes[group.id]
         if group_changes then
             local selected_properties = {}
