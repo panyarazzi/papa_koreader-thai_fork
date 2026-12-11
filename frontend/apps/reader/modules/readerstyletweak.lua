@@ -1546,7 +1546,11 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle()
                 local new_value = current_values[property]
                 if old_value ~= new_value then
                     changes[group_id] = changes[group_id] or {}
-                    changes[group_id][property] = (new_value == nil or new_value == "") and false or new_value
+                    if new_value == nil or new_value == "" then
+                        changes[group_id][property] = false
+                    else
+                        changes[group_id][property] = new_value
+                    end
                 end
             end
         end
