@@ -17,7 +17,7 @@ printf 'leading dash fixture\n' >"${fixture}/fonts-thai/-leading-name.otf"
 
 (
     cd "${fixture}"
-    "${repo_root}/tools/mkrelease.sh" --epoch="${epoch}" "${archive}" .
+    "${repo_root}/tools/mkrelease.sh" --epoch="${epoch}" --manifest=metadata/package.index "${archive}" .
 )
 
 python3 - "${archive}" <<'PY'
@@ -33,6 +33,7 @@ expected = {
     "fonts-thai/ภาษาไทย/ตัวอย่าง ฟอนต์.otf",
     "fonts-thai/font (regular) [v2].otf",
     "fonts-thai/-leading-name.otf",
+    "metadata/package.index",
 }
 missing = sorted(expected - entries)
 if missing:
@@ -57,22 +58,30 @@ fi
 # line-based 7z/tar manifest; they must fail closed before archive creation.
 printf 'invalid fixture\n' >"${fixture}/bad
 name.ttf"
-if (
+if output=$(
     cd "${fixture}"
-    "${repo_root}/tools/mkrelease.sh" --epoch="${epoch}" "${tmpdir}/newline.tar.gz" .
-) >/dev/null 2>&1; then
+    "${repo_root}/tools/mkrelease.sh" --epoch="${epoch}" "${tmpdir}/newline.tar.gz" . 2>&1
+); then
     echo "ERROR: newline filename was not rejected." >&2
     exit 1
 fi
+grep -Fq "filename contains a line break" <<<"${output}" || {
+    echo "ERROR: newline filename was not rejected by the preflight guard: ${output}" >&2
+    exit 1
+}
 rm -f "${fixture}/bad
 name.ttf"
 printf 'invalid fixture\n' >"${fixture}/ leading-space.ttf"
-if (
+if output=$(
     cd "${fixture}"
-    "${repo_root}/tools/mkrelease.sh" --epoch="${epoch}" "${tmpdir}/whitespace.tar.gz" .
-) >/dev/null 2>&1; then
+    "${repo_root}/tools/mkrelease.sh" --epoch="${epoch}" "${tmpdir}/whitespace.tar.gz" . 2>&1
+); then
     echo "ERROR: leading-whitespace filename was not rejected." >&2
     exit 1
 fi
+grep -Fq "leading/trailing whitespace" <<<"${output}" || {
+    echo "ERROR: whitespace filename was not rejected by the preflight guard: ${output}" >&2
+    exit 1
+}
 
 echo "Release manifest regression tests passed."
