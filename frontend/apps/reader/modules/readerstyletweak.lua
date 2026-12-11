@@ -1106,7 +1106,6 @@ function ReaderStyleTweak:onShowFontStyleGroups()
 end
 
 function ReaderStyleTweak:onEditFontStyleGroup(group)
-    local Generator = require("apps/reader/modules/cssstylegenerator")
     local current = self.font_style_parameters[group.id] or {}
     local buttons = {}
     for _, property in ipairs(group.properties) do
