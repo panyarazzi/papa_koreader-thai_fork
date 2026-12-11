@@ -1,0 +1,29 @@
+name: Release Manifest Regression
+
+on:
+  push:
+    branches:
+      - Rev.001-Font-Release
+
+concurrency:
+  group: release-manifest-regression
+  cancel-in-progress: true
+
+jobs:
+  regression:
+    name: Release archive filename and manifest checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          show-progress: false
+
+      - name: Install 7-Zip
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y p7zip-full
+
+      - name: Test release archive packaging
+        run: bash .ci/test-mkrelease.sh
