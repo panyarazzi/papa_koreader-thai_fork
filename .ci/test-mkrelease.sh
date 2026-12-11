@@ -17,6 +17,8 @@ printf 'leading dash fixture\n' >"${fixture}/fonts-thai/-leading-name.otf"
 
 (
     cd "${fixture}"
+    echo "7-Zip hash listing fixture:"
+    7z -ba h .
     "${repo_root}/tools/mkrelease.sh" --epoch="${epoch}" --manifest=metadata/package.index "${archive}" .
 )
 
