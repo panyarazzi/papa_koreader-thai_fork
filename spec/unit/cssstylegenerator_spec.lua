@@ -8,25 +8,32 @@ describe("Font-based CSS generator", function()
         return require("apps/reader/modules/cssstylegenerator")
     end
 
-    it("generates the shared paragraph Strong and Em selectors first", function()
+    it("generates separate Strong and Em paragraph selectors", function()
         local generator = getGenerator()
         local css = assert(generator.build({
-            strong_em_paragraphs = {
+            strong_paragraph = {
                 ["font-family"] = "FC Hype [Non-commercial use]",
                 ["font-weight"] = "700",
+                ["font-size"] = "1em",
+                ["line-height"] = "1.9",
+            },
+            em_paragraph = {
+                ["font-family"] = "FC Hype [Non-commercial use]",
+                ["font-weight"] = "300",
                 ["font-size"] = "1em",
                 ["line-height"] = "1.9",
                 ["text-indent"] = "0",
             },
         }))
 
-        assert.is_true(css:find("/* papa-koreader-font-style v1 */", 1, true) ~= nil)
-        assert.is_true(css:find("p.strong,\np.em {", 1, true) ~= nil)
+        assert.is_true(css:find("/* papa-koreader-font-style v2 */", 1, true) ~= nil)
+        assert.is_true(css:find("p.strong {", 1, true) ~= nil)
+        assert.is_true(css:find("p.em {", 1, true) ~= nil)
         assert.is_true(css:find('font-family: "FC Hype [Non-commercial use]" !important;', 1, true) ~= nil)
         assert.is_true(css:find("font-weight: 700 !important;", 1, true) ~= nil)
-        assert.is_true(css:find("font-size: 1em !important;", 1, true) ~= nil)
-        assert.is_true(css:find("line-height: 1.9 !important;", 1, true) ~= nil)
+        assert.is_true(css:find("font-weight: 300 !important;", 1, true) ~= nil)
         assert.is_true(css:find("text-indent: 0 !important;", 1, true) ~= nil)
+        assert.is_nil(css:find("p.strong,\\np.em {", 1, true))
     end)
 
     it("keeps inline Strong and Em independent and never emits font-style", function()
@@ -114,7 +121,7 @@ describe("Font-based CSS generator", function()
 
     it("requires the generator header at the start and refuses unmodeled edits", function()
         local generator = getGenerator()
-        local marker = "/* papa-koreader-font-style v1 */"
+        local marker = "/* papa-koreader-font-style v2 */"
         assert.is_false(generator.isGenerated("p { font-size: 1em; }\n" .. marker))
         local css = assert(generator.build({
             paragraph = { ["font-family"] = "TH Sarabun New", ["font-size"] = "1em" },
