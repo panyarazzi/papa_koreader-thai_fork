@@ -67,7 +67,6 @@ jobs:
         id: generate
         env:
           GH_TOKEN: ${{ github.token }}
-        env:
           BUILD_INPUTS: ${{ github.event_name == 'workflow_dispatch' && '{"jobs":"android-arm64","artifacts":true,"cache_epoch":"rev002-android-arm64","cache_size":"512M","fail_fast":false,"ffi_cdecls_check":false,"tests":false}' || toJSON(inputs) }}
         run: |
           set -o noglob
