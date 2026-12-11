@@ -43,7 +43,6 @@ on:
         required: false
         type: boolean
   workflow_dispatch:
-    inputs: *INPUTS
 
 defaults:
   run:
