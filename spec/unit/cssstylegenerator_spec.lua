@@ -142,6 +142,53 @@ describe("Font-based CSS generator", function()
         assert.is_nil(generator.validateProperty("hyphens", "yes"))
     end)
 
+
+    it("keeps nested Strong and Em text at the paragraph font size in both paragraph types", function()
+        local generator = getGenerator()
+        local css = assert(generator.build({}))
+        assert.is_true(css:find("p.em strong", 1, true) ~= nil)
+        assert.is_true(css:find("p.em em", 1, true) ~= nil)
+        assert.is_true(css:find("p.strong strong", 1, true) ~= nil)
+        assert.is_true(css:find("p.strong em", 1, true) ~= nil)
+        assert.is_true(css:find("blockquote p.em strong", 1, true) ~= nil)
+        assert.is_true(css:find("blockquote p.strong em", 1, true) ~= nil)
+        assert.is_true(css:find("font-size: inherit !important;", 1, true) ~= nil)
+        assert.is_true(css:find("\\\\n", 1, true) == nil)
+    end)
+
+    it("updates only the selected nested emphasis declaration in the original CSS", function()
+        local generator = getGenerator()
+        local original = table.concat({
+            "p.em strong, p.em em {",
+            "    font-size: 0.8em;",
+            "    color: red;",
+            "}",
+            "p.strong strong { font-size: 0.75em; font-weight: 700; }",
+            "p.strong em { font-size: 0.7em; }",
+        }, "\\n")
+        local updated, err = generator.applyChanges(original, {
+            nested_emphasis = { ["font-size"] = "inherit" },
+        })
+        assert.is_nil(err)
+        assert.is_true(updated:find("font-size: inherit;", 1, true) ~= nil)
+        assert.is_true(updated:find("color: red;", 1, true) ~= nil)
+        assert.is_true(updated:find("font-weight: 700;", 1, true) ~= nil)
+        assert.is_nil(updated:find("font-size: 0.8em;", 1, true))
+        assert.is_nil(updated:find("font-size: 0.75em;", 1, true))
+        assert.is_nil(updated:find("font-size: 0.7em;", 1, true))
+    end)
+
+    it("refuses to change a nested selector when it shares a rule with unrelated selectors", function()
+        local generator = getGenerator()
+        local original = "p.strong strong, .special strong { font-size: 0.8em; }"
+        local updated, err = generator.applyChanges(original, {
+            nested_emphasis = { ["font-size"] = "inherit" },
+        })
+        assert.is_nil(updated)
+        assert.is_not_nil(err)
+        assert.is_true(original:find(".special strong", 1, true) ~= nil)
+    end)
+
     it("derives a filename from the main paragraph font and preserves Thai names", function()
         local generator = getGenerator()
         assert.equals("FC Hype [Non-commercial use].css", generator.getDefaultFilename({
