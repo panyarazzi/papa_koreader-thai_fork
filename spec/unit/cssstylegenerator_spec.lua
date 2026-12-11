@@ -197,7 +197,7 @@ describe("Font-based CSS generator", function()
         assert.is_nil(err)
         assert.is_true(updated:find("p.em strong { font-size: inherit !important; color: red; }", 1, true) ~= nil)
         assert.is_true(updated:find("p.strong em {", 1, true) ~= nil)
-        assert.is_true(updated:find("font-size: inherit;", 1, true) ~= nil)
+        assert.is_true(updated:find("font-size: inherit !important;", 1, true) ~= nil)
         assert.is_true(updated:find("p.em em", 1, true) ~= nil)
         assert.is_true(updated:find("p.strong strong", 1, true) ~= nil)
         assert.is_true(updated:find("blockquote p.em strong", 1, true) ~= nil)
@@ -237,7 +237,7 @@ describe("Font-based CSS generator", function()
         assert.is_nil(err)
         assert.is_true(updated:find("/* keep before declaration */", 1, true) ~= nil)
         assert.is_true(updated:find("/* keep after declaration */", 1, true) ~= nil)
-        assert.is_true(updated:find("font-size: inherit;", 1, true) ~= nil)
+        assert.is_true(updated:find("font-size: inherit !important;", 1, true) ~= nil)
 
         local ambiguous = "p.em strong { font-size: 0.8em /* preserve me */; }"
         local refused, refusal_error = generator.applyChanges(ambiguous, {
