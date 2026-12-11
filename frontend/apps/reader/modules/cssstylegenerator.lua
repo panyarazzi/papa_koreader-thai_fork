@@ -338,7 +338,7 @@ function Generator.getDefaultFilename(parameters)
     return family .. ".css"
 end
 
-function Generator.build(parameters)
+function Generator.build(parameters, cleared)
     if type(parameters) ~= "table" then
         return nil, _("Style parameters are missing.")
     end
@@ -352,8 +352,16 @@ function Generator.build(parameters)
         local declarations = {}
         for _, property in ipairs(group.properties) do
             local value = values[property]
+            if (value == nil or value == "") and cleared and cleared[group.id] and cleared[group.id][property] then
+                value = "unset"
+            end
             if value ~= nil and value ~= "" then
-                local valid, validation_error = validateProperty(property, value)
+                local valid, validation_error
+                if value == "unset" then
+                    valid = true
+                else
+                    valid, validation_error = validateProperty(property, value)
+                end
                 if not valid then
                     return nil, validation_error
                 end
