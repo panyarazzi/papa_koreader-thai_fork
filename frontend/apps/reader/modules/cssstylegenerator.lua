@@ -738,19 +738,36 @@ local function cssReadDeclarations(css, rule)
             parens = math.max(0, parens - 1)
         elseif char == ";" and parens == 0 then
             local raw = css:sub(segment_start, i - 1)
-            local leading = raw:match("^(%s*)") or ""
-            local rest = raw:sub(#leading + 1)
+            local rest = raw
+            local prefix_length = 0
+            -- Ignore leading whitespace/comments while locating the declaration,
+            -- but keep their original bytes outside the edited property/value.
+            while true do
+                local whitespace = rest:match("^(%s*)") or ""
+                prefix_length = prefix_length + #whitespace
+                rest = rest:sub(#whitespace + 1)
+                if rest:sub(1, 2) == "/*" then
+                    local comment_end = rest:find("*/", 3, true)
+                    if not comment_end then
+                        return nil, "Unterminated CSS comment before a declaration."
+                    end
+                    prefix_length = prefix_length + comment_end + 1
+                    rest = rest:sub(comment_end + 2)
+                else
+                    break
+                end
+            end
             local property, separator, value = rest:match("^([%w%-]+)(%s*:%s*)(.*)$")
             if property then
                 local clean_value = value:gsub("%s+$", "")
-                local value_start = segment_start + #leading + #property + #separator
+                local value_start = segment_start + prefix_length + #property + #separator
                 local value_end = value_start + #clean_value - 1
                 declarations[#declarations + 1] = {
                     property = property:lower(),
                     value = clean_value,
                     start_pos = segment_start,
                     end_pos = i,
-                    leading_length = #leading,
+                    leading_length = prefix_length,
                     value_start = value_start,
                     value_end = value_end,
                 }
