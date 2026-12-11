@@ -153,7 +153,7 @@ describe("Font-based CSS generator", function()
         assert.is_true(css:find("blockquote p.em strong", 1, true) ~= nil)
         assert.is_true(css:find("blockquote p.strong em", 1, true) ~= nil)
         assert.is_true(css:find("font-size: inherit !important;", 1, true) ~= nil)
-        assert.is_true(css:find("\\\\n", 1, true) == nil)
+        assert.is_true(css:find("\\n", 1, true) == nil)
     end)
 
     it("updates only the selected nested emphasis declaration in the original CSS", function()
@@ -165,7 +165,7 @@ describe("Font-based CSS generator", function()
             "}",
             "p.strong strong { font-size: 0.75em; font-weight: 700; }",
             "p.strong em { font-size: 0.7em; }",
-        }, "\\n")
+        }, "\n")
         local updated, err = generator.applyChanges(original, {
             nested_emphasis = { ["font-size"] = "inherit" },
         })
@@ -176,6 +176,53 @@ describe("Font-based CSS generator", function()
         assert.is_nil(updated:find("font-size: 0.8em;", 1, true))
         assert.is_nil(updated:find("font-size: 0.75em;", 1, true))
         assert.is_nil(updated:find("font-size: 0.7em;", 1, true))
+    end)
+
+    it("adds missing nested emphasis selectors without replacing original rules", function()
+        local generator = getGenerator()
+        local original = table.concat({
+            "p.em strong { font-size: 0.8em; color: red; }",
+            "p.strong em { font-weight: 700; }",
+        }, "\n")
+        local updated, err = generator.applyChanges(original, {
+            nested_emphasis = { ["font-size"] = "inherit" },
+        })
+        assert.is_nil(err)
+        assert.is_true(updated:find("p.em strong { font-size: inherit; color: red; }", 1, true) ~= nil)
+        assert.is_true(updated:find("p.strong em {", 1, true) ~= nil)
+        assert.is_true(updated:find("font-size: inherit;", 1, true) ~= nil)
+        assert.is_true(updated:find("p.em em", 1, true) ~= nil)
+        assert.is_true(updated:find("p.strong strong", 1, true) ~= nil)
+        assert.is_true(updated:find("blockquote p.em strong", 1, true) ~= nil)
+        assert.is_true(updated:find("blockquote p.strong em", 1, true) ~= nil)
+        assert.is_true(updated:find("color: red;", 1, true) ~= nil)
+        assert.is_true(updated:find("font-weight: 700;", 1, true) ~= nil)
+    end)
+
+    it("preserves surrounding CSS comments and refuses ambiguous inline comments", function()
+        local generator = getGenerator()
+        local original = table.concat({
+            "p.em strong {",
+            "    /* keep before declaration */",
+            "    font-size: 0.8em;",
+            "    color: red; /* keep after declaration */",
+            "}",
+        }, "\n")
+        local updated, err = generator.applyChanges(original, {
+            nested_emphasis = { ["font-size"] = "inherit" },
+        })
+        assert.is_nil(err)
+        assert.is_true(updated:find("/* keep before declaration */", 1, true) ~= nil)
+        assert.is_true(updated:find("/* keep after declaration */", 1, true) ~= nil)
+        assert.is_true(updated:find("font-size: inherit;", 1, true) ~= nil)
+
+        local ambiguous = "p.em strong { font-size: 0.8em /* preserve me */; }"
+        local refused, refusal_error = generator.applyChanges(ambiguous, {
+            nested_emphasis = { ["font-size"] = "inherit" },
+        })
+        assert.is_nil(refused)
+        assert.is_not_nil(refusal_error)
+        assert.is_true(ambiguous:find("/* preserve me */", 1, true) ~= nil)
     end)
 
     it("refuses to change a nested selector when it shares a rule with unrelated selectors", function()
