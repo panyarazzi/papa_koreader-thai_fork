@@ -771,9 +771,8 @@ local function cssReadDeclarations(css, rule)
                     value_start = value_start,
                     value_end = value_end,
                 }
-            elseif raw:match("%S") and not raw:match("^%s*/%*") then
-                -- Preserve unknown CSS syntax; it is not a candidate for editing.
             end
+            -- Unknown CSS syntax is intentionally left untouched.
             segment_start = i + 1
         end
         i = i + 1
