@@ -130,6 +130,9 @@ function Generator.build(parameters)
                 if property == "text-indent" and value:match("^[%+%-]?%d*%.?%d+$") and tonumber(value) ~= 0 then
                     return nil, _("text-indent needs a CSS unit, for example 2em.")
                 end
+                if not value:match("!important%s*$") then
+                    value = value .. " !important"
+                end
                 declarations[#declarations + 1] = "    " .. property .. ": " .. value .. ";"
             end
         end
@@ -173,6 +176,7 @@ function Generator.read(css)
                 if property then
                     for _, allowed in ipairs(group.properties) do
                         if property == allowed then
+                            value = value:gsub("%s*!important%s*$", "")
                             if property == "font-family" then
                                 value = value:gsub("^['\"]", ""):gsub("['\"]$", "")
                             end
