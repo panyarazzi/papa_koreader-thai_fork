@@ -1136,8 +1136,7 @@ function ReaderStyleTweak:onEditUserCssFile(path, title, original_css)
             end
             local ok, err = writeUserCssSafely(path, content)
             if not ok then
-                UIManager:show(InfoMessage:new{ text = T(_("Could not save stylesheet: %1"), tostring(err)) })
-                return false, tostring(err)
+                return false, T(_("Could not save stylesheet: %1"), tostring(err))
             end
             StyleDiagnostics.log("edit-css-saved", path .. "; bytes=" .. tostring(#content))
             original_css = content
