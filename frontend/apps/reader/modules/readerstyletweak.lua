@@ -998,12 +998,12 @@ local function writeUserCssSafely(path, content)
     return true
 end
 
--- Font-based CSS Generator entry point. Generic/raw CSS editing is not
--- offered here: edit mode is intentionally limited to our own versioned files.
+-- CSS editor entry point. Existing user stylesheets are edited as raw CSS;
+-- arbitrary selectors, comments and declarations are never parsed or rebuilt.
 function ReaderStyleTweak:onShowCSSStyleEditor()
     local dialog
     dialog = ButtonDialog:new{
-        title = _("Font-based CSS Generator"),
+        title = _("CSS Style Tweaks"),
         buttons = {
             {{
                 text = _("Create Style Tweaks"),
@@ -1064,8 +1064,8 @@ function ReaderStyleTweak:onStartFontStyleCreate()
     self:onShowFontStyleGroups()
 end
 
+-- List all readable CSS files, not only files carrying our generator header.
 function ReaderStyleTweak:onChooseGeneratedStyleToEdit()
-    local Generator = require("apps/reader/modules/cssstylegenerator")
     local directory = DataStorage:getDataDir() .. "/styletweaks"
     local files = {}
     collectUserCssFiles(directory, files, "")
@@ -1075,32 +1075,22 @@ function ReaderStyleTweak:onChooseGeneratedStyleToEdit()
         local f = io.open(entry.path, "r")
         local css = f and (f:read("*all") or "") or nil
         if f then f:close() end
-        local generated = css and Generator.isGenerated(css) or false
-        StyleDiagnostics.log("edit-style-file", entry.path .. "; readable=" .. tostring(css ~= nil) .. "; generated=" .. tostring(generated))
-        if generated then
+        StyleDiagnostics.log("edit-style-file", entry.path .. "; readable=" .. tostring(css ~= nil))
+        if css ~= nil then
             local selected = entry
             table.insert(buttons, {{
                 text = selected.title,
                 align = "left",
                 callback = StyleDiagnostics.guard("edit-select-file:" .. tostring(selected.title), function()
                     UIManager:close(self.font_style_file_dialog)
-                    local parameters, err = Generator.read(css)
-                    if not parameters then
-                        UIManager:show(InfoMessage:new{ text = tostring(err) })
-                        return
-                    end
-                    self.font_style_parameters = parameters
-                    self.font_style_path = selected.path
-                    self.font_style_title = selected.title
-                    StyleDiagnostics.log("edit-file-loaded", selected.path)
-                    self:onShowFontStyleGroups()
+                    self:onEditUserCssFile(selected.path, selected.title, css)
                 end),
             }})
         end
     end
     if #buttons == 0 then
         table.insert(buttons, {{
-            text = _("No generated Style Tweaks found. Other CSS files are left untouched."),
+            text = _("No readable CSS files found."),
             enabled = false,
         }})
     end
@@ -1112,12 +1102,52 @@ function ReaderStyleTweak:onChooseGeneratedStyleToEdit()
         end,
     }})
     self.font_style_file_dialog = ButtonDialog:new{
-        title = _("Edit generated Style Tweaks"),
+        title = _("Edit Style Tweaks — choose CSS file"),
         buttons = buttons,
         width = math.floor(Screen:getWidth() * 0.9),
         shrink_unneeded_width = true,
     }
     UIManager:show(self.font_style_file_dialog)
+end
+
+function ReaderStyleTweak:onEditUserCssFile(path, title, original_css)
+    local InputDialog = require("ui/widget/inputdialog")
+    local editor
+    editor = InputDialog:new{
+        title = T(_("Edit CSS: %1"), title),
+        input = original_css,
+        input_hint = _("Edit the CSS source. Existing rules are preserved unless you change them."),
+        input_face = Font:getFace("infont", 16),
+        para_direction_rtl = false,
+        lang = "en",
+        fullscreen = true,
+        condensed = true,
+        allow_newline = true,
+        cursor_at_end = false,
+        add_nav_bar = true,
+        scroll_by_pan = true,
+        save_button_text = _("Save"),
+        close_save_button_text = _("Save"),
+        save_callback = function(content, closing)
+            content = content or ""
+            if content == original_css then
+                if not closing then UIManager:close(editor) end
+                return true, _("Stylesheet not modified.")
+            end
+            local ok, err = writeUserCssSafely(path, content)
+            if not ok then
+                UIManager:show(InfoMessage:new{ text = T(_("Could not save stylesheet: %1"), tostring(err)) })
+                return false, tostring(err)
+            end
+            StyleDiagnostics.log("edit-css-saved", path .. "; bytes=" .. tostring(#content))
+            original_css = content
+            if not closing then UIManager:close(editor) end
+            return true, _("Stylesheet saved. A backup of the previous file was kept.")
+        end,
+        close_discarded_notif_text = _("Changes were not saved."),
+    }
+    UIManager:show(editor)
+    editor:onShowKeyboard(true)
 end
 
 function ReaderStyleTweak:onShowFontStyleGroups()
@@ -1163,7 +1193,7 @@ function ReaderStyleTweak:onEditFontStyleGroup(group)
     StyleDiagnostics.log("create-open-group", tostring(group and group.id))
     local current = self.font_style_parameters[group.id] or {}
     local buttons = {}
-    for _, property in ipairs(group.properties) do
+    for property_index, property in ipairs(group.properties) do
         local value = current[property]
         local label = property .. ": " .. (value and tostring(value) or _("Not set"))
         local selected_property = property
