@@ -298,13 +298,13 @@ def fail(message):
 # manifest transport. Check all components, including directories.
 for current, directories, files in os.walk(root, followlinks=False):
     for name in directories + files:
-        if "\n" in name or "\\r" in name:
+        if "\n" in name or "\r" in name:
             fail(f"filename contains a line break: {os.path.join(current, name)!r}")
         if name != name.strip():
             fail(f"filename has leading/trailing whitespace: {os.path.join(current, name)!r}")
 
 if manifest:
-    if manifest.startswith("/") or "\n" in manifest or "\\r" in manifest:
+    if manifest.startswith("/") or "\n" in manifest or "\r" in manifest:
         fail(f"manifest path must be a safe relative path: {manifest!r}")
     if any(part == ".." for part in manifest.split("/")):
         fail(f"manifest path escapes the release root: {manifest!r}")
@@ -317,7 +317,7 @@ with open(paths_file, "rb") as stream:
         if not raw:
             continue
         path = os.fsdecode(raw)
-        if "\\r" in path:
+        if "\r" in path:
             fail(f"path contains a carriage return: {path!r}")
         if path.startswith("/") or any(part == ".." for part in path.split("/")):
             fail(f"path escapes the release root: {path!r}")
