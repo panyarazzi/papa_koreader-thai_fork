@@ -14,86 +14,92 @@ Generator.FORMAT_VERSION = 1
 -- Papa_KoReader style controls. Values are supplied by the UI, never defaults.
 Generator.groups = {
     {
+        id = "body",
+        title = _("Body"),
+        selectors = { "body" },
+        properties = { "font-family", "font-weight", "font-size", "line-height", "text-align", "text-align-last", "word-break", "hyphens" },
+    },
+    {
+        id = "headings",
+        title = _("Headings"),
+        selectors = { "h1", "h2", "h3", "h4", "h5", "h6" },
+        properties = { "font-family", "font-weight", "font-size", "line-height", "text-align", "text-align-last" },
+    },
+    {
+        id = "paragraph",
+        title = _("Paragraphs"),
+        selectors = { "p:not(.strong):not(.em)", ".body-text", ".p-body-text" },
+        properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "margin-top", "margin-bottom", "text-align", "text-align-last", "word-break", "hyphens" },
+    },
+    {
         id = "strong_em_paragraphs",
-        title = _("Strong / Em paragraphs"),
+        title = _("Bold / Italic Paragraphs"),
         selectors = { "p.strong", "p.em" },
         properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent" },
     },
     {
         id = "inline_strong",
-        title = _("Inline Strong"),
+        title = _("Bold Text"),
         selectors = { "strong" },
         properties = { "font-family", "font-weight" },
     },
     {
         id = "inline_em",
-        title = _("Inline Em"),
+        title = _("Italic Text"),
         selectors = { "em" },
         properties = { "font-family", "font-weight" },
     },
     {
-        id = "body",
-        title = _("Body and general text"),
-        selectors = { "body" },
-        properties = { "font-family", "font-weight", "font-size", "line-height", "text-align", "text-align-last", "word-break", "hyphens" },
-    },
-    {
-        id = "paragraph",
-        title = _("Normal paragraphs"),
-        selectors = { "p:not(.strong):not(.em)", ".body-text", ".p-body-text" },
-        properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "margin-top", "margin-bottom", "text-align", "text-align-last", "word-break", "hyphens" },
-    },
-    {
         id = "blockquote",
-        title = _("Blockquote"),
+        title = _("Blockquotes"),
         selectors = { "blockquote" },
         properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "text-align", "text-align-last", "background-color", "padding", "margin", "box-sizing" },
     },
     {
         id = "blockquote_paragraph",
-        title = _("Blockquote paragraphs"),
+        title = _("Blockquote Paragraphs"),
         selectors = { "blockquote p:not(.strong):not(.em):not(.center)", "blockquote span:not(.bracket-text)", "blockquote div:not(.center)" },
         properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "margin-top", "margin-bottom" },
     },
     {
         id = "blockquote_strong_em_paragraphs",
-        title = _("Strong / Em paragraphs inside blockquotes"),
+        title = _("Bold / Italic Paragraphs in Blockquotes"),
         selectors = { "blockquote p.strong", "blockquote p.em" },
         properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "margin-top", "margin-bottom" },
     },
     {
         id = "blockquote_inline_strong",
-        title = _("Inline Strong inside blockquotes"),
+        title = _("Bold Text in Blockquotes"),
         selectors = { "blockquote strong" },
         properties = { "font-family", "font-weight" },
     },
     {
         id = "blockquote_inline_em",
-        title = _("Inline Em inside blockquotes"),
+        title = _("Italic Text in Blockquotes"),
         selectors = { "blockquote em" },
         properties = { "font-family", "font-weight" },
     },
     {
         id = "centered",
-        title = _("Centered text and chapter separators"),
+        title = _("Centered Text and Chapter Separators"),
         selectors = { ".center", "p.center", "div.center", "center" },
         properties = { "text-align", "text-align-last", "text-indent" },
     },
     {
         id = "images",
-        title = _("Images and illustrations"),
+        title = _("Images and Illustrations"),
         selectors = { "img", "svg" },
         properties = { "max-width", "height" },
     },
     {
         id = "centered_images",
-        title = _("Images inside centered elements"),
+        title = _("Images inside Centered Elements"),
         selectors = { ".center img", "p.center img", "div.center img", "center img" },
         properties = { "display", "max-width", "height" },
     },
     {
         id = "bracket_text",
-        title = _("Bracket text"),
+        title = _("Bracket Text"),
         selectors = { "span.bracket-text" },
         properties = { "font-family", "font-weight", "font-size", "background-color", "display", "box-shadow" },
     },
@@ -258,6 +264,63 @@ function Generator.getGroup(group_id)
     for _, group in ipairs(Generator.groups) do
         if group.id == group_id then return group end
     end
+end
+
+-- Read the last declaration found for each supported selector/property.
+-- This intentionally leaves the source stylesheet untouched; edits are written
+-- as a marked override block so unsupported rules and comments are preserved.
+function Generator.parse(css)
+    local parameters = {}
+    for _, group in ipairs(Generator.groups) do
+        parameters[group.id] = {}
+    end
+    if type(css) ~= "string" then return parameters end
+
+    local clean = css:gsub("/%*.-%*/", function(comment)
+        return comment:gsub("[^\\n]", " ")
+    end)
+    local pos = 1
+    while pos <= #clean do
+        local open = clean:find("{", pos, true)
+        if not open then break end
+        local close = clean:find("}", open + 1, true)
+        if not close then break end
+        local selectors = clean:sub(pos, open - 1):match("^%s*(.-)%s*$") or ""
+        local body = clean:sub(open + 1, close - 1)
+        if selectors ~= "" and not selectors:match("^@") then
+            local matched = {}
+            for _, group in ipairs(Generator.groups) do
+                for _, selector in ipairs(group.selectors) do
+                    if selectors == selector or selectors:find(selector, 1, true) then
+                        matched[group.id] = true
+                        break
+                    end
+                end
+            end
+            if next(matched) then
+                for declaration in body:gmatch("([^;]+)") do
+                    local property, value = declaration:match("^%s*([%w%-]+)%s*:%s*(.-)%s*$")
+                    if property and value and value ~= "" then
+                        value = value:gsub("%s*!important%s*$", "")
+                        if property == "font-family" then
+                            value = unquoteFamily(value)
+                        end
+                        for group_id in pairs(matched) do
+                            local group = Generator.getGroup(group_id)
+                            for _, allowed in ipairs(group.properties) do
+                                if allowed == property then
+                                    parameters[group_id][property] = value
+                                    break
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        pos = close + 1
+    end
+    return parameters
 end
 
 function Generator.getDefaultFilename(parameters)
