@@ -299,11 +299,14 @@ jobs:
           grep -Fx 'Path = data/wordbreak/th_fiction_words.txt' <<< "${assets}"
           grep -Fx 'Path = fonts/urw/NimbusMono-Regular.cff' <<< "${assets}"
           python3 - <<'PY'
+          import os
           import subprocess
           import sys
+          from pathlib import Path
 
+          archive = Path(os.environ["RUNNER_TEMP"]) / "koreader.7z"
           listing = subprocess.check_output(
-              ["7z", "l", "-slt", "${RUNNER_TEMP}/koreader.7z"], text=True
+              ["7z", "l", "-slt", str(archive)], text=True
           )
           packaged = {
               line.removeprefix("Path = ").strip()
