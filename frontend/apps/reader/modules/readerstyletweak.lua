@@ -1040,7 +1040,8 @@ function ReaderStyleTweak:onShowCSSStyleEditor()
                     if not parts then
                         UIManager:show(InfoMessage:new{ text = tostring(err) })
                     else
-                        UIManager:show(InfoMessage:new{ text = T(_("Created %1 diagnostic part(s), each limited to 40 lines and about 5 KB, in the koreader data folder."), tostring(#parts)) })
+                        local folder = StyleDiagnostics.getLogPath():match("^(.*)/[^/]+$")
+                        UIManager:show(InfoMessage:new{ text = T(_("Created %1 diagnostic part(s), each limited to 40 lines and about 5 KB. Folder: %2"), tostring(#parts), folder or StyleDiagnostics.getLogPath()) })
                     end
                 end,
             }},
