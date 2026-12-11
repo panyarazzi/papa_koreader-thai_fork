@@ -1,0 +1,109 @@
+describe("Font-based CSS generator", function()
+    setup(function()
+        require("commonrequire")
+    end)
+
+    local function getGenerator()
+        return require("apps/reader/modules/cssstylegenerator")
+    end
+
+    it("generates the shared paragraph Strong and Em selectors first", function()
+        local generator = getGenerator()
+        local css = assert(generator.build({
+            strong_em_paragraphs = {
+                ["font-family"] = "FC Hype [Non-commercial use]",
+                ["font-weight"] = "700",
+                ["font-size"] = "1em",
+                ["line-height"] = "1.9",
+                ["text-indent"] = "0",
+            },
+        }))
+
+        assert.is_true(css:find("/* papa-koreader-font-style v1 */", 1, true) ~= nil)
+        assert.is_true(css:find("p.strong,\np.em {", 1, true) ~= nil)
+        assert.is_true(css:find('font-family: "FC Hype [Non-commercial use]" !important;', 1, true) ~= nil)
+        assert.is_true(css:find("font-weight: 700 !important;", 1, true) ~= nil)
+        assert.is_true(css:find("font-size: 1em !important;", 1, true) ~= nil)
+        assert.is_true(css:find("line-height: 1.9 !important;", 1, true) ~= nil)
+        assert.is_true(css:find("text-indent: 0 !important;", 1, true) ~= nil)
+    end)
+
+    it("keeps inline Strong and Em independent and never emits font-style", function()
+        local generator = getGenerator()
+        local css = assert(generator.build({
+            inline_strong = { ["font-family"] = "Noto Sans Thai", ["font-weight"] = "400" },
+            inline_em = { ["font-family"] = "FC Hype [Non-commercial use]", ["font-weight"] = "300" },
+        }))
+
+        assert.is_true(css:find("/* BEGIN PAPA_GENERATOR_GROUP:inline_strong */", 1, true) ~= nil)
+        assert.is_true(css:find("/* BEGIN PAPA_GENERATOR_GROUP:inline_em */", 1, true) ~= nil)
+        assert.is_true(css:find("Preserve original EPUB italic styling. Do not force font-style.", 1, true) ~= nil)
+        assert.is_nil(css:find("font-style", 1, true))
+    end)
+
+    it("round-trips generated selector parameters", function()
+        local generator = getGenerator()
+        local original = {
+            paragraph = {
+                ["font-family"] = "TH Sarabun New",
+                ["font-weight"] = "400",
+                ["font-size"] = "1.1em",
+                ["line-height"] = "1.7",
+                ["text-indent"] = "2em",
+            },
+            inline_em = {
+                ["font-family"] = "FC Hype [Non-commercial use]",
+                ["font-weight"] = "300",
+            },
+        }
+        local css = assert(generator.build(original))
+        local restored = assert(generator.read(css))
+
+        assert.equals("TH Sarabun New", restored.paragraph["font-family"])
+        assert.equals("400", restored.paragraph["font-weight"])
+        assert.equals("1.1em", restored.paragraph["font-size"])
+        assert.equals("1.7", restored.paragraph["line-height"])
+        assert.equals("2em", restored.paragraph["text-indent"])
+        assert.equals("FC Hype [Non-commercial use]", restored.inline_em["font-family"])
+        assert.equals("300", restored.inline_em["font-weight"])
+    end)
+
+    it("refuses to treat arbitrary CSS as a generated file", function()
+        local generator = getGenerator()
+        assert.is_false(generator.isGenerated("p { font-size: 1em; }"))
+        local parameters, err = generator.read("p { font-size: 1em; }")
+        assert.is_nil(parameters)
+        assert.is_not_nil(err)
+    end)
+
+    it("rejects unsafe declaration values and unitless paragraph indentation", function()
+        local generator = getGenerator()
+        local css, err = generator.build({
+            paragraph = { ["font-weight"] = "700; color: red" },
+        })
+        assert.is_nil(css)
+        assert.is_not_nil(err)
+
+        css, err = generator.build({
+            paragraph = { ["text-indent"] = "2" },
+        })
+        assert.is_nil(css)
+        assert.is_not_nil(err)
+
+        css, err = generator.build({
+            paragraph = { ["text-indent"] = "2em" },
+        })
+        assert.is_not_nil(css)
+        assert.is_nil(err)
+    end)
+
+    it("derives a filename from the main paragraph font and preserves Thai names", function()
+        local generator = getGenerator()
+        assert.equals("FC Hype [Non-commercial use].css", generator.getDefaultFilename({
+            paragraph = { ["font-family"] = "FC Hype [Non-commercial use]" },
+        }))
+        assert.equals("ฟอนต์ไทย.css", generator.getDefaultFilename({
+            paragraph = { ["font-family"] = "ฟอนต์ไทย" },
+        }))
+    end)
+end)
