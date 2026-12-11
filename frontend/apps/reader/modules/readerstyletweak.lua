@@ -1199,11 +1199,13 @@ function ReaderStyleTweak:onEditFontStyleProperty(group, property)
             return
         end
         local weight_labels = {
-            thin = "100", extralight = "200", ultralight = "200",
-            light = "300", regular = "400", normal = "400",
-            medium = "500", semibold = "600", demibold = "600",
-            bold = "700", extrabold = "800", ultrabold = "800",
-            black = "900", heavy = "900",
+            { "ultrabold", "800" }, { "extrabold", "800" },
+            { "semibold", "600" }, { "demibold", "600" },
+            { "ultralight", "200" }, { "extralight", "200" },
+            { "heavy", "900" }, { "black", "900" },
+            { "medium", "500" }, { "regular", "400" },
+            { "normal", "400" }, { "light", "300" },
+            { "bold", "700" }, { "thin", "100" },
         }
         local choices = {}
         local seen = {}
@@ -1212,9 +1214,9 @@ function ReaderStyleTweak:onEditFontStyleProperty(group, property)
             local style_name = tostring(face.style_name or face.style or face.subfamily or "")
             if not weight then
                 local normalized = style_name:lower():gsub("[%s%-_]", "")
-                for label, mapped in pairs(weight_labels) do
-                    if normalized:find(label, 1, true) then
-                        weight = tonumber(mapped)
+                for _, mapping in ipairs(weight_labels) do
+                    if normalized:find(mapping[1], 1, true) then
+                        weight = tonumber(mapping[2])
                         break
                     end
                 end
