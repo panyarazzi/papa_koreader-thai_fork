@@ -59,6 +59,16 @@ Generator.groups = {
         properties = { "font-family", "font-weight" },
     },
     {
+        id = "nested_emphasis",
+        title = _("Nested emphasis in paragraphs"),
+        selectors = {
+            "p.em strong", "p.em em", "p.strong strong", "p.strong em",
+            "blockquote p.em strong", "blockquote p.em em",
+            "blockquote p.strong strong", "blockquote p.strong em",
+        },
+        properties = { "font-size" },
+    },
+    {
         id = "blockquote",
         title = _("Blockquotes"),
         selectors = { "blockquote" },
@@ -424,7 +434,7 @@ function Generator.build(parameters, cleared)
     end
     local build_order = {
         "strong_paragraph", "em_paragraph", "body", "headings", "paragraph",
-        "inline_strong", "inline_em", "blockquote", "blockquote_paragraph",
+        "inline_strong", "inline_em", "nested_emphasis", "blockquote", "blockquote_paragraph",
         "blockquote_strong_paragraph", "blockquote_em_paragraph",
         "blockquote_inline_strong", "blockquote_inline_em", "centered",
         "chapter_titles", "chapter_numbers", "images", "centered_images",
@@ -439,6 +449,9 @@ function Generator.build(parameters, cleared)
         local declarations = {}
         for _, property in ipairs(group.properties) do
             local value = values[property]
+            if group.id == "nested_emphasis" and (value == nil or value == "") then
+                value = "inherit"
+            end
             if (value == nil or value == "") and cleared and cleared[group.id] and cleared[group.id][property] then
                 value = "unset"
             end
@@ -479,21 +492,6 @@ function Generator.build(parameters, cleared)
             lines[#lines + 1] = ""
         end
     end
-    -- Inline emphasis inside a paragraph-level Strong/Em paragraphs must
-    -- keep the computed size of that paragraph. Some EPUB styles assign a
-    -- separate font-size to strong/em; that can reset or compound the size
-    -- inherited from p.em/p.strong. This fixed template guard deliberately
-    -- changes only font-size and leaves inline family/weight choices intact.
-    lines[#lines + 1] = "/* Keep nested inline emphasis at its paragraph font size. */"
-    lines[#lines + 1] = table.concat({
-        "p.em strong", "p.em em", "p.strong strong", "p.strong em",
-        "blockquote p.em strong", "blockquote p.em em",
-        "blockquote p.strong strong", "blockquote p.strong em",
-    }, ",\n") .. " {"
-    lines[#lines + 1] = "    font-size: inherit !important;"
-    lines[#lines + 1] = "}"
-    lines[#lines + 1] = ""
-
     return table.concat(lines, "\n")
 end
 
