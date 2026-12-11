@@ -1524,7 +1524,10 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle()
             end
         end
     end
-    local css, err = Generator.build(self.font_style_parameters, cleared)
+    local build_ok, css, err = pcall(Generator.build, self.font_style_parameters, cleared)
+    if not build_ok then
+        err, css = css, nil
+    end
     if not css then
         StyleDiagnostics.log("save-build-failed", tostring(err))
         UIManager:show(InfoMessage:new{ text = tostring(err) })
@@ -1579,20 +1582,37 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle()
             .. "\n" .. end_marker .. "\n"
     end
     StyleDiagnostics.log("save-before-write", tostring(path) .. "; bytes=" .. tostring(#css))
-    local ok, write_err = writeUserCssSafely(path, css)
+    local write_call_ok, ok, write_err = pcall(writeUserCssSafely, path, css)
+    if not write_call_ok then
+        write_err, ok = ok, false
+    end
     if not ok then
         StyleDiagnostics.log("save-write-failed", tostring(write_err))
         UIManager:show(InfoMessage:new{ text = T(_("Could not save stylesheet: %1"), tostring(write_err)) })
         return
     end
     StyleDiagnostics.log("save-write-ok", tostring(path))
-    self:refreshUserStyleTweaks()
+    local refresh_ok, refresh_err = pcall(function() self:refreshUserStyleTweaks() end)
+    if not refresh_ok then
+        StyleDiagnostics.log("save-refresh-failed", tostring(refresh_err))
+        UIManager:show(InfoMessage:new{
+            text = T(_("Stylesheet was saved, but the Style Tweaks list could not refresh: %1"), tostring(refresh_err)),
+        })
+        return
+    end
     StyleDiagnostics.log("save-refresh-ok")
     local tweak_id = path:match("([^/]+)$")
     if self.tweaks_by_id[tweak_id] then
         self.doc_tweaks[tweak_id] = true
     end
-    self:updateCssText(true)
+    local apply_ok, apply_err = pcall(function() self:updateCssText(true) end)
+    if not apply_ok then
+        StyleDiagnostics.log("save-apply-failed", tostring(apply_err))
+        UIManager:show(InfoMessage:new{
+            text = T(_("Stylesheet was saved, but could not be applied to this book: %1"), tostring(apply_err)),
+        })
+        return
+    end
     StyleDiagnostics.log("save-apply-ok")
     self.font_style_parameters = nil
     self.font_style_path = nil
