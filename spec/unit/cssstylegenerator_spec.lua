@@ -1,3 +1,4 @@
+-- Regression coverage for the versioned parameter-to-CSS pipeline.
 describe("Font-based CSS generator", function()
     setup(function()
         require("commonrequire")
