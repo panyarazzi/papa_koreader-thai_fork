@@ -1,0 +1,1 @@
+One-shot trigger for the Rev.001-Font-Release APK workflow. The workflow file is returned to manual-only mode immediately after this push starts the build.
