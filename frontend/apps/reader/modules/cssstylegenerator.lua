@@ -108,11 +108,85 @@ local function validValue(value)
         and not value:find("*/", 1, true)
 end
 
+local function isLength(value)
+    return value == "0"
+        or value:match("^[%+%-]?%d*%.?%d+([%%a-zA-Z]+)$") ~= nil
+end
+
+local function validateProperty(property, value)
+    if not validValue(value) then
+        return nil, _("Invalid value for ") .. property
+    end
+    value = value:gsub("%s*!important%s*$", "")
+    local lower = value:lower()
+    if property == "font-family" or property == "background-color" or property == "box-shadow" then
+        return true
+    elseif property == "font-weight" then
+        local weight = tonumber(value)
+        if lower == "normal" or lower == "bold" or lower == "bolder" or lower == "lighter"
+            or (weight and weight >= 1 and weight <= 1000) then
+            return true
+        end
+    elseif property == "font-size" then
+        if lower == "xx-small" or lower == "x-small" or lower == "small"
+            or lower == "medium" or lower == "large" or lower == "x-large"
+            or lower == "xx-large" or lower == "smaller" or lower == "larger"
+            or isLength(value) then
+            return true
+        end
+    elseif property == "line-height" then
+        if lower == "normal" or tonumber(value) ~= nil or isLength(value) then
+            return true
+        end
+    elseif property == "text-indent" or property == "margin-top" or property == "margin-bottom"
+        or property == "max-width" or property == "height" then
+        if (property == "margin-top" or property == "margin-bottom" or property == "height") and lower == "auto" then
+            return true
+        end
+        if isLength(value) then return true end
+    elseif property == "margin" or property == "padding" then
+        if lower == "auto" then return true end
+        local count = 0
+        for part in value:gmatch("%S+") do
+            count = count + 1
+            if not isLength(part) and not (property == "margin" and part:lower() == "auto") then
+                return nil, _("Use CSS lengths for ") .. property .. _(", for example 0 1em.")
+            end
+        end
+        if count >= 1 and count <= 4 then return true end
+    elseif property == "text-align" or property == "text-align-last" then
+        if lower == "left" or lower == "right" or lower == "center"
+            or lower == "justify" or lower == "start" or lower == "end" then
+            return true
+        end
+    elseif property == "word-break" then
+        if lower == "normal" or lower == "break-all" or lower == "keep-all" or lower == "break-word" then
+            return true
+        end
+    elseif property == "hyphens" then
+        if lower == "none" or lower == "manual" or lower == "auto" then return true end
+    elseif property == "display" then
+        if lower == "block" or lower == "inline" or lower == "inline-block"
+            or lower == "none" or lower == "flex" or lower == "grid" then
+            return true
+        end
+    elseif property == "box-sizing" then
+        if lower == "content-box" or lower == "border-box" then return true end
+    else
+        -- Other fixed-template properties still accept one safe CSS value;
+        -- declaration delimiters and comment syntax were rejected above.
+        return true
+    end
+    return nil, _("Invalid CSS value for ") .. property
+end
+
 local function quoteFamily(value)
     if not value or value == "" then return nil end
     if value:match("^['\"].*['\"]$") then return value end
     return '"' .. value:gsub("\\", "\\\\"):gsub('"', '\\"') .. '"'
 end
+
+Generator.validateProperty = validateProperty
 
 function Generator.getGroup(group_id)
     for _, group in ipairs(Generator.groups) do
@@ -145,8 +219,9 @@ function Generator.build(parameters)
         for _, property in ipairs(group.properties) do
             local value = values[property]
             if value ~= nil and value ~= "" then
-                if not validValue(value) then
-                    return nil, _("Invalid value for ") .. property
+                local valid, validation_error = validateProperty(property, value)
+                if not valid then
+                    return nil, validation_error
                 end
                 if property == "font-family" then
                     value = quoteFamily(value)
