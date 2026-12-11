@@ -6,7 +6,7 @@ tmpdir="$(mktemp -d)"
 trap 'rm -rf "${tmpdir}"' EXIT
 fixture="${tmpdir}/fixture"
 archive="${tmpdir}/manifest-regression.7z"
-epoch=946684800
+epoch=2000-01-01
 
 mkdir -p "${fixture}/fonts-thai/TH Chara" "${fixture}/fonts-thai/FC-Luxurious" "${fixture}/fonts-thai/ภาษาไทย"
 printf 'thai font fixture\n' >"${fixture}/fonts-thai/TH Chara/TH-Chara Font.ttf"
@@ -62,12 +62,12 @@ print(f"Verified all {len(expected)} unusual filename fixtures and the embedded 
 PY
 
 # An unchanged archive must be recognized by the -slt manifest comparison.
-touch -d "@${epoch}" "${archive}"
+touch -d "@946684800" "${archive}"
 (
     cd "${fixture}"
     "${repo_root}/tools/mkrelease.sh" --epoch="${epoch}" --manifest=metadata/package.index "${archive}" .
 )
-if [[ "$(stat -c %Y "${archive}")" != "${epoch}" ]]; then
+if [[ "$(stat -c %Y "${archive}")" != "946684800" ]]; then
     echo "ERROR: unchanged archive was rebuilt instead of recognized as identical." >&2
     exit 1
 fi
