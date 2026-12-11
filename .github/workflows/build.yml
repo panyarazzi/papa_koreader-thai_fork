@@ -43,22 +43,6 @@ on:
         required: false
         type: boolean
   workflow_dispatch:
-    inputs:
-      jobs:
-        description: 'Android ARM64 build (change only if needed)'
-        required: false
-        default: 'android-arm64'
-        type: string
-      artifacts:
-        description: 'Generate APK artifact'
-        required: false
-        default: true
-        type: boolean
-      cache_epoch:
-        description: 'Build cache generation'
-        required: false
-        default: 'rev002-android-arm64'
-        type: string
 
 defaults:
   run:
@@ -83,9 +67,11 @@ jobs:
         id: generate
         env:
           GH_TOKEN: ${{ github.token }}
+        env:
+          BUILD_INPUTS: ${{ github.event_name == 'workflow_dispatch' && '{"jobs":"android-arm64","artifacts":true,"cache_epoch":"rev002-android-arm64","cache_size":"512M","fail_fast":false,"ffi_cdecls_check":false,"tests":false}' || toJSON(inputs) }}
         run: |
           set -o noglob
-          ./.ci/build_matrix_generate.sh '${{ toJSON(inputs) }}' ${{ github.ref_type == 'branch' && github.ref || 'master' }} ${{ github.base_ref }}
+          ./.ci/build_matrix_generate.sh "$BUILD_INPUTS" ${{ github.ref_type == 'branch' && github.ref || 'master' }} ${{ github.base_ref }}
     outputs:
       jobs: ${{ steps.generate.outputs.jobs }}
 
