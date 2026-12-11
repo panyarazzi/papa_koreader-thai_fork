@@ -39,7 +39,7 @@ describe("Font-based CSS generator", function()
         assert.is_true(css:find("/* BEGIN PAPA_GENERATOR_GROUP:inline_strong */", 1, true) ~= nil)
         assert.is_true(css:find("/* BEGIN PAPA_GENERATOR_GROUP:inline_em */", 1, true) ~= nil)
         assert.is_true(css:find("Preserve original EPUB italic styling. Do not force font-style.", 1, true) ~= nil)
-        assert.is_nil(css:find("font-style", 1, true))
+        assert.is_nil(css:find("font-style:", 1, true))
     end)
 
     it("round-trips generated selector parameters", function()
