@@ -236,7 +236,7 @@ local function unquoteFamily(value)
         part = part:match("^%s*(.-)%s*$")
         local quote = part:sub(1, 1)
         if (quote == "'" or quote == '"') and part:sub(-1) == quote then
-            part = part:sub(2, -2):gsub("\\([\\'"])", "%1")
+            part = part:sub(2, -2)
         end
         result[#result + 1] = part
     end
@@ -253,7 +253,12 @@ function Generator.getDefaultFilename(parameters)
     local family = parameters and parameters.paragraph
         and parameters.paragraph["font-family"]
     if not family or family == "" then return nil end
-    family = family:gsub("^['\"]", ""):gsub("['\"]$", "")
+    family = splitFamilyList(family)[1] or family
+    family = family:match("^%s*(.-)%s*$")
+    local quote = family:sub(1, 1)
+    if (quote == "'" or quote == '"') and family:sub(-1) == quote then
+        family = family:sub(2, -2)
+    end
     family = family:gsub("[/\\:%*%?\"<>|]", "_"):gsub("%s+", "_")
     if family == "" then return nil end
     return family .. ".css"
