@@ -489,12 +489,12 @@ function Generator.build(parameters, cleared)
         "p.em strong", "p.em em", "p.strong strong", "p.strong em",
         "blockquote p.em strong", "blockquote p.em em",
         "blockquote p.strong strong", "blockquote p.strong em",
-    }, ",\\n") .. " {"
+    }, ",\n") .. " {"
     lines[#lines + 1] = "    font-size: inherit !important;"
     lines[#lines + 1] = "}"
     lines[#lines + 1] = ""
 
-    return table.concat(lines, "\\n")
+    return table.concat(lines, "\n")
 end
 
 -- Strictly recognizes the generator's own format. It does not attempt to
@@ -753,6 +753,7 @@ local function cssReadDeclarations(css, rule)
                     value = clean_value,
                     start_pos = segment_start,
                     end_pos = i,
+                    leading_length = #leading,
                     value_start = value_start,
                     value_end = value_end,
                 }
@@ -818,8 +819,7 @@ function Generator.applyChanges(original_css, changes)
                         end
                     end
                     if has_group_selector and not all_in_group then
-                        return nil, T and T(_("Cannot safely edit the combined selector rule: %1"), rule.selectors)
-                            or (_("Cannot safely edit the combined selector rule: ") .. rule.selectors)
+                        return nil, _("Cannot safely edit this combined selector rule: ") .. rule.selectors
                     elseif has_group_selector and all_in_group then
                         candidates[#candidates + 1] = rule
                     end
@@ -847,7 +847,7 @@ function Generator.applyChanges(original_css, changes)
                     if value == false then
                         for _, declaration in ipairs(found) do
                             patches[#patches + 1] = {
-                                start_pos = declaration.start_pos,
+                                start_pos = declaration.start_pos + (declaration.leading_length or 0),
                                 end_pos = declaration.end_pos,
                                 text = "",
                             }
