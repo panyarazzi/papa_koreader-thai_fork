@@ -162,10 +162,12 @@ function Generator.read(css)
     local parameters = {}
     for _, group in ipairs(Generator.groups) do
         parameters[group.id] = {}
-        local selectors = table.concat(group.selectors, ",")
-        local escaped = selectors:gsub("([^%w])", "%%%1")
-        local body = css:match(escaped .. "%s*{%s*(.-)%s*}")
-        if body then
+        local begin_marker = "/* BEGIN PAPA_GENERATOR_GROUP:" .. group.id .. " */"
+        local end_marker = "/* END PAPA_GENERATOR_GROUP:" .. group.id .. " */"
+        local first = css:find(begin_marker, 1, true)
+        local last = first and css:find(end_marker, first + #begin_marker, true)
+        if first and last then
+            local body = css:sub(first + #begin_marker, last - 1)
             for declaration in body:gmatch("[^;]+") do
                 local property, value = declaration:match("^%s*([%w%-]+)%s*:%s*(.-)%s*$")
                 if property then
@@ -180,6 +182,8 @@ function Generator.read(css)
                     end
                 end
             end
+        elseif first or last then
+            return nil, _("The generated stylesheet contains an incomplete selector group.")
         end
     end
     return parameters
