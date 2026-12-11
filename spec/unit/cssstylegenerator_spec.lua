@@ -211,7 +211,7 @@ describe("Font-based CSS generator", function()
         local original = table.concat({
             "p.em strong { font-size: 0.8em; color: red; }",
             "p.strong em { font-size: 0.7em !important; }",
-        }, "\\n")
+        }, "\n")
         local updated, err = generator.applyChanges(original, {
             nested_emphasis = { ["font-size"] = "inherit" },
         })
