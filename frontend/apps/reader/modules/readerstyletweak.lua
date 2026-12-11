@@ -695,6 +695,15 @@ You can enable individual tweaks on this book with a tap, or view more details a
     self.user_tweaks_menu_item = self.tweaks_table[#self.tweaks_table]
     self.user_tweaks_sub_item_table = self.user_tweaks_menu_item.sub_item_table
 
+    -- Font-based generator for creating and editing user Style Tweaks.
+    table.insert(self.tweaks_table, {
+        text = _("Font-based CSS Generator"),
+        callback = function()
+            self:onShowCSSStyleEditor()
+        end,
+        separator = true,
+    })
+
     -- Book-specific editable tweak
     self.tweaks_table[#self.tweaks_table].separator = true
     local book_tweak_item = {
