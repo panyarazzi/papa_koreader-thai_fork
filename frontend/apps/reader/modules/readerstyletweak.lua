@@ -1307,6 +1307,8 @@ function ReaderStyleTweak:onEditFontStyleProperty(group, property)
         local FontList = require("fontlist")
         FontList:getFontList()
         local family = current["font-family"]
+        family = family and (family:match("^%s*([^,]+)") or family)
+        family = family and family:match("^%s*(.-)%s*$")
         family = family and family:gsub("^['\"]", ""):gsub("['\"]$", "")
         if not family or not FontList.fontnames[family] then
             UIManager:show(InfoMessage:new{
