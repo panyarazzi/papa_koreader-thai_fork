@@ -1,14 +1,14 @@
 -- Font-based CSS generator for user Style Tweaks.
--- This module deliberately does not parse arbitrary CSS. It serializes a
--- parameter model into a versioned, predictable stylesheet template and reads
--- back only files carrying this generator's metadata.
+-- This module serializes a parameter model into a predictable stylesheet.
+-- Its limited reader extracts only known selector/property pairs from existing
+-- CSS; edits are appended as overrides so unrelated rules remain untouched.
 
 local _ = require("gettext")
 
 local Generator = {}
 
 Generator.FORMAT_ID = "papa-koreader-font-style"
-Generator.FORMAT_VERSION = 1
+Generator.FORMAT_VERSION = 2
 
 -- Selector order follows the typography structure already used by the
 -- Papa_KoReader style controls. Values are supplied by the UI, never defaults.
