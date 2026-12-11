@@ -29,6 +29,7 @@ Generator.groups = {
         id = "paragraph",
         title = _("Paragraphs"),
         selectors = { "p:not(.strong):not(.em)", ".body-text", ".p-body-text" },
+        parse_selectors = { "p" },
         properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "margin-top", "margin-bottom", "text-align", "text-align-last", "word-break", "hyphens" },
     },
     {
@@ -65,6 +66,7 @@ Generator.groups = {
         id = "blockquote_paragraph",
         title = _("Blockquote Paragraphs"),
         selectors = { "blockquote p:not(.strong):not(.em):not(.center)", "blockquote span:not(.bracket-text)", "blockquote div:not(.center)" },
+        parse_selectors = { "blockquote p" },
         properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "margin-top", "margin-bottom" },
     },
     {
@@ -311,7 +313,7 @@ function Generator.parse(css)
             end
             local matched = {}
             for _, group in ipairs(Generator.groups) do
-                for _, selector in ipairs(group.selectors) do
+                for _, selector in ipairs(group.parse_selectors or group.selectors) do
                     if selector_set[selector] then
                         matched[group.id] = true
                         break
