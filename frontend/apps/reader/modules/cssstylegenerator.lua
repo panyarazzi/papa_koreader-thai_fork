@@ -277,7 +277,7 @@ function Generator.parse(css)
     if type(css) ~= "string" then return parameters end
 
     local clean = css:gsub("/%*.-%*/", function(comment)
-        return comment:gsub("[^\\n]", " ")
+        return comment:gsub("[^\n]", " ")
     end)
     local pos = 1
     while pos <= #clean do
@@ -288,10 +288,15 @@ function Generator.parse(css)
         local selectors = clean:sub(pos, open - 1):match("^%s*(.-)%s*$") or ""
         local body = clean:sub(open + 1, close - 1)
         if selectors ~= "" and not selectors:match("^@") then
+            local selector_set = {}
+            for selector in selectors:gmatch("[^,]+") do
+                selector = selector:match("^%s*(.-)%s*$")
+                selector_set[selector] = true
+            end
             local matched = {}
             for _, group in ipairs(Generator.groups) do
                 for _, selector in ipairs(group.selectors) do
-                    if selectors == selector or selectors:find(selector, 1, true) then
+                    if selector_set[selector] then
                         matched[group.id] = true
                         break
                     end
