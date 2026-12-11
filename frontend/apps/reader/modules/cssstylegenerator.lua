@@ -798,6 +798,18 @@ local function cssQuoteEditedValue(property, value)
     return value
 end
 
+-- Nested emphasis must always match the paragraph's computed font size,
+-- even when an EPUB or an older tweak declared a smaller size on strong/em.
+local function cssFormatEditedValue(group, property, value, original_value)
+    local formatted = cssQuoteEditedValue(property, value)
+    local force_important = group.id == "nested_emphasis" and property == "font-size"
+    local keep_important = original_value and original_value:match("!important%s*$") ~= nil
+    if (force_important or keep_important) and not formatted:match("!important%s*$") then
+        formatted = formatted .. " !important"
+    end
+    return formatted
+end
+
 function Generator.applyChanges(original_css, changes)
     if type(original_css) ~= "string" then
         return nil, _("The original stylesheet is not readable.")
@@ -870,28 +882,23 @@ function Generator.applyChanges(original_css, changes)
                                 }
                             end
                         elseif #found > 0 then
-                            local formatted = cssQuoteEditedValue(property, value)
                             for missing_selector_index, declaration in ipairs(found) do
+                                local formatted = cssFormatEditedValue(group, property, value, declaration.value)
                                 -- A comment embedded in a declaration value is ambiguous:
                                 -- refuse the edit rather than deleting or relocating it.
                                 if declaration.value:find("/*", 1, true) then
                                     return nil, _("Cannot safely edit a declaration containing an inline CSS comment.")
                                 end
-                                local important = declaration.value:match("!important%s*$") ~= nil
-                                local replacement_value = formatted
-                                if important and not replacement_value:match("!important%s*$") then
-                                    replacement_value = replacement_value .. " !important"
-                                end
                                 patches[#patches + 1] = {
                                     start_pos = declaration.value_start,
                                     end_pos = declaration.value_end,
-                                    text = replacement_value,
+                                    text = formatted,
                                 }
                             end
                         else
                             insertions[rule.close_pos] = insertions[rule.close_pos] or {}
                             insertions[rule.close_pos][#insertions[rule.close_pos] + 1] =
-                                "    " .. property .. ": " .. cssQuoteEditedValue(property, value) .. ";"
+                                "    " .. property .. ": " .. cssFormatEditedValue(group, property, value) .. ";"
                         end
                     end
                 end
