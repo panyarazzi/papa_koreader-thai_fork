@@ -199,7 +199,14 @@ function Generator.read(css)
         local last = first and css:find(end_marker, first + #begin_marker, true)
         if first and last then
             local body = css:sub(first + #begin_marker, last - 1)
-            for declaration in body:gmatch("[^;]+") do
+            -- The marker precedes the selector and opening brace. Parse only
+            -- declarations inside the rule block, otherwise the first
+            -- declaration is swallowed by the selector text.
+            local declarations = body:match("{(.-)}")
+            if not declarations then
+                return nil, _("The generated selector group has no CSS rule block.")
+            end
+            for declaration in declarations:gmatch("[^;]+") do
                 local property, value = declaration:match("^%s*([%w%-]+)%s*:%s*(.-)%s*$")
                 if property then
                     for _, allowed in ipairs(group.properties) do
