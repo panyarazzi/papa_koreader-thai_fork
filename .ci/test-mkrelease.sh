@@ -40,14 +40,23 @@ if missing:
     raise SystemExit("Archive lost or corrupted paths: " + repr(missing))
 if entries != expected:
     raise SystemExit("Unexpected archive entries: " + repr(sorted(entries - expected)))
-print(f"Verified all {len(expected)} unusual filename fixtures in the archive.")
+index_text = subprocess.check_output(
+    ["tar", "-xOzf", archive, "metadata/package.index"], text=True
+)
+index_entries = {
+    line[2:] if line.startswith("./") else line
+    for line in index_text.splitlines()
+}
+if not expected.issubset(index_entries):
+    raise SystemExit("Internal package.index is incomplete: " + repr(sorted(expected - index_entries)))
+print(f"Verified all {len(expected)} unusual filename fixtures and the embedded manifest.")
 PY
 
 # An unchanged archive must be recognized by the -slt manifest comparison.
 touch -d "@${epoch}" "${archive}"
 (
     cd "${fixture}"
-    "${repo_root}/tools/mkrelease.sh" --epoch="${epoch}" "${archive}" .
+    "${repo_root}/tools/mkrelease.sh" --epoch="${epoch}" --manifest=metadata/package.index "${archive}" .
 )
 if [[ "$(stat -c %Y "${archive}")" != "${epoch}" ]]; then
     echo "ERROR: unchanged archive was rebuilt instead of recognized as identical." >&2
