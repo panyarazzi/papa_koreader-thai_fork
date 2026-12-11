@@ -1,11 +1,6 @@
 name: android-apk
 
 on:
-  push:
-    branches:
-      - Rev.001-Font-Release
-    paths:
-      - .github/dispatch-font-release
   workflow_dispatch:
     inputs:
       channel:
@@ -55,7 +50,7 @@ jobs:
  
       - name: Prepare build channel and unique APK identity
         env:
-          BUILD_CHANNEL: ${{ inputs.channel || 'release' }}
+          BUILD_CHANNEL: ${{ inputs.channel }}
           TEST_TOPIC: ${{ inputs.test_topic }}
         run: |
           set -euo pipefail
