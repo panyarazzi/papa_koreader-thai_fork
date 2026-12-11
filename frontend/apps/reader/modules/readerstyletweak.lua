@@ -1293,19 +1293,40 @@ function ReaderStyleTweak:onEditFontStyleProperty(group, property)
             })
             return
         end
-        -- FontList metadata exposes FreeType's regular/bold face flags,
-        -- not numeric OS/2 weight classes. Offer only weights we can verify.
-        local has_regular, has_bold = false, false
+        -- Infer static CSS weight classes from face/file style names when
+        -- available; fall back to FreeType's regular/bold flags otherwise.
+        local weight_set = {}
         for _, face in ipairs(FontList.fontnames[family]) do
-            if face.bold then
-                has_bold = true
+            local description = (tostring(face.style or "") .. " " .. tostring(face.style_name or "")
+                .. " " .. tostring(face.path or "")):lower()
+            local weight
+            if description:find("thin", 1, true) then
+                weight = 100
+            elseif description:find("extra.?light") or description:find("ultra.?light") then
+                weight = 200
+            elseif description:find("light", 1, true) then
+                weight = 300
+            elseif description:find("medium", 1, true) then
+                weight = 500
+            elseif description:find("semi.?bold") or description:find("demi.?bold") then
+                weight = 600
+            elseif description:find("extra.?bold") or description:find("ultra.?bold") then
+                weight = 800
+            elseif description:find("black", 1, true) or description:find("heavy", 1, true) then
+                weight = 900
+            elseif description:find("bold", 1, true) or face.bold then
+                weight = 700
+            elseif description:find("regular", 1, true) or description:find("normal", 1, true) then
+                weight = 400
             else
-                has_regular = true
+                weight = face.bold and 700 or 400
             end
+            weight_set[weight] = true
         end
         local choices = {}
-        if has_regular then table.insert(choices, "400") end
-        if has_bold then table.insert(choices, "700") end
+        for weight = 100, 900, 100 do
+            if weight_set[weight] then table.insert(choices, tostring(weight)) end
+        end
         if #choices == 0 then
             UIManager:show(InfoMessage:new{
                 text = _("No regular/bold face information was found for this family. Enter the CSS font-weight value manually."),
