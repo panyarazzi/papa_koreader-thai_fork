@@ -260,6 +260,33 @@ if [[ -n "${input_archive}" ]]; then
     fi
 fi
 
+# Reject filenames that cannot be represented unambiguously by 7z's
+# text listing and tar's line-based --files-from input before hashing anything.
+python3 - <<'PY'
+import os
+import sys
+
+seen_directories = set()
+for current, directories, files in os.walk(".", followlinks=True):
+    try:
+        stat = os.stat(current)
+    except OSError as error:
+        print(f"ERROR: cannot inspect release directory {current!r}: {error}", file=sys.stderr)
+        raise SystemExit(2)
+    identity = (stat.st_dev, stat.st_ino)
+    if identity in seen_directories:
+        directories[:] = []
+        continue
+    seen_directories.add(identity)
+    for name in directories + files:
+        if "\n" in name or "\r" in name:
+            print(f"ERROR: filename contains a line break: {os.path.join(current, name)!r}", file=sys.stderr)
+            raise SystemExit(2)
+        if name != name.strip():
+            print(f"ERROR: filename has leading/trailing whitespace: {os.path.join(current, name)!r}", file=sys.stderr)
+            raise SystemExit(2)
+PY
+
 # Build manifest.
 "${sevenzip_manifest_cmd[@]}" "${patterns[@]}" |
     awk "${AWK_HELPERS}"'{ reverse_entry(); emit_reversed_entry() }' |
@@ -293,15 +320,6 @@ root = os.path.abspath(root)
 def fail(message):
     print("ERROR: release manifest validation: " + message, file=sys.stderr)
     raise SystemExit(2)
-
-# Detect names that cannot safely survive 7z's column output and line-based
-# manifest transport. Check all components, including directories.
-for current, directories, files in os.walk(root, followlinks=False):
-    for name in directories + files:
-        if "\n" in name or "\r" in name:
-            fail(f"filename contains a line break: {os.path.join(current, name)!r}")
-        if name != name.strip():
-            fail(f"filename has leading/trailing whitespace: {os.path.join(current, name)!r}")
 
 if manifest:
     if manifest.startswith("/") or "\n" in manifest or "\r" in manifest:
@@ -346,7 +364,7 @@ if [[ -n "${manifest}" ]]; then
     # Can't use 7z's `-w` option in this case…
     pushd "${tmpdir}/contents" >/dev/null
     "${sevenzip[@]}" -ba h |
-        awk "${AWK_HELPERS}"'{ reverse_entry(); print_entry($1, $2, $3) }' >>"${tmpdir}/manifest"
+        awk "${AWK_HELPERS}"'{ reverse_entry(); emit_reversed_entry() }' >>"${tmpdir}/manifest"
     popd >/dev/null
     sort -u -o "${tmpdir}/manifest" "${tmpdir}/manifest"
 fi
