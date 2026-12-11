@@ -1,7 +1,7 @@
 diff --git a/app/build.gradle b/app/build.gradle
 --- a/app/build.gradle
 +++ b/app/build.gradle
-@@ -47,4 +47,7 @@
+@@ -47,4 +47,8 @@
          release {
 +            def testAppIdSuffix = System.getenv('ANDROID_APP_ID_SUFFIX')
 +            if (testAppIdSuffix) {
