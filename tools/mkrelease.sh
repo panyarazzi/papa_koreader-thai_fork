@@ -70,6 +70,7 @@ function flush_archive_entry(crc, key) {
     for (key in e)
         delete e[key]
 }
+'
 
 # shellcheck disable=SC2016
 declare -r AWK_TAR_BLOCKLIST='
