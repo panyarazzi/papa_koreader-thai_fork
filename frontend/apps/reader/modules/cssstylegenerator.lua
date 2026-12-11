@@ -125,7 +125,7 @@ function Generator.getDefaultFilename(parameters)
         and parameters.paragraph["font-family"]
     if not family or family == "" then return nil end
     family = family:gsub("^['\"]", ""):gsub("['\"]$", "")
-    family = family:gsub("[^%w%-_ ]", ""):gsub("%s+", "_")
+    family = family:gsub("[/\\:%*%?\"<>|]", "_"):gsub("%s+", "_")
     if family == "" then return nil end
     return family .. ".css"
 end
