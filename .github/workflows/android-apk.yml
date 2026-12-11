@@ -313,9 +313,10 @@ jobs:
               ["7z", "l", "-slt", str(archive)], text=True
           )
           packaged = {
-              line.removeprefix("Path = ")
+              (entry[2:] if entry.startswith("./") else entry)
               for line in listing.splitlines()
               if line.startswith("Path = ")
+              for entry in [line.removeprefix("Path = ")]
           }
           tracked = subprocess.check_output(
               ["git", "ls-files", "fonts-thai", "fonts-thai-apk/FCParagraph"],
