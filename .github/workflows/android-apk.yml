@@ -1,6 +1,9 @@
 name: android-apk
 
 on:
+  push:
+    branches:
+      - Rev.001-Font-Release
   workflow_dispatch:
     inputs:
       channel:
@@ -59,7 +62,7 @@ jobs:
           import re
           import subprocess
 
-          channel = os.environ["BUILD_CHANNEL"]
+          channel = os.environ.get("BUILD_CHANNEL") or "release"
           branch = os.environ["GITHUB_REF"]
           run_number = int(os.environ["GITHUB_RUN_NUMBER"])
 
