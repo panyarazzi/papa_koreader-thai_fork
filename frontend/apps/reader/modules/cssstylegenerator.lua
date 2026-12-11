@@ -813,7 +813,7 @@ function Generator.applyChanges(original_css, changes)
         local group_changes = changes[group.id]
         if group_changes then
             local selected_properties = {}
-            for _, property in ipairs(group.properties) do
+            for unused_index, property in ipairs(group.properties) do
                 if group_changes[property] ~= nil then
                     selected_properties[#selected_properties + 1] = property
                 end
@@ -821,10 +821,10 @@ function Generator.applyChanges(original_css, changes)
             if #selected_properties > 0 then
                 local selector_set = cssGroupSelectorSet(group)
                 local candidates, represented = {}, {}
-                for _, rule in ipairs(rules) do
+                for unused_index, rule in ipairs(rules) do
                     local selectors = cssSplitSelectors(rule.selectors)
                     local has_group_selector, all_in_group = false, true
-                    for _, selector in ipairs(selectors) do
+                    for unused_index, selector in ipairs(selectors) do
                         if selector_set[selector] then
                             has_group_selector = true
                             represented[selector] = true
@@ -840,25 +840,25 @@ function Generator.applyChanges(original_css, changes)
                 end
 
                 local insertions = {}
-                for _, property in ipairs(selected_properties) do
+                for unused_index, property in ipairs(selected_properties) do
                     local value = group_changes[property]
                     if value ~= false then
                         local valid, validation_error = validateProperty(property, value)
                         if not valid then return nil, validation_error end
                     end
 
-                    for _, rule in ipairs(candidates) do
+                    for unused_index, rule in ipairs(candidates) do
                         local declarations, declaration_err = cssReadDeclarations(original_css, rule)
                         if not declarations then return nil, declaration_err end
                         local found = {}
-                        for _, declaration in ipairs(declarations) do
+                        for unused_index, declaration in ipairs(declarations) do
                             if declaration.property == property then
                                 found[#found + 1] = declaration
                             end
                         end
 
                         if value == false then
-                            for _, declaration in ipairs(found) do
+                            for unused_index, declaration in ipairs(found) do
                                 patches[#patches + 1] = {
                                     start_pos = declaration.start_pos + (declaration.leading_length or 0),
                                     end_pos = declaration.end_pos,
@@ -867,7 +867,7 @@ function Generator.applyChanges(original_css, changes)
                             end
                         elseif #found > 0 then
                             local formatted = cssQuoteEditedValue(property, value)
-                            for _, declaration in ipairs(found) do
+                            for unused_index, declaration in ipairs(found) do
                                 -- A comment embedded in a declaration value is ambiguous:
                                 -- refuse the edit rather than deleting or relocating it.
                                 if declaration.value:find("/*", 1, true) then
@@ -903,10 +903,10 @@ function Generator.applyChanges(original_css, changes)
                 -- A selector absent from the source needs a narrowly-scoped rule.
                 -- Existing selectors are left in their original rules.
                 local missing = {}
-                for _, selector in ipairs(group.selectors or {}) do
+                for unused_index, selector in ipairs(group.selectors or {}) do
                     if not represented[selector] then
                         local needs_rule = false
-                        for _, property in ipairs(selected_properties) do
+                        for unused_index, property in ipairs(selected_properties) do
                             if group_changes[property] ~= false then
                                 needs_rule = true
                                 break
@@ -917,7 +917,7 @@ function Generator.applyChanges(original_css, changes)
                 end
                 if #missing > 0 then
                     local declarations = {}
-                    for _, property in ipairs(selected_properties) do
+                    for unused_index, property in ipairs(selected_properties) do
                         local value = group_changes[property]
                         if value ~= false then
                             declarations[#declarations + 1] = "    " .. property .. ": "
@@ -938,7 +938,7 @@ function Generator.applyChanges(original_css, changes)
         return a.start_pos > b.start_pos
     end)
     local result = original_css
-    for _, patch in ipairs(patches) do
+    for unused_index, patch in ipairs(patches) do
         result = result:sub(1, patch.start_pos - 1) .. patch.text .. result:sub(patch.end_pos + 1)
     end
     if #appended > 0 then
