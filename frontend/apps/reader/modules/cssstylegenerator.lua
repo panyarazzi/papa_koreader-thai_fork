@@ -1,7 +1,7 @@
 -- Font-based CSS generator for user Style Tweaks.
 -- This module serializes a parameter model into a predictable stylesheet.
--- Its limited reader extracts only known selector/property pairs from existing
--- CSS; edits are appended as overrides so unrelated rules remain untouched.
+-- Its limited reader extracts known selector/property pairs from existing CSS.
+-- Edit mode patches only changed declarations in their original rules.
 
 local _ = require("gettext")
 
@@ -330,8 +330,7 @@ local legacy_strong_em_group = {
 }
 
 -- Read the last declaration found for each supported selector/property.
--- This intentionally leaves the source stylesheet untouched; edits are written
--- as a marked override block so unsupported rules and comments are preserved.
+-- The source CSS is retained separately; Edit mode uses applyChanges() to patch it.
 function Generator.parse(css)
     local parameters = {}
     for _, group in ipairs(Generator.groups) do
