@@ -161,6 +161,10 @@ function Generator.build(parameters)
             end
         end
         if #declarations > 0 then
+            lines[#lines + 1] = "/* " .. group.title .. " */"
+            if group.id == "inline_em" or group.id == "blockquote_inline_em" then
+                lines[#lines + 1] = "/* Preserve original EPUB italic styling. Do not force font-style. */"
+            end
             lines[#lines + 1] = "/* BEGIN PAPA_GENERATOR_GROUP:" .. group.id .. " */"
             lines[#lines + 1] = table.concat(group.selectors, ",\n") .. " {"
             for _, declaration in ipairs(declarations) do
