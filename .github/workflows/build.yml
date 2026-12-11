@@ -94,7 +94,7 @@ jobs:
     name: Platform
     uses: $/.github/workflows/build_matrix.yml
     with:
-      cache_epoch: ${{ github.event_name == 'workflow_dispatch' && 'rev002-android-arm64' || inputs.cache_epoch }}
+      cache_epoch: ${{ inputs.cache_epoch }}
       fail_fast: ${{ inputs.fail_fast || false }}
       jobs: ${{ fromJSON(needs.prepare.outputs.jobs).platform }}
 
