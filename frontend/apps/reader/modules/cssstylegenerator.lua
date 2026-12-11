@@ -313,10 +313,18 @@ function Generator.parse(css)
             end
             local matched = {}
             for _, group in ipairs(Generator.groups) do
-                for _, selector in ipairs(group.parse_selectors or group.selectors) do
+                for _, selector in ipairs(group.selectors) do
                     if selector_set[selector] then
                         matched[group.id] = true
                         break
+                    end
+                end
+                if not matched[group.id] then
+                    for _, selector in ipairs(group.parse_selectors or {}) do
+                        if selector_set[selector] then
+                            matched[group.id] = true
+                            break
+                        end
                     end
                 end
             end
