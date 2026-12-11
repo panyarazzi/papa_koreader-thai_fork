@@ -228,10 +228,30 @@ jobs:
 
       - name: Build Android APK
         run: |
+          set -euo pipefail
           export JAVA_HOME="/usr/lib/jvm/java-17-openjdk-$(dpkg --print-architecture)"
           export PATH="${JAVA_HOME}/bin:${PATH}"
           unset ANDROID_HOME ANDROID_SDK_ROOT ANDROID_NDK_HOME ANDROID_NDK_ROOT
-          ./kodev release "${ANDROID_TARGET}"
+          build_log="${RUNNER_TEMP}/android-apk-build.log"
+          for attempt in 1 2 3; do
+            set +e
+            ./kodev release "${ANDROID_TARGET}" 2>&1 | tee "${build_log}"
+            build_status=${PIPESTATUS[0]}
+            set -e
+            if [[ "${build_status}" -eq 0 ]]; then
+              exit 0
+            fi
+            if ! grep -Eiq 'HTTP 429|Too Many Requests|status code 429' "${build_log}"; then
+              exit "${build_status}"
+            fi
+            if [[ "${attempt}" -eq 3 ]]; then
+              echo "Maven Central continued returning HTTP 429 after 3 attempts." >&2
+              exit "${build_status}"
+            fi
+            delay=$((attempt * 25))
+            echo "Maven Central rate-limited this build (HTTP 429); retrying in ${delay}s (attempt ${attempt}/3)."
+            sleep "${delay}"
+          done
 
       - name: Sign Test APK with temporary key or Release APK with persistent key
         env:
