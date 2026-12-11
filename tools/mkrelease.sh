@@ -17,25 +17,40 @@ OPTIONS:
 "
 
 # Note: we ignore directories (entries with no CRC).
-# Preserve the complete path: font filenames may contain spaces.
+# Keep paths intact even when 7z pads its columns or filenames contain spaces.
 # shellcheck disable=SC2016
 declare -r AWK_HELPERS='
-function print_entry(path, size, crc, rest) {
-    if (crc != "") {
-        rest = $0
-        sub(/^[^ ]+ [^ ]+ /, "", rest)
-        print $1, $2, rest
-    }
+function print_entry(path, size, crc) {
+    if (length(crc) == 8 && crc ~ /^[[:xdigit:]]+$/ &&
+        size ~ /^[0-9]+$/ && path != "")
+        print crc, size, path
 }
 function reverse_entry(line, crc, size) {
     line = $0
+    sub(/[[:space:]]+$/, "", line)
     crc = line
     sub(/^.*[[:space:]]/, "", crc)
     sub(/[[:space:]]+[^[:space:]]+$/, "", line)
     size = line
     sub(/^.*[[:space:]]/, "", size)
     sub(/[[:space:]]+[^[:space:]]+$/, "", line)
+    sub(/[[:space:]]+$/, "", line)
     $0 = crc " " size " " line
+}
+function emit_reversed_entry(path) {
+    path = $0
+    sub(/^[^[:space:]]+[[:space:]]+[^[:space:]]+[[:space:]]+/, "", path)
+    print_entry(path, $2, $1)
+}
+function flush_archive_entry(crc, key) {
+    if (e["Path"] != "" && e["Size"] ~ /^[0-9]+$/) {
+        crc = e["CRC"]
+        if (crc == "" && e["Attributes"] !~ /^D/ && e["Size"] == "0")
+            crc = "00000000"
+        print_entry(e["Path"], e["Size"], crc)
+    }
+    for (key in e)
+        delete e[key]
 }
 '
 
@@ -247,7 +262,7 @@ fi
 
 # Build manifest.
 "${sevenzip_manifest_cmd[@]}" "${patterns[@]}" |
-    awk "${AWK_HELPERS}"'{ reverse_entry(); print_entry($1, $2, $3) }' |
+    awk "${AWK_HELPERS}"'{ reverse_entry(); emit_reversed_entry() }' |
     sort -o "${tmpdir}/manifest"
 
 if [[ -n "${input_archive}" ]]; then
@@ -255,12 +270,68 @@ if [[ -n "${input_archive}" ]]; then
 fi
 
 # Extract list of paths from manifest.
-awk '{ sub(/^[^ ]+ [^ ]+ /, ""); print }' "${tmpdir}/manifest" >"${tmpdir}/paths"
-# Quick sanity check: no path outside the current directory.
-if grep '^(/|\.\./)' <"${tmpdir}/paths"; then
-    echo "ERROR: ^ some paths are outside the current directory!"
-    exit 2
+awk '{
+    path = $0
+    sub(/^[^[:space:]]+[[:space:]]+[^[:space:]]+[[:space:]]+/, "", path)
+    print path
+}' "${tmpdir}/manifest" >"${tmpdir}/paths"
+
+# Validate source names and every manifest path before passing them to tar.
+# The 7z text listing and tar --files-from are line-oriented, so reject names
+# that cannot be represented unambiguously instead of silently corrupting them.
+validation_root='.'
+if [[ -n "${input_archive}" ]]; then
+    validation_root="${tmpdir}/contents"
 fi
+python3 - "${validation_root}" "${tmpdir}/paths" "${manifest}" <<'PY'
+import os
+import sys
+
+root, paths_file, manifest = sys.argv[1:]
+root = os.path.abspath(root)
+
+def fail(message):
+    print("ERROR: release manifest validation: " + message, file=sys.stderr)
+    raise SystemExit(2)
+
+# Detect names that cannot safely survive 7z's column output and line-based
+# manifest transport. Check all components, including directories.
+for current, directories, files in os.walk(root, followlinks=False):
+    for name in directories + files:
+        if "\\n" in name or "\\r" in name:
+            fail(f"filename contains a line break: {os.path.join(current, name)!r}")
+        if name != name.strip():
+            fail(f"filename has leading/trailing whitespace: {os.path.join(current, name)!r}")
+
+if manifest:
+    if manifest.startswith("/") or "\\n" in manifest or "\\r" in manifest:
+        fail(f"manifest path must be a safe relative path: {manifest!r}")
+    if any(part == ".." for part in manifest.split("/")):
+        fail(f"manifest path escapes the release root: {manifest!r}")
+    if manifest != manifest.strip():
+        fail(f"manifest path has leading/trailing whitespace: {manifest!r}")
+
+seen = set()
+with open(paths_file, "rb") as stream:
+    for raw in stream.read().split(b"\\n"):
+        if not raw:
+            continue
+        path = os.fsdecode(raw)
+        if "\\r" in path:
+            fail(f"path contains a carriage return: {path!r}")
+        if path.startswith("/") or any(part == ".." for part in path.split("/")):
+            fail(f"path escapes the release root: {path!r}")
+        if path in seen:
+            fail(f"duplicate path in manifest: {path!r}")
+        seen.add(path)
+        source = os.path.join(root, path)
+        if not os.path.exists(source):
+            fail(f"manifest path does not exist: {path!r}")
+
+if not seen:
+    fail("manifest is empty; refusing to create an empty release archive")
+print(f"Validated {len(seen)} release paths.")
+PY
 
 # Don't forget the archive's internal manifest, if requested.
 if [[ -n "${manifest}" ]]; then
@@ -296,13 +367,16 @@ if [[ -r "${output}" ]]; then
             previous_manifest="$(
                 "${sevenzip[@]}" -ba -slt l "${output}" |
                     awk "${AWK_HELPERS}"'
-                        /^[^=]+ = / { e[$1] = $3; }
-                        /^$/ && e["Size"] != "" {
-                            # Handle empty files (no CRC).
-                            if (e["CRC"] == "" && e["Attributes"] !~ /^D/ && e["Size"] == 0)
-                                e["CRC"] = "00000000";
-                            print_entry(e["Path"], e["Size"], e["CRC"])
+                        /^$/ { flush_archive_entry(); next }
+                        {
+                            separator = index($0, " = ")
+                            if (separator > 0) {
+                                key = substr($0, 1, separator - 1)
+                                value = substr($0, separator + 3)
+                                e[key] = value
+                            }
                         }
+                        END { flush_archive_entry() }
                         ' | sort
             )"
             ;;
