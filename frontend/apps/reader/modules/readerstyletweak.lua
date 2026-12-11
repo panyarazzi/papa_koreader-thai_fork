@@ -1114,10 +1114,19 @@ end
 
 function ReaderStyleTweak:onEditUserCssFile(path, title, original_css)
     local Generator = require("apps/reader/modules/cssstylegenerator")
-    StyleDiagnostics.log("edit-style-load", tostring(title) .. "; bytes=" .. tostring(#(original_css or "")))
-    self.font_style_parameters = Generator.parse(original_css)
-    self.font_style_original_parameters = Generator.parse(original_css)
-    self.font_style_original_css = original_css or ""
+    original_css = original_css or ""
+    local parse_css = original_css
+    local begin_marker = "/* PAPA_KOREADER_EDITOR_OVERRIDE_BEGIN */"
+    local end_marker = "/* PAPA_KOREADER_EDITOR_OVERRIDE_END */"
+    local first = parse_css:find(begin_marker, 1, true)
+    local last = parse_css:find(end_marker, 1, true)
+    if first and last and last > first then
+        parse_css = parse_css:sub(1, first - 1) .. parse_css:sub(last + #end_marker)
+    end
+    StyleDiagnostics.log("edit-style-load", tostring(title) .. "; bytes=" .. tostring(#original_css))
+    self.font_style_parameters = Generator.parse(parse_css)
+    self.font_style_original_parameters = Generator.parse(parse_css)
+    self.font_style_original_css = original_css
     self.font_style_path = path
     self.font_style_title = T(_("Edit Style Tweaks: %1"), title)
     self:onShowFontStyleGroups()
