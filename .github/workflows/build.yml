@@ -42,7 +42,6 @@ on:
         default: false
         required: false
         type: boolean
-  workflow_dispatch:
 
 defaults:
   run:
@@ -67,7 +66,7 @@ jobs:
         id: generate
         env:
           GH_TOKEN: ${{ github.token }}
-          BUILD_INPUTS: ${{ github.event_name == 'workflow_dispatch' && '{"jobs":"android-arm64","artifacts":true,"cache_epoch":"rev002-android-arm64","cache_size":"512M","fail_fast":false,"ffi_cdecls_check":false,"tests":false}' || toJSON(inputs) }}
+          BUILD_INPUTS: ${{ toJSON(inputs) }}
         run: |
           set -o noglob
           ./.ci/build_matrix_generate.sh "$BUILD_INPUTS" ${{ github.ref_type == 'branch' && github.ref || 'master' }} ${{ github.base_ref }}
@@ -82,7 +81,7 @@ jobs:
     name: Emulator
     uses: $/.github/workflows/build_matrix.yml
     with:
-      cache_epoch: ${{ github.event_name == 'workflow_dispatch' && 'rev002-android-arm64' || inputs.cache_epoch }}
+      cache_epoch: ${{ inputs.cache_epoch }}
       fail_fast: ${{ inputs.fail_fast || true }}
       jobs: ${{ fromJSON(needs.prepare.outputs.jobs).emulator }}
 
@@ -96,7 +95,7 @@ jobs:
     uses: $/.github/workflows/build_matrix.yml
     with:
       cache_epoch: ${{ github.event_name == 'workflow_dispatch' && 'rev002-android-arm64' || inputs.cache_epoch }}
-      fail_fast: ${{ github.event_name == 'workflow_dispatch' && false || inputs.fail_fast || false }}
+      fail_fast: ${{ inputs.fail_fast || false }}
       jobs: ${{ fromJSON(needs.prepare.outputs.jobs).platform }}
 
 # vim: foldmethod=marker foldlevel=0
