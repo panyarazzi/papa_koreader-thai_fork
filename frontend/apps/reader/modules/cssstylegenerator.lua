@@ -464,7 +464,7 @@ function Generator.build(parameters, cleared)
                 declarations[#declarations + 1] = "    " .. property .. ": " .. value .. ";"
             end
         end
-        if #declarations > 0 then
+        do
             lines[#lines + 1] = "/* PAPA_GENERATOR_GROUP_LABEL:" .. group.id .. " */"
             if group.id == "inline_em" or group.id == "blockquote_inline_em" then
                 lines[#lines + 1] = "/* Preserve original EPUB italic styling. Do not force font-style. */"
@@ -563,6 +563,333 @@ function Generator.read(css)
         return nil, _("This generated stylesheet was modified outside the supported parameters. It was left untouched.")
     end
     return parameters
+end
+
+
+-- Apply only explicitly changed properties to the source stylesheet.
+-- The source is scanned without reserializing rules, so untouched bytes remain intact.
+local function cssFindMatchingBrace(css, open_pos, limit)
+    local depth, quote, escaped = 1, nil, false
+    local i = open_pos + 1
+    while i <= limit do
+        local char = css:sub(i, i)
+        local next_two = css:sub(i, i + 1)
+        if quote then
+            if escaped then
+                escaped = false
+            elseif char == "\\" then
+                escaped = true
+            elseif char == quote then
+                quote = nil
+            end
+        elseif next_two == "/*" then
+            local comment_end = css:find("*/", i + 2, true)
+            if not comment_end then return nil end
+            i = comment_end + 2
+        elseif char == "'" or char == '"' then
+            quote = char
+        elseif char == "{" then
+            depth = depth + 1
+        elseif char == "}" then
+            depth = depth - 1
+            if depth == 0 then return i end
+        end
+        i = i + 1
+    end
+    return nil
+end
+
+local function cssScanRules(css, first, last, rules)
+    local i, segment_start = first, first
+    local quote, escaped = nil, false
+    while i <= last do
+        local char = css:sub(i, i)
+        local next_two = css:sub(i, i + 1)
+        if quote then
+            if escaped then
+                escaped = false
+            elseif char == "\\" then
+                escaped = true
+            elseif char == quote then
+                quote = nil
+            end
+        elseif next_two == "/*" then
+            local comment_end = css:find("*/", i + 2, true)
+            if not comment_end then return nil, "Unterminated CSS comment." end
+            i = comment_end + 2
+        elseif char == "'" or char == '"' then
+            quote = char
+            i = i + 1
+        elseif char == "{" then
+            local close_pos = cssFindMatchingBrace(css, i, last)
+            if not close_pos then return nil, "Unbalanced CSS rule block." end
+            local prelude = css:sub(segment_start, i - 1)
+            local clean_prelude = prelude:gsub("/%*.-%*/", " ")
+            clean_prelude = clean_prelude:match("^%s*(.-)%s*$") or ""
+            if clean_prelude ~= "" then
+                if clean_prelude:match("^@") then
+                    local ok, err = cssScanRules(css, i + 1, close_pos - 1, rules)
+                    if not ok then return nil, err end
+                else
+                    rules[#rules + 1] = {
+                        selectors = clean_prelude,
+                        body_start = i + 1,
+                        body_end = close_pos - 1,
+                        close_pos = close_pos,
+                    }
+                end
+            end
+            i = close_pos + 1
+            segment_start = i
+        elseif char == ";" then
+            segment_start = i + 1
+            i = i + 1
+        elseif char == "}" then
+            return true
+        else
+            i = i + 1
+        end
+    end
+    return true
+end
+
+local function cssSplitSelectors(selectors)
+    local result, current = {}, {}
+    local quote, escaped = nil, false
+    local parens, brackets = 0, 0
+    for i = 1, #selectors do
+        local char = selectors:sub(i, i)
+        if quote then
+            current[#current + 1] = char
+            if escaped then
+                escaped = false
+            elseif char == "\\" then
+                escaped = true
+            elseif char == quote then
+                quote = nil
+            end
+        elseif char == "'" or char == '"' then
+            quote = char
+            current[#current + 1] = char
+        elseif char == "(" then
+            parens = parens + 1
+            current[#current + 1] = char
+        elseif char == ")" then
+            parens = math.max(0, parens - 1)
+            current[#current + 1] = char
+        elseif char == "[" then
+            brackets = brackets + 1
+            current[#current + 1] = char
+        elseif char == "]" then
+            brackets = math.max(0, brackets - 1)
+            current[#current + 1] = char
+        elseif char == "," and parens == 0 and brackets == 0 then
+            local item = table.concat(current):match("^%s*(.-)%s*$")
+            if item ~= "" then result[#result + 1] = item end
+            current = {}
+        else
+            current[#current + 1] = char
+        end
+    end
+    local item = table.concat(current):match("^%s*(.-)%s*$")
+    if item ~= "" then result[#result + 1] = item end
+    return result
+end
+
+local function cssReadDeclarations(css, rule)
+    local declarations = {}
+    local i, segment_start = rule.body_start, rule.body_start
+    local quote, escaped, parens = nil, false, 0
+    while i <= rule.body_end + 1 do
+        local char = css:sub(i, i)
+        local next_two = css:sub(i, i + 1)
+        if i > rule.body_end then char = ";" end
+        if quote then
+            if escaped then
+                escaped = false
+            elseif char == "\\" then
+                escaped = true
+            elseif char == quote then
+                quote = nil
+            end
+        elseif next_two == "/*" then
+            local comment_end = css:find("*/", i + 2, true)
+            if not comment_end or comment_end > rule.body_end then
+                return nil, "Unterminated CSS comment inside a rule."
+            end
+            i = comment_end + 2
+        elseif char == "'" or char == '"' then
+            quote = char
+        elseif char == "(" then
+            parens = parens + 1
+        elseif char == ")" then
+            parens = math.max(0, parens - 1)
+        elseif char == ";" and parens == 0 then
+            local raw = css:sub(segment_start, i - 1)
+            local leading = raw:match("^(%s*)") or ""
+            local rest = raw:sub(#leading + 1)
+            local property, separator, value = rest:match("^([%w%-]+)(%s*:%s*)(.*)$")
+            if property then
+                local clean_value = value:gsub("%s+$", "")
+                local value_start = segment_start + #leading + #property + #separator
+                local value_end = value_start + #clean_value - 1
+                declarations[#declarations + 1] = {
+                    property = property:lower(),
+                    value = clean_value,
+                    start_pos = segment_start,
+                    end_pos = i,
+                    value_start = value_start,
+                    value_end = value_end,
+                }
+            elseif raw:match("%S") and not raw:match("^%s*/%*") then
+                -- Preserve unknown CSS syntax; it is not a candidate for editing.
+            end
+            segment_start = i + 1
+        end
+        i = i + 1
+    end
+    return declarations
+end
+
+local function cssGroupSelectorSet(group)
+    local set = {}
+    for _, selector in ipairs(group.selectors or {}) do set[selector] = true end
+    for _, selector in ipairs(group.parse_selectors or {}) do set[selector] = true end
+    return set
+end
+
+local function cssQuoteEditedValue(property, value)
+    if property == "font-family" then
+        return quoteFamily(value)
+    end
+    return value
+end
+
+function Generator.applyChanges(original_css, changes)
+    if type(original_css) ~= "string" then
+        return nil, _("The original stylesheet is not readable.")
+    end
+    if type(changes) ~= "table" then
+        return original_css
+    end
+
+    local rules = {}
+    local scanned, scan_err = cssScanRules(original_css, 1, #original_css, rules)
+    if not scanned then
+        return nil, _(scan_err or "Could not safely scan the original CSS.")
+    end
+
+    local patches, appended = {}, {}
+    for _, group in ipairs(Generator.groups) do
+        local group_changes = changes[group.id]
+        if group_changes then
+            local selected_properties = {}
+            for _, property in ipairs(group.properties) do
+                if group_changes[property] ~= nil then
+                    selected_properties[#selected_properties + 1] = property
+                end
+            end
+            if #selected_properties > 0 then
+                local selector_set = cssGroupSelectorSet(group)
+                local candidates = {}
+                for _, rule in ipairs(rules) do
+                    local selectors = cssSplitSelectors(rule.selectors)
+                    local has_group_selector, all_in_group = false, true
+                    for _, selector in ipairs(selectors) do
+                        if selector_set[selector] then
+                            has_group_selector = true
+                        else
+                            all_in_group = false
+                        end
+                    end
+                    if has_group_selector and not all_in_group then
+                        return nil, T and T(_("Cannot safely edit the combined selector rule: %1"), rule.selectors)
+                            or (_("Cannot safely edit the combined selector rule: ") .. rule.selectors)
+                    elseif has_group_selector and all_in_group then
+                        candidates[#candidates + 1] = rule
+                    end
+                end
+
+                local additions = {}
+                for _, property in ipairs(selected_properties) do
+                    local value = group_changes[property]
+                    if value ~= false then
+                        local valid, validation_error = validateProperty(property, value)
+                        if not valid then return nil, validation_error end
+                    end
+
+                    local found = {}
+                    for _, rule in ipairs(candidates) do
+                        local declarations, declaration_err = cssReadDeclarations(original_css, rule)
+                        if not declarations then return nil, declaration_err end
+                        for _, declaration in ipairs(declarations) do
+                            if declaration.property == property then
+                                found[#found + 1] = declaration
+                            end
+                        end
+                    end
+
+                    if value == false then
+                        for _, declaration in ipairs(found) do
+                            patches[#patches + 1] = {
+                                start_pos = declaration.start_pos,
+                                end_pos = declaration.end_pos,
+                                text = "",
+                            }
+                        end
+                    else
+                        local formatted = cssQuoteEditedValue(property, value)
+                        if #found > 0 then
+                            for _, declaration in ipairs(found) do
+                                local important = declaration.value:match("!important%s*$") ~= nil
+                                local replacement = formatted
+                                if important and not replacement:match("!important%s*$") then
+                                    replacement = replacement .. " !important"
+                                end
+                                patches[#patches + 1] = {
+                                    start_pos = declaration.value_start,
+                                    end_pos = declaration.value_end,
+                                    text = replacement,
+                                }
+                            end
+                        else
+                            additions[#additions + 1] = "    " .. property .. ": " .. formatted .. ";"
+                        end
+                    end
+                end
+
+                if #additions > 0 then
+                    if #candidates > 0 then
+                        local target = candidates[#candidates]
+                        local insertion = "\n" .. table.concat(additions, "\n") .. "\n"
+                        patches[#patches + 1] = {
+                            start_pos = target.close_pos,
+                            end_pos = target.close_pos - 1,
+                            text = insertion,
+                        }
+                    else
+                        local selectors = table.concat(group.selectors, ",\n")
+                        appended[#appended + 1] = selectors .. " {\n"
+                            .. table.concat(additions, "\n") .. "\n}"
+                    end
+                end
+            end
+        end
+    end
+
+    table.sort(patches, function(a, b)
+        if a.start_pos == b.start_pos then return a.end_pos > b.end_pos end
+        return a.start_pos > b.start_pos
+    end)
+    local result = original_css
+    for _, patch in ipairs(patches) do
+        result = result:sub(1, patch.start_pos - 1) .. patch.text .. result:sub(patch.end_pos + 1)
+    end
+    if #appended > 0 then
+        local separator = result:match("%s$") and "\n" or "\n\n"
+        result = result .. separator .. table.concat(appended, "\n\n") .. "\n"
+    end
+    return result
 end
 
 return Generator
