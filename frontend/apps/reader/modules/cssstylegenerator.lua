@@ -479,7 +479,22 @@ function Generator.build(parameters, cleared)
             lines[#lines + 1] = ""
         end
     end
-    return table.concat(lines, "\n")
+    -- Inline emphasis inside a paragraph-level Strong/Em paragraphs must
+    -- keep the computed size of that paragraph. Some EPUB styles assign a
+    -- separate font-size to strong/em; that can reset or compound the size
+    -- inherited from p.em/p.strong. This fixed template guard deliberately
+    -- changes only font-size and leaves inline family/weight choices intact.
+    lines[#lines + 1] = "/* Keep nested inline emphasis at its paragraph font size. */"
+    lines[#lines + 1] = table.concat({
+        "p.em strong", "p.em em", "p.strong strong", "p.strong em",
+        "blockquote p.em strong", "blockquote p.em em",
+        "blockquote p.strong strong", "blockquote p.strong em",
+    }, ",\\n") .. " {"
+    lines[#lines + 1] = "    font-size: inherit !important;"
+    lines[#lines + 1] = "}"
+    lines[#lines + 1] = ""
+
+    return table.concat(lines, "\\n")
 end
 
 -- Strictly recognizes the generator's own format. It does not attempt to
