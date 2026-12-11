@@ -1278,7 +1278,7 @@ function ReaderStyleTweak:onEditFontStyleProperty(group, property)
                 }})
             end
         end
-        addFontSection(_("Papa_KoReader Fonts"), bundled, "  ·  " .. _("Bundled"))
+        addFontSection(_("Fonts bundled with this app"), bundled, "  ·  " .. _("Bundled"))
         addFontSection(_("User Fonts"), user, "  ·  " .. _("User"))
         table.insert(buttons, {{
             text = _("Enter custom font family"),
@@ -1602,7 +1602,8 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle()
     end
     StyleDiagnostics.log("save-refresh-ok")
     local tweak_id = path:match("([^/]+)$")
-    if self.tweaks_by_id[tweak_id] then
+    if self.tweaks_by_id and self.tweaks_by_id[tweak_id] then
+        self.doc_tweaks = self.doc_tweaks or {}
         self.doc_tweaks[tweak_id] = true
     end
     local apply_ok, apply_err = pcall(function() self:updateCssText(true) end)
@@ -1619,7 +1620,12 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle()
     self.font_style_title = nil
     self.font_style_original_css = nil
     self.font_style_original_parameters = nil
-    UIManager:show(Notification:new{ text = _("Style Tweaks saved and applied.") })
+    local notification_ok, notification_err = pcall(function()
+        UIManager:show(Notification:new{ text = _("Style Tweaks saved and applied.") })
+    end)
+    if not notification_ok then
+        StyleDiagnostics.log("save-notification-failed", tostring(notification_err))
+    end
     StyleDiagnostics.log("save-complete")
 end
 
