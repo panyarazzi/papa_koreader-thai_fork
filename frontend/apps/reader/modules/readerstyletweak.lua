@@ -1343,8 +1343,19 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle()
             return
         end
         path = directory .. "/" .. filename
-        if lfs.attributes(path) then
-            UIManager:show(InfoMessage:new{ text = T(_("A stylesheet named %1 already exists. Edit it or choose another font name."), filename) })
+        local existing_files = {}
+        collectUserCssFiles(directory, existing_files, "")
+        local conflicting_file
+        for _, entry in ipairs(existing_files) do
+            if entry.title:match("([^/]+)$") == filename then
+                conflicting_file = entry.title
+                break
+            end
+        end
+        if conflicting_file then
+            UIManager:show(InfoMessage:new{
+                text = T(_("A stylesheet with this filename already exists at %1. Edit the existing generated stylesheet or choose another paragraph font."), conflicting_file),
+            })
             self:onShowFontStyleGroups()
             return
         end
@@ -1355,6 +1366,12 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle()
         return
     end
     self:refreshUserStyleTweaks()
+    -- A generated stylesheet should take effect for the current book as soon
+    -- as it is saved, whether it was just created or edited.
+    local tweak_id = path:match("([^/]+)$")
+    if self.tweaks_by_id[tweak_id] then
+        self.doc_tweaks[tweak_id] = true
+    end
     self:updateCssText(true)
     self.font_style_parameters = nil
     self.font_style_path = nil
