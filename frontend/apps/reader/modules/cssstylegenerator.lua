@@ -139,6 +139,10 @@ local function validateProperty(property, value)
     end
     value = value:gsub("%s*!important%s*$", "")
     local lower = value:lower()
+    if lower == "inherit" or lower == "initial" or lower == "unset"
+        or lower == "revert" or lower == "revert-layer" then
+        return true
+    end
     if property == "font-family" then
         for _, family in ipairs(splitFamilyList(value)) do
             if family:match("^%s*$") then
