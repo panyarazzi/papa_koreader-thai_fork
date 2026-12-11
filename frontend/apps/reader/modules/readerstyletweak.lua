@@ -18,6 +18,8 @@ local MovableContainer = require("ui/widget/container/movablecontainer")
 local Notification = require("ui/widget/notification")
 local Size = require("ui/size")
 local TextBoxWidget = require("ui/widget/textboxwidget")
+local TextViewer = require("ui/widget/textviewer")
+local StyleDiagnostics = require("apps/reader/modules/stylediagnostics")
 local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
 local VerticalSpan = require("ui/widget/verticalspan")
@@ -698,9 +700,9 @@ You can enable individual tweaks on this book with a tap, or view more details a
     -- Font-based generator for creating and editing user Style Tweaks.
     table.insert(self.tweaks_table, {
         text = _("Font-based CSS Generator"),
-        callback = function()
+        callback = StyleDiagnostics.guard("open-css-style-editor", function()
             self:onShowCSSStyleEditor()
-        end,
+        end),
         separator = true,
     })
 
@@ -1018,6 +1020,31 @@ function ReaderStyleTweak:onShowCSSStyleEditor()
                 end,
             }},
             {{
+                text = _("View diagnostics"),
+                callback = function()
+                    UIManager:close(dialog)
+                    StyleDiagnostics.log("diagnostics-menu-opened")
+                    local path = StyleDiagnostics.getLogPath()
+                    if lfs.attributes(path, "mode") == "file" then
+                        UIManager:show(TextViewer:new{ title = _("Rev.002 diagnostics"), file = path, text_type = "code" })
+                    else
+                        UIManager:show(InfoMessage:new{ text = _("No diagnostic events have been recorded yet.") })
+                    end
+                end,
+            }},
+            {{
+                text = _("Prepare chat-sized log parts"),
+                callback = function()
+                    UIManager:close(dialog)
+                    local parts, err = StyleDiagnostics.prepareChatParts(40, 5000)
+                    if not parts then
+                        UIManager:show(InfoMessage:new{ text = tostring(err) })
+                    else
+                        UIManager:show(InfoMessage:new{ text = T(_("Created %1 diagnostic part(s), each limited to 40 lines and about 5 KB, in the koreader data folder."), tostring(#parts)) })
+                    end
+                end,
+            }},
+            {{
                 text = _("Close"),
                 callback = function() UIManager:close(dialog) end,
             }},
@@ -1029,6 +1056,7 @@ function ReaderStyleTweak:onShowCSSStyleEditor()
 end
 
 function ReaderStyleTweak:onStartFontStyleCreate()
+    StyleDiagnostics.log("create-new-start")
     self.font_style_parameters = {}
     self.font_style_path = nil
     self.font_style_title = nil
@@ -1041,11 +1069,14 @@ function ReaderStyleTweak:onChooseGeneratedStyleToEdit()
     local files = {}
     collectUserCssFiles(directory, files, "")
     local buttons = {}
+    StyleDiagnostics.log("edit-style-scan", "directory=" .. directory .. "; css_files=" .. tostring(#files))
     for _, entry in ipairs(files) do
         local f = io.open(entry.path, "r")
         local css = f and (f:read("*all") or "") or nil
         if f then f:close() end
-        if css and Generator.isGenerated(css) then
+        local generated = css and Generator.isGenerated(css) or false
+        StyleDiagnostics.log("edit-style-file", entry.path .. "; readable=" .. tostring(css ~= nil) .. "; generated=" .. tostring(generated))
+        if generated then
             local selected = entry
             table.insert(buttons, {{
                 text = selected.title,
@@ -1090,15 +1121,16 @@ end
 function ReaderStyleTweak:onShowFontStyleGroups()
     local Generator = require("apps/reader/modules/cssstylegenerator")
     local buttons = {}
+    StyleDiagnostics.log("create-selector-groups", "count=" .. tostring(#Generator.groups))
     for _, group in ipairs(Generator.groups) do
         local selected = group
         table.insert(buttons, {{
             text = selected.title,
             align = "left",
-            callback = function()
+            callback = StyleDiagnostics.guard("create-select-group:" .. tostring(selected.id), function()
                 UIManager:close(self.font_style_group_dialog)
                 self:onEditFontStyleGroup(selected)
-            end,
+            end),
         }})
     end
     table.insert(buttons, {{
@@ -1126,6 +1158,7 @@ function ReaderStyleTweak:onShowFontStyleGroups()
 end
 
 function ReaderStyleTweak:onEditFontStyleGroup(group)
+    StyleDiagnostics.log("create-open-group", tostring(group and group.id))
     local current = self.font_style_parameters[group.id] or {}
     local buttons = {}
     for _, property in ipairs(group.properties) do
@@ -1135,10 +1168,10 @@ function ReaderStyleTweak:onEditFontStyleGroup(group)
         table.insert(buttons, {{
             text = label,
             align = "left",
-            callback = function()
+            callback = StyleDiagnostics.guard("create-select-property:" .. tostring(group.id) .. ":" .. tostring(selected_property), function()
                 UIManager:close(self.font_style_property_dialog)
                 self:onEditFontStyleProperty(group, selected_property)
-            end,
+            end),
         }})
     end
     table.insert(buttons, {{
