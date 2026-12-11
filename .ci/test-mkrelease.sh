@@ -5,7 +5,7 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tmpdir="$(mktemp -d)"
 trap 'rm -rf "${tmpdir}"' EXIT
 fixture="${tmpdir}/fixture"
-archive="${tmpdir}/manifest-regression.tar.gz"
+archive="${tmpdir}/manifest-regression.7z"
 epoch=946684800
 
 mkdir -p "${fixture}/fonts-thai/TH Chara" "${fixture}/fonts-thai/FC-Luxurious" "${fixture}/fonts-thai/ภาษาไทย"
@@ -25,8 +25,12 @@ import subprocess
 import sys
 
 archive = sys.argv[1]
-entries = subprocess.check_output(["tar", "-tzf", archive], text=True).splitlines()
-entries = {entry[2:] if entry.startswith("./") else entry for entry in entries}
+listing = subprocess.check_output(["7z", "l", "-slt", archive], text=True)
+entries = {
+    line.removeprefix("Path = ")
+    for line in listing.splitlines()
+    if line.startswith("Path = ")
+}
 expected = {
     "fonts-thai/TH Chara/TH-Chara Font.ttf",
     "fonts-thai/FC-Luxurious/FC  Luxurious.otf",
@@ -41,7 +45,7 @@ if missing:
 if entries != expected:
     raise SystemExit("Unexpected archive entries: " + repr(sorted(entries - expected)))
 index_text = subprocess.check_output(
-    ["tar", "-xOzf", archive, "metadata/package.index"], text=True
+    ["7z", "x", "-so", archive, "metadata/package.index"], text=True
 )
 index_entries = {
     line[2:] if line.startswith("./") else line
