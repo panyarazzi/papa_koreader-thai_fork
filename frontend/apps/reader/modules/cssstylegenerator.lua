@@ -94,8 +94,20 @@ Generator.groups = {
         properties = { "font-family", "font-weight" },
     },
     {
+        id = "chapter_titles",
+        title = _("Chapter Titles"),
+        selectors = { ".chapter-title", ".chapter_title", ".chapter-heading", ".chapter_heading", ".chaptertitle", ".chapterTitle" },
+        properties = { "text-align", "text-align-last", "text-indent", "margin-top", "margin-bottom" },
+    },
+    {
+        id = "chapter_numbers",
+        title = _("Chapter Numbers and Labels"),
+        selectors = { ".chapter-number", ".chapter_number", ".chapter-no", ".chapter_no", ".chap-number", ".chap_no" },
+        properties = { "text-align", "text-align-last", "text-indent", "margin-top", "margin-bottom" },
+    },
+    {
         id = "centered",
-        title = _("Centered Text and Chapter Separators"),
+        title = _("Centered Text"),
         selectors = { ".center", "p.center", "div.center", "center" },
         properties = { "text-align", "text-align-last", "text-indent" },
     },
@@ -103,13 +115,25 @@ Generator.groups = {
         id = "images",
         title = _("Images and Illustrations"),
         selectors = { "img", "svg" },
-        properties = { "max-width", "height" },
+        properties = { "display", "max-width", "height", "margin-left", "margin-right" },
     },
     {
         id = "centered_images",
-        title = _("Images inside Centered Elements"),
-        selectors = { ".center img", "p.center img", "div.center img", "center img" },
-        properties = { "display", "max-width", "height" },
+        title = _("Centered Images and Chapter Banners"),
+        selectors = { ".center img", "p.center img", "div.center img", "center img", ".chapter-banner img", ".chapter_banner img", ".chapter-image img", ".chapter_image img", ".banner img" },
+        properties = { "display", "max-width", "height", "margin-left", "margin-right" },
+    },
+    {
+        id = "chapter_separators",
+        title = _("Chapter Separators and Scene Breaks"),
+        selectors = { "hr", ".separator", ".divider", ".chapter-separator", ".chapter_separator", ".scene-break", ".scene_break" },
+        properties = { "display", "text-align", "text-align-last", "margin", "margin-top", "margin-bottom", "max-width" },
+    },
+    {
+        id = "separator_images",
+        title = _("Image Chapter Separators"),
+        selectors = { ".separator img", ".divider img", ".chapter-separator img", ".chapter_separator img", ".scene-break img", ".scene_break img" },
+        properties = { "display", "max-width", "height", "margin-left", "margin-right" },
     },
     {
         id = "bracket_text",
@@ -172,7 +196,8 @@ local function validateProperty(property, value)
             return true
         end
     elseif property == "text-indent" or property == "margin-top" or property == "margin-bottom"
-        or property == "max-width" or property == "height" then
+        or property == "max-width" or property == "height"
+        or property == "margin-left" or property == "margin-right" then
         if (property == "margin-top" or property == "margin-bottom" or property == "height") and lower == "auto" then
             return true
         end
@@ -399,7 +424,8 @@ function Generator.build(parameters, cleared)
         "inline_strong", "inline_em", "blockquote", "blockquote_paragraph",
         "blockquote_strong_paragraph", "blockquote_em_paragraph",
         "blockquote_inline_strong", "blockquote_inline_em", "centered",
-        "images", "centered_images", "bracket_text",
+        "chapter_titles", "chapter_numbers", "images", "centered_images",
+        "chapter_separators", "separator_images", "bracket_text",
     }
     for _, group_id in ipairs(build_order) do
         local group = Generator.getGroup(group_id)
