@@ -3,8 +3,9 @@ diff --git a/app/build.gradle b/app/build.gradle
 +++ b/app/build.gradle
 @@ -47,4 +47,7 @@
          release {
-+            if (project.hasProperty('appIdSuffix') && project.property('appIdSuffix')) {
-+                applicationIdSuffix project.property('appIdSuffix')
++            def testAppIdSuffix = System.getenv('ANDROID_APP_ID_SUFFIX')
++            if (testAppIdSuffix) {
++                applicationIdSuffix testAppIdSuffix
 +            }
              minifyEnabled true
              shrinkResources true
