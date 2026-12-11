@@ -73,6 +73,30 @@ Generator.groups = {
         selectors = { "blockquote em" },
         properties = { "font-family", "font-weight" },
     },
+    {
+        id = "centered",
+        title = _("Centered text and chapter separators"),
+        selectors = { ".center", "p.center", "div.center", "center" },
+        properties = { "text-align", "text-align-last", "text-indent" },
+    },
+    {
+        id = "images",
+        title = _("Images and illustrations"),
+        selectors = { "img", "svg" },
+        properties = { "max-width", "height" },
+    },
+    {
+        id = "centered_images",
+        title = _("Images inside centered elements"),
+        selectors = { ".center img", "p.center img", "div.center img", "center img" },
+        properties = { "display", "max-width", "height" },
+    },
+    {
+        id = "bracket_text",
+        title = _("Bracket text"),
+        selectors = { "span.bracket-text" },
+        properties = { "font-family", "font-weight", "font-size", "background-color", "display", "box-shadow" },
+    },
 }
 
 local function validValue(value)
