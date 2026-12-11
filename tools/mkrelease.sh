@@ -17,7 +17,10 @@ OPTIONS:
 "
 
 # Note: we ignore directories (entries with no CRC).
-# Keep paths intact even when 7z pads its columns or filenames contain spaces.
+# Support both 7-Zip hash-table layouts:
+#   CRC  Size  Name
+#   Name  Size  CRC
+# Keep the complete path, including internal spaces.
 # shellcheck disable=SC2016
 declare -r AWK_HELPERS='
 function print_entry(path, size, crc) {
@@ -25,22 +28,37 @@ function print_entry(path, size, crc) {
         size ~ /^[0-9]+$/ && path != "")
         print crc, size, path
 }
-function reverse_entry(line, crc, size) {
+function emit_hash_entry(line, first, rest, second, crc, size, path, before_crc) {
     line = $0
+    sub(/^[[:space:]]+/, "", line)
     sub(/[[:space:]]+$/, "", line)
+
+    # Current 7-Zip prints CRC and size first.
+    first = line
+    sub(/[[:space:]].*$/, "", first)
+    rest = line
+    sub(/^[^[:space:]]+[[:space:]]+/, "", rest)
+    second = rest
+    sub(/[[:space:]].*$/, "", second)
+    if (length(first) == 8 && first ~ /^[[:xdigit:]]+$/ &&
+        second ~ /^[0-9]+$/) {
+        path = rest
+        sub(/^[^[:space:]]+[[:space:]]+/, "", path)
+        print_entry(path, second, first)
+        return
+    }
+
+    # Older 7-Zip builds print the path first; split the final two columns
+    # from the right so spaces inside the path remain untouched.
     crc = line
     sub(/^.*[[:space:]]/, "", crc)
-    sub(/[[:space:]]+[^[:space:]]+$/, "", line)
-    size = line
+    before_crc = line
+    sub(/[[:space:]]+[^[:space:]]+$/, "", before_crc)
+    size = before_crc
     sub(/^.*[[:space:]]/, "", size)
-    sub(/[[:space:]]+[^[:space:]]+$/, "", line)
-    sub(/[[:space:]]+$/, "", line)
-    $0 = crc " " size " " line
-}
-function emit_reversed_entry(path) {
-    path = $0
-    sub(/^[^[:space:]]+[[:space:]]+[^[:space:]]+[[:space:]]+/, "", path)
-    print_entry(path, $2, $1)
+    path = before_crc
+    sub(/[[:space:]]+[^[:space:]]+$/, "", path)
+    print_entry(path, size, crc)
 }
 function flush_archive_entry(crc, key) {
     if (e["Path"] != "" && e["Size"] ~ /^[0-9]+$/) {
@@ -52,7 +70,6 @@ function flush_archive_entry(crc, key) {
     for (key in e)
         delete e[key]
 }
-'
 
 # shellcheck disable=SC2016
 declare -r AWK_TAR_BLOCKLIST='
@@ -294,7 +311,7 @@ PY
 
 # Build manifest.
 "${sevenzip_manifest_cmd[@]}" "${patterns[@]}" |
-    awk "${AWK_HELPERS}"'{ reverse_entry(); emit_reversed_entry() }' |
+    awk "${AWK_HELPERS}"'{ emit_hash_entry() }' |
     sort -o "${tmpdir}/manifest"
 
 if [[ -n "${input_archive}" ]]; then
@@ -369,7 +386,7 @@ if [[ -n "${manifest}" ]]; then
     # Can't use 7z's `-w` option in this case…
     pushd "${tmpdir}/contents" >/dev/null
     "${sevenzip[@]}" -ba h |
-        awk "${AWK_HELPERS}"'{ reverse_entry(); emit_reversed_entry() }' >>"${tmpdir}/manifest"
+        awk "${AWK_HELPERS}"'{ emit_hash_entry() }' >>"${tmpdir}/manifest"
     popd >/dev/null
     sort -u -o "${tmpdir}/manifest" "${tmpdir}/manifest"
 fi
