@@ -1061,6 +1061,8 @@ function ReaderStyleTweak:onStartFontStyleCreate()
     self.font_style_parameters = {}
     self.font_style_path = nil
     self.font_style_title = nil
+    self.font_style_original_css = nil
+    self.font_style_original_parameters = nil
     self:onShowFontStyleGroups()
 end
 
@@ -1111,42 +1113,14 @@ function ReaderStyleTweak:onChooseGeneratedStyleToEdit()
 end
 
 function ReaderStyleTweak:onEditUserCssFile(path, title, original_css)
-    local InputDialog = require("ui/widget/inputdialog")
-    local editor
-    editor = InputDialog:new{
-        title = T(_("Edit CSS: %1"), title),
-        input = original_css,
-        input_hint = _("Edit the CSS source. Existing rules are preserved unless you change them."),
-        input_face = Font:getFace("infont", 16),
-        para_direction_rtl = false,
-        lang = "en",
-        fullscreen = true,
-        condensed = true,
-        allow_newline = true,
-        cursor_at_end = false,
-        add_nav_bar = true,
-        scroll_by_pan = true,
-        save_button_text = _("Save"),
-        close_save_button_text = _("Save"),
-        save_callback = function(content, closing)
-            content = content or ""
-            if content == original_css then
-                if not closing then UIManager:close(editor) end
-                return true, _("Stylesheet not modified.")
-            end
-            local ok, err = writeUserCssSafely(path, content)
-            if not ok then
-                return false, T(_("Could not save stylesheet: %1"), tostring(err))
-            end
-            StyleDiagnostics.log("edit-css-saved", path .. "; bytes=" .. tostring(#content))
-            original_css = content
-            if not closing then UIManager:close(editor) end
-            return true, _("Stylesheet saved. A backup of the previous file was kept.")
-        end,
-        close_discarded_notif_text = _("Changes were not saved."),
-    }
-    UIManager:show(editor)
-    editor:onShowKeyboard(true)
+    local Generator = require("apps/reader/modules/cssstylegenerator")
+    StyleDiagnostics.log("edit-style-load", tostring(title) .. "; bytes=" .. tostring(#(original_css or "")))
+    self.font_style_parameters = Generator.parse(original_css)
+    self.font_style_original_parameters = Generator.parse(original_css)
+    self.font_style_original_css = original_css or ""
+    self.font_style_path = path
+    self.font_style_title = T(_("Edit Style Tweaks: %1"), title)
+    self:onShowFontStyleGroups()
 end
 
 function ReaderStyleTweak:onShowFontStyleGroups()
@@ -1166,10 +1140,10 @@ function ReaderStyleTweak:onShowFontStyleGroups()
     end
     table.insert(buttons, {{
         text = self.font_style_path and _("Save changes") or _("Generate stylesheet"),
-        callback = function()
+        callback = StyleDiagnostics.guard("save-style-tweaks", function()
             UIManager:close(self.font_style_group_dialog)
             self:onSaveGeneratedFontStyle()
-        end,
+        end),
     }})
     table.insert(buttons, {{
         text = _("Cancel"),
@@ -1177,6 +1151,8 @@ function ReaderStyleTweak:onShowFontStyleGroups()
             UIManager:close(self.font_style_group_dialog)
             self.font_style_parameters = nil
             self.font_style_path = nil
+            self.font_style_original_css = nil
+            self.font_style_original_parameters = nil
         end,
     }})
     self.font_style_group_dialog = ButtonDialog:new{
@@ -1232,23 +1208,48 @@ function ReaderStyleTweak:onEditFontStyleProperty(group, property)
     if property == "font-family" then
         local FontList = require("fontlist")
         FontList:getFontList()
-        local families = {}
-        for family_name in pairs(FontList.fontnames or {}) do
-            table.insert(families, family_name)
+        local bundled, user = {}, {}
+        local function addUnique(list, seen, name)
+            if not seen[name] then
+                seen[name] = true
+                table.insert(list, name)
+            end
         end
-        table.sort(families, function(a, b) return a:lower() < b:lower() end)
+        local bundled_seen, user_seen = {}, {}
+        for family_name, faces in pairs(FontList.fontnames or {}) do
+            local is_bundled, is_user = false, false
+            for _, face in ipairs(faces) do
+                local path = face.path or ""
+                if path:match("^%./fonts%-thai/") or path:match("^%./fonts/") then
+                    is_bundled = true
+                else
+                    is_user = true
+                end
+            end
+            if is_bundled then addUnique(bundled, bundled_seen, family_name) end
+            if is_user then addUnique(user, user_seen, family_name) end
+        end
+        local sortNames = function(a, b) return a:lower() < b:lower() end
+        table.sort(bundled, sortNames)
+        table.sort(user, sortNames)
         local buttons = {}
-        for _, family_name in ipairs(families) do
-            local selected = family_name
-            table.insert(buttons, {{
-                text = selected,
-                align = "left",
-                callback = function()
-                    UIManager:close(self.font_style_font_dialog)
-                    saveValue(selected)
-                end,
-            }})
+        local function addFontSection(title, names, suffix)
+            if #names == 0 then return end
+            table.insert(buttons, {{ text = title, enabled = false }})
+            for _, family_name in ipairs(names) do
+                local selected = family_name
+                table.insert(buttons, {{
+                    text = selected .. suffix,
+                    align = "left",
+                    callback = function()
+                        UIManager:close(self.font_style_font_dialog)
+                        saveValue(selected)
+                    end,
+                }})
+            end
         end
+        addFontSection(_("Papa_KoReader Fonts"), bundled, "  ·  " .. _("Bundled"))
+        addFontSection(_("User Fonts"), user, "  ·  " .. _("User"))
         table.insert(buttons, {{
             text = _("Enter custom font family"),
             callback = function()
@@ -1330,34 +1331,85 @@ function ReaderStyleTweak:onEditFontStyleProperty(group, property)
         UIManager:show(self.font_style_value_dialog)
         return
     end
+    local dropdown_options = {
+        ["text-align"] = { "left", "right", "center", "justify", "start", "end" },
+        ["text-align-last"] = { "left", "right", "center", "justify", "start", "end" },
+        ["word-break"] = { "normal", "break-all", "keep-all", "break-word" },
+        ["hyphens"] = { "none", "manual", "auto" },
+        ["display"] = { "block", "inline", "inline-block", "none", "flex", "grid" },
+        ["box-sizing"] = { "content-box", "border-box" },
+    }
+    if dropdown_options[property] then
+        local buttons = {}
+        for _, option in ipairs(dropdown_options[property]) do
+            local selected = option
+            table.insert(buttons, {{
+                text = selected .. (current[property] == selected and "  ✓" or ""),
+                callback = function()
+                    UIManager:close(self.font_style_value_dialog)
+                    saveValue(selected)
+                end,
+            }})
+        end
+        table.insert(buttons, {{
+            text = _("Clear"),
+            callback = function()
+                UIManager:close(self.font_style_value_dialog)
+                saveValue("")
+            end,
+        }})
+        table.insert(buttons, {{
+            text = _("Back"),
+            callback = function()
+                UIManager:close(self.font_style_value_dialog)
+                self:onEditFontStyleGroup(group)
+            end,
+        }})
+        self.font_style_value_dialog = ButtonDialog:new{
+            title = T(_("Choose %1"), property),
+            buttons = buttons,
+            width = math.floor(Screen:getWidth() * 0.9),
+            shrink_unneeded_width = true,
+        }
+        UIManager:show(self.font_style_value_dialog)
+        return
+    end
     self:onEditFontStyleTextValue(group, property, current[property] or "")
 end
 
 function ReaderStyleTweak:onEditFontStyleTextValue(group, property, initial)
     local InputDialog = require("ui/widget/inputdialog")
     local Generator = require("apps/reader/modules/cssstylegenerator")
+    local unit_by_property = {
+        ["font-size"] = "rem",
+        ["text-indent"] = "em",
+        ["margin-top"] = "em",
+        ["margin-bottom"] = "em",
+        ["padding"] = "em",
+        ["max-width"] = "%",
+        ["height"] = "%",
+    }
+    local unit = unit_by_property[property]
+    local input_initial = initial or ""
+    if unit then
+        input_initial = input_initial:gsub("%s*" .. unit .. "%s*$", "")
+    end
     local hints = {
-        ["font-size"] = _("Examples: 1em, 18px, 100%."),
-        ["font-weight"] = _("Use 400 for regular, 700 for bold, or another CSS numeric weight."),
-        ["line-height"] = _("Examples: 1.7, 1.9, 24px."),
-        ["text-indent"] = _("Examples: 2em, 1.2em, or 0. A nonzero value needs a unit."),
-        ["margin-top"] = _("Examples: 0, 0.5em, 12px, or auto."),
-        ["margin-bottom"] = _("Examples: 0, 0.5em, 12px, or auto."),
-        ["margin"] = _("Examples: 0, 1em, or 0 1em."),
-        ["padding"] = _("Examples: 0, 1em, or 0.5em 1em."),
-        ["text-align"] = _("Choose left, right, center, justify, start, or end."),
-        ["text-align-last"] = _("Choose left, right, center, justify, start, or end."),
-        ["word-break"] = _("Choose normal, break-all, keep-all, or break-word."),
-        ["hyphens"] = _("Choose none, manual, or auto."),
-        ["display"] = _("Choose block, inline, inline-block, none, flex, or grid."),
-        ["box-sizing"] = _("Choose content-box or border-box."),
-        ["max-width"] = _("Examples: 100%, 20em, 300px, or 0."),
-        ["height"] = _("Examples: auto, 100%, 20em, 300px, or 0."),
+        ["font-size"] = _("Enter a number; the unit is fixed to rem."),
+        ["font-weight"] = _("Use 400 for regular or 700 for bold."),
+        ["line-height"] = _("Enter a unitless number, for example 1.7 or 1.9."),
+        ["text-indent"] = _("Enter a number; the unit is fixed to em."),
+        ["margin-top"] = _("Enter a number; the unit is fixed to em."),
+        ["margin-bottom"] = _("Enter a number; the unit is fixed to em."),
+        ["padding"] = _("Enter one number; the unit is fixed to em."),
+        ["max-width"] = _("Enter a number; the unit is fixed to percent."),
+        ["height"] = _("Enter a number; the unit is fixed to percent."),
+        ["margin"] = _("Enter a CSS margin value, for example 0 or 0 1em."),
     }
     local dialog
     dialog = InputDialog:new{
         title = T(_("Set %1"), property),
-        input = initial,
+        input = input_initial,
         input_hint = hints[property] or _("Enter a value for this CSS property; leave blank to clear it."),
         input_face = Font:getFace("infont", 16),
         para_direction_rtl = false,
@@ -1368,6 +1420,9 @@ function ReaderStyleTweak:onEditFontStyleTextValue(group, property, initial)
                 is_enter_default = true,
                 callback = function()
                     local value = util.trim(dialog:getInputText() or "")
+                    if value ~= "" and unit and value:match("^[%+%-]?%d*%.?%d+$") then
+                        value = value .. unit
+                    end
                     if value ~= "" then
                         local valid, validation_error = Generator.validateProperty(property, value)
                         if not valid then
@@ -1405,16 +1460,32 @@ end
 
 function ReaderStyleTweak:onSaveGeneratedFontStyle()
     local Generator = require("apps/reader/modules/cssstylegenerator")
-    local css, err = Generator.build(self.font_style_parameters)
+    StyleDiagnostics.log("save-begin", "editing=" .. tostring(self.font_style_path ~= nil))
+    local cleared = {}
+    if self.font_style_original_parameters then
+        for group_id, values in pairs(self.font_style_original_parameters) do
+            for property, old_value in pairs(values) do
+                local new_values = self.font_style_parameters[group_id] or {}
+                if old_value ~= nil and (new_values[property] == nil or new_values[property] == "") then
+                    cleared[group_id] = cleared[group_id] or {}
+                    cleared[group_id][property] = true
+                end
+            end
+        end
+    end
+    local css, err = Generator.build(self.font_style_parameters, cleared)
     if not css then
+        StyleDiagnostics.log("save-build-failed", tostring(err))
         UIManager:show(InfoMessage:new{ text = tostring(err) })
         self:onShowFontStyleGroups()
         return
     end
+    StyleDiagnostics.log("save-build-ok", "bytes=" .. tostring(#css))
     local directory = DataStorage:getDataDir() .. "/styletweaks"
     if lfs.attributes(directory, "mode") ~= "directory" then
         local ok, mkdir_err = lfs.mkdir(directory)
         if not ok and lfs.attributes(directory, "mode") ~= "directory" then
+            StyleDiagnostics.log("save-mkdir-failed", tostring(mkdir_err))
             UIManager:show(InfoMessage:new{ text = T(_("Could not create stylesheet folder: %1"), tostring(mkdir_err)) })
             return
         end
@@ -1444,24 +1515,41 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle()
             self:onShowFontStyleGroups()
             return
         end
+    else
+        local original = self.font_style_original_css or ""
+        local begin_marker = "/* PAPA_KOREADER_EDITOR_OVERRIDE_BEGIN */"
+        local end_marker = "/* PAPA_KOREADER_EDITOR_OVERRIDE_END */"
+        local first = original:find(begin_marker, 1, true)
+        local last = original:find(end_marker, 1, true)
+        if first and last and last > first then
+            original = original:sub(1, first - 1) .. original:sub(last + #end_marker)
+        end
+        css = original:gsub("%s*$", "") .. "\n\n" .. begin_marker .. "\n" .. css
+            .. "\n" .. end_marker .. "\n"
     end
+    StyleDiagnostics.log("save-before-write", tostring(path) .. "; bytes=" .. tostring(#css))
     local ok, write_err = writeUserCssSafely(path, css)
     if not ok then
+        StyleDiagnostics.log("save-write-failed", tostring(write_err))
         UIManager:show(InfoMessage:new{ text = T(_("Could not save stylesheet: %1"), tostring(write_err)) })
         return
     end
+    StyleDiagnostics.log("save-write-ok", tostring(path))
     self:refreshUserStyleTweaks()
-    -- A generated stylesheet should take effect for the current book as soon
-    -- as it is saved, whether it was just created or edited.
+    StyleDiagnostics.log("save-refresh-ok")
     local tweak_id = path:match("([^/]+)$")
     if self.tweaks_by_id[tweak_id] then
         self.doc_tweaks[tweak_id] = true
     end
     self:updateCssText(true)
+    StyleDiagnostics.log("save-apply-ok")
     self.font_style_parameters = nil
     self.font_style_path = nil
     self.font_style_title = nil
-    UIManager:show(Notification:new{ text = _("Style Tweaks generated and applied.") })
+    self.font_style_original_css = nil
+    self.font_style_original_parameters = nil
+    UIManager:show(Notification:new{ text = _("Style Tweaks saved and applied.") })
+    StyleDiagnostics.log("save-complete")
 end
 
 function ReaderStyleTweak:onToggleBookTweak(touchmenu_instance, no_notification)
