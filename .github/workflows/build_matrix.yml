@@ -297,6 +297,20 @@ jobs:
           cmp -s spec/unit/textboxwidget_spec.lua "$spec_dir/front/unit/textboxwidget_spec.lua"
           grep -nF "assert.is.same(w, 'welcomes Bar into')" "$spec_dir/front/unit/textboxwidget_spec.lua"
           ! grep -nF "assert.is.same(w, 'welcomes Bar into ')" "$spec_dir/front/unit/textboxwidget_spec.lua"
+          # Meson runs each test from the directory containing the resolved LuaJIT binary.
+          # That working directory may differ from install/koreader; refresh its relative spec path too.
+          runner_dir="$(dirname "$(readlink -f install/koreader/luajit)")"
+          mkdir -p "$runner_dir/spec"
+          rm -rf "$runner_dir/spec/front"
+          mkdir -p "$runner_dir/spec/front"
+          cp -a spec/. "$runner_dir/spec/front/"
+          rm -rf "$runner_dir/spec/front/unit/data"
+          mkdir -p "$runner_dir/spec/front/unit/data"
+          cp -a test/. "$runner_dir/spec/front/unit/data/"
+          test -f "$runner_dir/spec/front/unit/data/sample.pdf"
+          cmp -s spec/unit/textboxwidget_spec.lua "$runner_dir/spec/front/unit/textboxwidget_spec.lua"
+          echo "Meson test working directory: $runner_dir"
+          echo "Meson test spec: $(readlink -f "$runner_dir/spec/front/unit/textboxwidget_spec.lua")"
 
       - name: Test
         if: matrix.tests
