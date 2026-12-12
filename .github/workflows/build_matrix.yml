@@ -275,6 +275,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: make --assume-old=base all
 
+      - name: Refresh front test specs
+        if: matrix.tests
+        run: |
+          rm -rf install/koreader/spec/front
+          mkdir -p install/koreader/spec
+          ln -s "$GITHUB_WORKSPACE/spec" install/koreader/spec/front
+          grep -nF "assert.is.same(w, 'welcomes Bar into')" spec/unit/textboxwidget_spec.lua
+          ! grep -nF "assert.is.same(w, 'welcomes Bar into ')" spec/unit/textboxwidget_spec.lua
+
       - name: Test
         if: matrix.tests
         run: ./base/utils/fake_tty.py make --assume-old=all test
