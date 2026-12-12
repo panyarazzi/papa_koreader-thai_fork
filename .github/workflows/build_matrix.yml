@@ -315,27 +315,45 @@ jobs:
 
       # Generate & upload artifacts. {{{
 
-      - name: Repair malformed upstream Italian translation
+      - name: Update translations
         if: matrix.artifacts
         run: |
+          set -euo pipefail
+          # Pull the latest translation submodule before applying the local repair.
+          make po
           python3 - <<'PY'
           from pathlib import Path
           import re
 
           path = Path("l10n/it_IT/koreader.po")
           content = path.read_text(encoding="utf-8")
-          pattern = r'(?m)(msgid "Continue download\?"\n(?:#[^\n]*\n)*msgstr )"\\n"'
-          fixed = r'\1"Continuare il download?"'
-          content, count = re.subn(pattern, fixed, content, count=1)
-          if count != 1:
-              raise SystemExit("Expected malformed Italian translation entry was not found; refusing to continue.")
-          path.write_text(content, encoding="utf-8")
+          entries = re.split(r'(?m)(?=^msgid )', content)
+          repaired = False
+
+          for index, entry in enumerate(entries):
+              if not re.search(r'(?m)^msgid "Continue download\?"$', entry):
+                  continue
+
+              updated, count = re.subn(
+                  r'(?m)^(msgstr )"\\n"$',
+                  r'\1"Continuare il download?"',
+                  entry,
+                  count=1,
+              )
+              if count == 1:
+                  entries[index] = updated
+                  repaired = True
+              break
+
+          if not repaired:
+              raise SystemExit(
+                  "Malformed Italian translation entry was not found after updating l10n."
+              )
+
+          path.write_text("".join(entries), encoding="utf-8")
           print("Repaired malformed Italian translation entry.")
           PY
-
-      - name: Update translations
-        if: matrix.artifacts
-        run: make po mo
+          make mo
 
       - name: Generate artifacts
         if: matrix.artifacts
