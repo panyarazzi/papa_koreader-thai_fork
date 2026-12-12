@@ -33,17 +33,9 @@ Generator.groups = {
         properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "margin-top", "margin-bottom", "text-align", "text-align-last", "word-break", "hyphens" },
     },
     {
-        id = "strong_paragraph",
-        title = _("Bold Paragraphs"),
-        selectors = { "p.strong" },
-        -- Paragraph-level strong text follows the book's own paragraph layout;
-        -- first-line indentation is intentionally not exposed for this selector.
-        properties = { "font-family", "font-weight", "font-size", "line-height" },
-    },
-    {
-        id = "em_paragraph",
-        title = _("Italic Paragraphs"),
-        selectors = { "p.em" },
+        id = "strong_em_paragraphs",
+        title = _("Bold / Italic Paragraphs"),
+        selectors = { "p.strong", "p.em" },
         properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent" },
     },
     {
@@ -322,13 +314,6 @@ function Generator.getGroup(group_id)
     end
 end
 
-local legacy_strong_em_group = {
-    id = "strong_em_paragraphs",
-    title = _("Bold / Italic Paragraphs"),
-    selectors = { "p.strong", "p.em" },
-    properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent" },
-}
-
 local function cssSplitSelectors(selectors)
     local result, current = {}, {}
     local quote, escaped = nil, false
@@ -538,11 +523,8 @@ function Generator.build(parameters, cleared)
     -- Keep CSS output order compatible with earlier generated stylesheets.
     -- The on-screen editor order remains Generator.groups (Body first).
     local build_groups = {}
-    if parameters.strong_em_paragraphs then
-        table.insert(build_groups, legacy_strong_em_group)
-    end
     local build_order = {
-        "strong_paragraph", "em_paragraph", "body", "headings", "paragraph",
+        "strong_em_paragraphs", "body", "headings", "paragraph",
         "inline_strong", "inline_em", "nested_emphasis", "blockquote", "blockquote_paragraph",
         "blockquote_strong_paragraph", "blockquote_em_paragraph",
         "blockquote_inline_strong", "blockquote_inline_em", "centered",
@@ -619,10 +601,6 @@ function Generator.read(css)
     end
     local parameters = {}
     local read_groups = {}
-    local legacy_begin = "/* BEGIN PAPA_GENERATOR_GROUP:" .. legacy_strong_em_group.id .. " */"
-    if css:find(legacy_begin, 1, true) then
-        read_groups[#read_groups + 1] = legacy_strong_em_group
-    end
     for _, group in ipairs(Generator.groups) do
         table.insert(read_groups, group)
     end
@@ -892,6 +870,21 @@ function Generator.applyChanges(original_css, changes)
     end
 
     local patches, appended = {}, {}
+    local has_changes = false
+    for _, group in ipairs(Generator.groups) do
+        local group_changes = changes[group.id]
+        if group_changes then
+            for _, property in ipairs(group.properties) do
+                if group_changes[property] ~= nil then
+                    has_changes = true
+                    break
+                end
+            end
+        end
+        if has_changes then break end
+    end
+    if not has_changes then return original_css end
+
     for group_index, group in ipairs(Generator.groups) do
         local group_changes = changes[group.id]
         if group_changes then
