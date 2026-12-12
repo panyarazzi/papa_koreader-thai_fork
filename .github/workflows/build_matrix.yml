@@ -267,6 +267,18 @@ jobs:
           path: *BUILD_PATHS
           key: ${{ steps.build-restore.outputs.cache-primary-key }}
 
+      - name: Isolate Rev.002 Android test APK identity
+        if: matrix.id == 'android-arm64'
+        run: |
+          set -euo pipefail
+          launcher_dir="platform/android/luajit-launcher"
+          git -C "${launcher_dir}" apply --check "$GITHUB_WORKSPACE/patches/android-test-application-id.patch"
+          git -C "${launcher_dir}" apply "$GITHUB_WORKSPACE/patches/android-test-application-id.patch"
+          {
+            echo "ANDROID_APP_ID_SUFFIX=.rev002test"
+            echo "ANDROID_PROJECT_NAME=PapaKoReader_Rev002_Test"
+          } >> "$GITHUB_ENV"
+
       - name: Install
         if: matrix.artifacts || matrix.tests
         # NOTE: ensure the GitHub token is available so calls to the
