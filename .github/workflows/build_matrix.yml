@@ -300,7 +300,8 @@ jobs:
 
       - name: Test
         if: matrix.tests
-        run: ./base/utils/fake_tty.py make --assume-old=all test
+        # Run Busted directly so it reads the freshly refreshed spec tree, not a stale Meson test manifest.
+        run: ./base/utils/fake_tty.py install/koreader/spec/runtests --busted all
 
       # Generate & upload artifacts. {{{
 
