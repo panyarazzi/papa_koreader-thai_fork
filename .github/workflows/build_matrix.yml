@@ -278,11 +278,16 @@ jobs:
       - name: Refresh front test specs
         if: matrix.tests
         run: |
+          # The test runner reads install/koreader/spec/front (not the source
+          # tree directly). Copy the current specs there to avoid stale links.
           rm -rf install/koreader/spec/front
           mkdir -p install/koreader/spec
-          ln -s "$GITHUB_WORKSPACE/spec" install/koreader/spec/front
-          grep -nF "assert.is.same(w, 'welcomes Bar into')" spec/unit/textboxwidget_spec.lua
-          ! grep -nF "assert.is.same(w, 'welcomes Bar into ')" spec/unit/textboxwidget_spec.lua
+          cp -a "$GITHUB_WORKSPACE/spec" install/koreader/spec/front
+          test_spec="install/koreader/spec/front/unit/textboxwidget_spec.lua"
+          test -f "$test_spec"
+          cmp -s spec/unit/textboxwidget_spec.lua "$test_spec"
+          grep -nF "assert.is.same(w, 'welcomes Bar into')" "$test_spec"
+          ! grep -nF "assert.is.same(w, 'welcomes Bar into ')" "$test_spec"
 
       - name: Test
         if: matrix.tests
