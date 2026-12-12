@@ -329,6 +329,49 @@ local legacy_strong_em_group = {
     properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent" },
 }
 
+local function cssSplitSelectors(selectors)
+    local result, current = {}, {}
+    local quote, escaped = nil, false
+    local parens, brackets = 0, 0
+    for i = 1, #selectors do
+        local char = selectors:sub(i, i)
+        if quote then
+            current[#current + 1] = char
+            if escaped then
+                escaped = false
+            elseif char == "\\" then
+                escaped = true
+            elseif char == quote then
+                quote = nil
+            end
+        elseif char == "'" or char == '"' then
+            quote = char
+            current[#current + 1] = char
+        elseif char == "(" then
+            parens = parens + 1
+            current[#current + 1] = char
+        elseif char == ")" then
+            parens = math.max(0, parens - 1)
+            current[#current + 1] = char
+        elseif char == "[" then
+            brackets = brackets + 1
+            current[#current + 1] = char
+        elseif char == "]" then
+            brackets = math.max(0, brackets - 1)
+            current[#current + 1] = char
+        elseif char == "," and parens == 0 and brackets == 0 then
+            local item = table.concat(current):match("^%s*(.-)%s*$")
+            if item ~= "" then result[#result + 1] = item end
+            current = {}
+        else
+            current[#current + 1] = char
+        end
+    end
+    local item = table.concat(current):match("^%s*(.-)%s*$")
+    if item ~= "" then result[#result + 1] = item end
+    return result
+end
+
 -- Collect ordinary style rules at any nesting depth. At-rules such as
 -- @media and @supports contain nested rules, so a first-closing-brace scan
 -- would mistake the wrapper for a style rule and lose its declarations.
@@ -419,8 +462,7 @@ function Generator.parse(css)
     end
     for _, rule in ipairs(rules) do
         local selector_set = {}
-        for selector in rule.selectors:gmatch("[^,]+") do
-            selector = selector:match("^%s*(.-)%s*$")
+        for _, selector in ipairs(cssSplitSelectors(rule.selectors)) do
             selector_set[selector] = true
         end
         local matched = {}
@@ -734,49 +776,6 @@ local function cssScanRules(css, first, last, rules)
         end
     end
     return true
-end
-
-local function cssSplitSelectors(selectors)
-    local result, current = {}, {}
-    local quote, escaped = nil, false
-    local parens, brackets = 0, 0
-    for i = 1, #selectors do
-        local char = selectors:sub(i, i)
-        if quote then
-            current[#current + 1] = char
-            if escaped then
-                escaped = false
-            elseif char == "\\" then
-                escaped = true
-            elseif char == quote then
-                quote = nil
-            end
-        elseif char == "'" or char == '"' then
-            quote = char
-            current[#current + 1] = char
-        elseif char == "(" then
-            parens = parens + 1
-            current[#current + 1] = char
-        elseif char == ")" then
-            parens = math.max(0, parens - 1)
-            current[#current + 1] = char
-        elseif char == "[" then
-            brackets = brackets + 1
-            current[#current + 1] = char
-        elseif char == "]" then
-            brackets = math.max(0, brackets - 1)
-            current[#current + 1] = char
-        elseif char == "," and parens == 0 and brackets == 0 then
-            local item = table.concat(current):match("^%s*(.-)%s*$")
-            if item ~= "" then result[#result + 1] = item end
-            current = {}
-        else
-            current[#current + 1] = char
-        end
-    end
-    local item = table.concat(current):match("^%s*(.-)%s*$")
-    if item ~= "" then result[#result + 1] = item end
-    return result
 end
 
 local function cssReadDeclarations(css, rule)
