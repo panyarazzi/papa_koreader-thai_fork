@@ -1536,6 +1536,7 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle()
     local save_ok, css, err
     if editing then
         local changes = {}
+        local has_changes = false
         local original_parameters = self.font_style_original_parameters or {}
         for _, group in ipairs(Generator.groups) do
             local group_id = group.id
@@ -1545,6 +1546,7 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle()
                 local old_value = original_values[property]
                 local new_value = current_values[property]
                 if old_value ~= new_value then
+                    has_changes = true
                     changes[group_id] = changes[group_id] or {}
                     if new_value == nil or new_value == "" then
                         changes[group_id][property] = false
@@ -1553,6 +1555,18 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle()
                     end
                 end
             end
+        end
+        -- A no-op Save must not rewrite the file, create a backup, refresh the
+        -- stylesheet index, or trigger a book re-render.
+        if not has_changes then
+            StyleDiagnostics.log("save-no-changes", tostring(self.font_style_path))
+            self.font_style_parameters = nil
+            self.font_style_path = nil
+            self.font_style_title = nil
+            self.font_style_original_css = nil
+            self.font_style_original_parameters = nil
+            UIManager:show(Notification:new{ text = _("No changes to save.") })
+            return
         end
         save_ok, css, err = pcall(Generator.applyChanges, self.font_style_original_css or "", changes)
     else
