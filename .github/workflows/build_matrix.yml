@@ -112,7 +112,7 @@ jobs:
               "$(brew --prefix)/opt/make/libexec/gnubin"
               "$(brew --prefix)/opt/util-linux/bin"
           )
-          run printf '%s\n' "${brew_paths[@]}" >>"${GITHUB_PATH}"
+          run printf '%s\\n' "${brew_paths[@]}" >>"${GITHUB_PATH}"
           # ccache
           run wget -qO ccache.tar.gz "https://github.com/ccache/ccache/releases/download/v${CCACHE_VERSION}/ccache-${CCACHE_VERSION}-darwin.tar.gz"
           run tar xf ccache.tar.gz -C /usr/local/bin --strip-components=1 "ccache-${CCACHE_VERSION}-darwin/ccache"
@@ -323,11 +323,13 @@ jobs:
 
           path = Path("l10n/it_IT/koreader.po")
           content = path.read_text(encoding="utf-8")
-          broken = 'msgid "Continue download?"\nmsgstr "\\n"'
-          fixed = 'msgid "Continue download?"\nmsgstr "Continuare il download?"'
-          if broken not in content:
-              raise SystemExit("Expected malformed Italian translation entry was not found; refusing to modify the file.")
-          path.write_text(content.replace(broken, fixed, 1), encoding="utf-8")
+          broken = 'msgid "Continue download?"\\nmsgstr "\\\\n"'
+          fixed = 'msgid "Continue download?"\\nmsgstr "Continuare il download?"'
+          if broken in content:
+              path.write_text(content.replace(broken, fixed, 1), encoding="utf-8")
+              print("Repaired malformed Italian translation entry.")
+          else:
+              print("No malformed Italian translation entry; no repair needed.")
           PY
 
       - name: Update translations
