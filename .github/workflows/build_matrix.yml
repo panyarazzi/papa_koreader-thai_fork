@@ -269,6 +269,7 @@ jobs:
 
       - name: Isolate Rev.002 Android test APK identity
         if: matrix.id == 'android-arm64'
+        shell: bash
         run: |
           set -euo pipefail
           launcher_dir="platform/android/luajit-launcher"
