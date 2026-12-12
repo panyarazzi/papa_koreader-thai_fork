@@ -275,6 +275,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: make --assume-old=base all
 
+      - name: Refresh front test specs
+        if: matrix.tests
+        run: |
+          # The test runner executes from install/koreader and reads spec/front.
+          # install/koreader/spec may point into the restored build cache, so
+          # replace front with a fresh copy of this checkout's source specs.
+          test -d spec/unit
+          test -f install/koreader/spec/runtests
+          rm -rf install/koreader/spec/front
+          mkdir -p install/koreader/spec/front
+          cp -a spec/. install/koreader/spec/front/
+          test -d install/koreader/spec/front
+          test ! -L install/koreader/spec/front
+          test_spec="install/koreader/spec/front/unit/textboxwidget_spec.lua"
+          test -f "$test_spec"
+          cmp -s spec/unit/textboxwidget_spec.lua "$test_spec"
+          grep -nF "assert.is.same(w, 'welcomes Bar into')" "$test_spec"
+          ! grep -nF "assert.is.same(w, 'welcomes Bar into ')" "$test_spec"
+
       - name: Test
         if: matrix.tests
         run: ./base/utils/fake_tty.py make --assume-old=all test
