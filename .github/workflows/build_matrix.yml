@@ -278,11 +278,12 @@ jobs:
       - name: Refresh front test specs
         if: matrix.tests
         run: |
+          set -euxo pipefail
           # Keep the test specs current in every location used by the platform.
           # Android ARM64 has a real install/koreader/spec directory, while some
           # other targets resolve that path to build/spec; do not assume they match.
           test -d spec/unit
-          test -f install/koreader/spec/runtests
+          test -d install/koreader/spec
           spec_dir="$(readlink -f install/koreader/spec)"
           build_spec_dir="$(readlink -f build/spec)"
           runner_dir="$(dirname "$(readlink -f install/koreader/luajit)")"
