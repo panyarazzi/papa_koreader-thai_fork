@@ -278,27 +278,25 @@ jobs:
       - name: Refresh front test specs
         if: matrix.tests
         run: |
-          # The test runner executes from install/koreader and reads spec/front.
-          # install/koreader/spec may point into the restored build cache, so
-          # replace front with a fresh copy of this checkout's source specs.
+          # runtests resolves install/koreader physically; its spec directory is a
+          # symlink into the build tree. Refresh that resolved directory explicitly.
           test -d spec/unit
           test -f install/koreader/spec/runtests
-          rm -rf install/koreader/spec/front
-          mkdir -p install/koreader/spec/front
-          cp -a spec/. install/koreader/spec/front/
-          # The emulator's PDF fixtures live in the repository-level test/ tree.
-          # Recreate the data link that Makefile's emulator install normally provides.
-          rm -rf install/koreader/spec/front/unit/data
-          mkdir -p install/koreader/spec/front/unit/data
-          cp -a test/. install/koreader/spec/front/unit/data/
-          test -f install/koreader/spec/front/unit/data/sample.pdf
-          test -d install/koreader/spec/front
-          test ! -L install/koreader/spec/front
-          test_spec="install/koreader/spec/front/unit/textboxwidget_spec.lua"
-          test -f "$test_spec"
-          cmp -s spec/unit/textboxwidget_spec.lua "$test_spec"
-          grep -nF "assert.is.same(w, 'welcomes Bar into')" "$test_spec"
-          ! grep -nF "assert.is.same(w, 'welcomes Bar into ')" "$test_spec"
+          spec_dir="$(readlink -f install/koreader/spec)"
+          build_spec_dir="$(readlink -f build/spec)"
+          test "$spec_dir" = "$build_spec_dir"
+          rm -rf "$spec_dir/front"
+          mkdir -p "$spec_dir/front"
+          cp -a spec/. "$spec_dir/front/"
+          # Emulator fixtures are a separate submodule and must be present in front/unit/data.
+          rm -rf "$spec_dir/front/unit/data"
+          mkdir -p "$spec_dir/front/unit/data"
+          cp -a test/. "$spec_dir/front/unit/data/"
+          test -f "$spec_dir/front/unit/data/sample.pdf"
+          test -f "$spec_dir/front/unit/textboxwidget_spec.lua"
+          cmp -s spec/unit/textboxwidget_spec.lua "$spec_dir/front/unit/textboxwidget_spec.lua"
+          grep -nF "assert.is.same(w, 'welcomes Bar into')" "$spec_dir/front/unit/textboxwidget_spec.lua"
+          ! grep -nF "assert.is.same(w, 'welcomes Bar into ')" "$spec_dir/front/unit/textboxwidget_spec.lua"
 
       - name: Test
         if: matrix.tests
