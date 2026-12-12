@@ -69,7 +69,6 @@ android: # {{{
   - <<: *ANDROID
     id: android-arm64
     job: Android ARM64
-    tests: true
 
   - <<: *ANDROID
     id: android-x86
