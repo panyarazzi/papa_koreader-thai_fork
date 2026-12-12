@@ -55,7 +55,7 @@ describe("TextBoxWidget module", function()
         local tw = TextBoxWidget:new{
             dimen = {x = 0, y = 0},
             face = Font:getFace("cfont", 25),
-            text = 'YOOOOOOOOOOOOOOOO\\nFoo.\\nBar.\\nFoo welcomes Bar into the fun.',
+            text = 'YOOOOOOOOOOOOOOOO\nFoo.\nBar.\nFoo welcomes Bar into the fun.',
         }
 
         local pos = pointForText(tw, "YOOOOOOOOOOOOOOOO")
@@ -87,7 +87,7 @@ describe("TextBoxWidget module", function()
         end_pos = pointForText(tw, "into", 3)
         tw:onHoldStartText(nil, {pos = start_pos})
         tw:onHoldReleaseText(function(w)
-            assert.is.same(w, 'Bar.\\nFoo welcomes Bar into')
+            assert.is.same(w, 'Bar.\nFoo welcomes Bar into')
         end, {pos = end_pos})
 
         --[[
