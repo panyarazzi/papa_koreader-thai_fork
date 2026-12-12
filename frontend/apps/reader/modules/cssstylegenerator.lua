@@ -329,6 +329,78 @@ local legacy_strong_em_group = {
     properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent" },
 }
 
+-- Collect ordinary style rules at any nesting depth. At-rules such as
+-- @media and @supports contain nested rules, so a first-closing-brace scan
+-- would mistake the wrapper for a style rule and lose its declarations.
+local function cssCollectParseRules(css, first, last, rules)
+    local i, segment_start = first, first
+    local quote, escaped = nil, false
+    while i <= last do
+        local char = css:sub(i, i)
+        local next_two = css:sub(i, i + 1)
+        if quote then
+            if escaped then
+                escaped = false
+            elseif char == "\\" then
+                escaped = true
+            elseif char == quote then
+                quote = nil
+            end
+        elseif next_two == "/*" then
+            local comment_end = css:find("*/", i + 2, true)
+            if not comment_end then return nil end
+            i = comment_end + 2
+        elseif char == "'" or char == '"' then
+            quote = char
+            i = i + 1
+        elseif char == "{" then
+            local depth, inner_quote, inner_escaped = 1, nil, false
+            local j = i + 1
+            while j <= last and depth > 0 do
+                local inner = css:sub(j, j)
+                local pair = css:sub(j, j + 1)
+                if inner_quote then
+                    if inner_escaped then inner_escaped = false
+                    elseif inner == "\\" then inner_escaped = true
+                    elseif inner == inner_quote then inner_quote = nil end
+                elseif pair == "/*" then
+                    local comment_end = css:find("*/", j + 2, true)
+                    if not comment_end then return nil end
+                    j = comment_end + 2
+                elseif inner == "'" or inner == '"' then
+                    inner_quote = inner
+                elseif inner == "{" then depth = depth + 1
+                elseif inner == "}" then depth = depth - 1 end
+                j = j + 1
+            end
+            if depth ~= 0 then return nil end
+            local close_pos = j - 1
+            local prelude = css:sub(segment_start, i - 1)
+            local selectors = prelude:match("^%s*(.-)%s*$") or ""
+            if selectors ~= "" then
+                if selectors:match("^@") then
+                    if not cssCollectParseRules(css, i + 1, close_pos - 1, rules) then return nil end
+                else
+                    rules[#rules + 1] = {
+                        selectors = selectors,
+                        body = css:sub(i + 1, close_pos - 1),
+                    }
+                end
+            end
+            i = close_pos + 1
+            segment_start = i
+        elseif char == ";" then
+            segment_start = i + 1
+            i = i + 1
+        elseif char == "}" then
+            return true
+        else
+            i = i + 1
+        end
+    end
+    return true
+end
+
 -- Read the last declaration found for each supported selector/property.
 -- The source CSS is retained separately; Edit mode uses applyChanges() to patch it.
 function Generator.parse(css)
@@ -341,59 +413,54 @@ function Generator.parse(css)
     local clean = css:gsub("/%*.-%*/", function(comment)
         return comment:gsub("[^\n]", " ")
     end)
-    local pos = 1
-    while pos <= #clean do
-        local open = clean:find("{", pos, true)
-        if not open then break end
-        local close = clean:find("}", open + 1, true)
-        if not close then break end
-        local selectors = clean:sub(pos, open - 1):match("^%s*(.-)%s*$") or ""
-        local body = clean:sub(open + 1, close - 1)
-        if selectors ~= "" and not selectors:match("^@") then
-            local selector_set = {}
-            for selector in selectors:gmatch("[^,]+") do
-                selector = selector:match("^%s*(.-)%s*$")
-                selector_set[selector] = true
+    local rules = {}
+    if not cssCollectParseRules(clean, 1, #clean, rules) then
+        return parameters
+    end
+    for _, rule in ipairs(rules) do
+        local selector_set = {}
+        for selector in rule.selectors:gmatch("[^,]+") do
+            selector = selector:match("^%s*(.-)%s*$")
+            selector_set[selector] = true
+        end
+        local matched = {}
+        for _, group in ipairs(Generator.groups) do
+            for _, selector in ipairs(group.selectors) do
+                if selector_set[selector] then
+                    matched[group.id] = true
+                    break
+                end
             end
-            local matched = {}
-            for _, group in ipairs(Generator.groups) do
-                for _, selector in ipairs(group.selectors) do
+            if not matched[group.id] then
+                for _, selector in ipairs(group.parse_selectors or {}) do
                     if selector_set[selector] then
                         matched[group.id] = true
                         break
                     end
                 end
-                if not matched[group.id] then
-                    for _, selector in ipairs(group.parse_selectors or {}) do
-                        if selector_set[selector] then
-                            matched[group.id] = true
-                            break
-                        end
-                    end
-                end
             end
-            if next(matched) then
-                for declaration in body:gmatch("([^;]+)") do
-                    local property, value = declaration:match("^%s*([%w%-]+)%s*:%s*(.-)%s*$")
-                    if property and value and value ~= "" then
-                        value = value:gsub("%s*!important%s*$", "")
-                        if property == "font-family" then
-                            value = unquoteFamily(value)
-                        end
-                        for group_id in pairs(matched) do
-                            local group = Generator.getGroup(group_id)
-                            for _, allowed in ipairs(group.properties) do
-                                if allowed == property then
-                                    parameters[group_id][property] = value
-                                    break
-                                end
+        end
+        if next(matched) then
+            for declaration in rule.body:gmatch("([^;]+)") do
+                local property, value = declaration:match("^%s*([%w%-]+)%s*:%s*(.-)%s*$")
+                if property and value and value ~= "" then
+                    property = property:lower()
+                    value = value:gsub("%s*!important%s*$", "")
+                    if property == "font-family" then
+                        value = unquoteFamily(value)
+                    end
+                    for group_id in pairs(matched) do
+                        local group = Generator.getGroup(group_id)
+                        for _, allowed in ipairs(group.properties) do
+                            if allowed == property then
+                                parameters[group_id][property] = value
+                                break
                             end
                         end
                     end
                 end
             end
         end
-        pos = close + 1
     end
     return parameters
 end
