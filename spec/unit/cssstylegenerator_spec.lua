@@ -99,7 +99,7 @@ describe("Font-based CSS generator", function()
         local generator = getGenerator()
         local css = table.concat({
             ':is(.chapter-title, .chapter-heading), p { text-indent: 3em; }',
-            'p[data-label="one,two"] { line-height: 1.9; }',
+            'p[data-label="one,two"], p { line-height: 1.9; }',
         }, "\n")
         local parsed = generator.parse(css)
         assert.equals("3em", parsed.paragraph["text-indent"])
