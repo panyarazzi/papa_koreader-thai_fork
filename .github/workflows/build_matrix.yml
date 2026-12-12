@@ -323,8 +323,8 @@ jobs:
 
           path = Path("l10n/it_IT/koreader.po")
           content = path.read_text(encoding="utf-8")
-          broken = 'msgid "Continue download?"\\nmsgstr "\\\\n"'
-          fixed = 'msgid "Continue download?"\\nmsgstr "Continuare il download?"'
+          broken = 'msgid "Continue download?"\nmsgstr "\\n"'
+          fixed = 'msgid "Continue download?"\nmsgstr "Continuare il download?"'
           if broken in content:
               path.write_text(content.replace(broken, fixed, 1), encoding="utf-8")
               print("Repaired malformed Italian translation entry.")
