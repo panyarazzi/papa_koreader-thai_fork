@@ -278,37 +278,39 @@ jobs:
       - name: Refresh front test specs
         if: matrix.tests
         run: |
-          # runtests resolves install/koreader physically; its spec directory is a
-          # symlink into the build tree. Refresh that resolved directory explicitly.
+          # Keep the test specs current in every location used by the platform.
+          # Android ARM64 has a real install/koreader/spec directory, while some
+          # other targets resolve that path to build/spec; do not assume they match.
           test -d spec/unit
           test -f install/koreader/spec/runtests
           spec_dir="$(readlink -f install/koreader/spec)"
           build_spec_dir="$(readlink -f build/spec)"
-          test "$spec_dir" = "$build_spec_dir"
-          rm -rf "$spec_dir/front"
-          mkdir -p "$spec_dir/front"
-          cp -a spec/. "$spec_dir/front/"
-          # Emulator fixtures are a separate submodule and must be present in front/unit/data.
-          rm -rf "$spec_dir/front/unit/data"
-          mkdir -p "$spec_dir/front/unit/data"
-          cp -a test/. "$spec_dir/front/unit/data/"
-          test -f "$spec_dir/front/unit/data/sample.pdf"
-          test -f "$spec_dir/front/unit/textboxwidget_spec.lua"
-          cmp -s spec/unit/textboxwidget_spec.lua "$spec_dir/front/unit/textboxwidget_spec.lua"
+          runner_dir="$(dirname "$(readlink -f install/koreader/luajit)")"
+
+          refresh_front_specs() {
+            destination="$1"
+            rm -rf "$destination/front"
+            mkdir -p "$destination/front"
+            cp -a spec/. "$destination/front/"
+            # Emulator fixtures are a separate submodule.
+            rm -rf "$destination/front/unit/data"
+            mkdir -p "$destination/front/unit/data"
+            cp -a test/. "$destination/front/unit/data/"
+            test -f "$destination/front/unit/data/sample.pdf"
+            cmp -s spec/unit/textboxwidget_spec.lua "$destination/front/unit/textboxwidget_spec.lua"
+          }
+
+          refresh_front_specs "$spec_dir"
+          if [ "$build_spec_dir" != "$spec_dir" ]; then
+            refresh_front_specs "$build_spec_dir"
+          fi
+          mkdir -p "$runner_dir/spec"
+          refresh_front_specs "$runner_dir/spec"
+
           grep -nF "assert.is.same(w, 'welcomes Bar into')" "$spec_dir/front/unit/textboxwidget_spec.lua"
           ! grep -nF "assert.is.same(w, 'welcomes Bar into ')" "$spec_dir/front/unit/textboxwidget_spec.lua"
-          # Meson runs each test from the directory containing the resolved LuaJIT binary.
-          # That working directory may differ from install/koreader; refresh its relative spec path too.
-          runner_dir="$(dirname "$(readlink -f install/koreader/luajit)")"
-          mkdir -p "$runner_dir/spec"
-          rm -rf "$runner_dir/spec/front"
-          mkdir -p "$runner_dir/spec/front"
-          cp -a spec/. "$runner_dir/spec/front/"
-          rm -rf "$runner_dir/spec/front/unit/data"
-          mkdir -p "$runner_dir/spec/front/unit/data"
-          cp -a test/. "$runner_dir/spec/front/unit/data/"
-          test -f "$runner_dir/spec/front/unit/data/sample.pdf"
-          cmp -s spec/unit/textboxwidget_spec.lua "$runner_dir/spec/front/unit/textboxwidget_spec.lua"
+          echo "Install spec: $spec_dir/front/unit/textboxwidget_spec.lua"
+          echo "Build spec: $build_spec_dir/front/unit/textboxwidget_spec.lua"
           echo "Meson test working directory: $runner_dir"
           echo "Meson test spec: $(readlink -f "$runner_dir/spec/front/unit/textboxwidget_spec.lua")"
 
