@@ -76,6 +76,25 @@ describe("Font-based CSS generator", function()
         assert.equals("300 !important", restored.inline_em["font-weight"])
     end)
 
+    it("reads supported declarations inside nested at-rules", function()
+        local generator = getGenerator()
+        local css = table.concat({
+            "@media screen and (min-width: 600px) {",
+            "    p { font-size: 1.25em; line-height: 1.8; text-indent: 2em; }",
+            "    body { font-family: 'TH Sarabun New'; }",
+            "}",
+            "@supports (display: grid) {",
+            "    h1, h2, h3, h4, h5, h6 { font-weight: 700; }",
+            "}",
+        }, "\n")
+        local parsed = generator.parse(css)
+        assert.equals("1.25em", parsed.paragraph["font-size"])
+        assert.equals("1.8", parsed.paragraph["line-height"])
+        assert.equals("2em", parsed.paragraph["text-indent"])
+        assert.equals("TH Sarabun New", parsed.body["font-family"])
+        assert.equals("700", parsed.headings["font-weight"])
+    end)
+
     it("preserves a comma-separated font-family fallback stack", function()
         local generator = getGenerator()
         local original = {
