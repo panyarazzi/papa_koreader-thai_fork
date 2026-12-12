@@ -332,7 +332,7 @@ jobs:
         if: matrix.artifacts
         run: |
           set -euo pipefail
-          # Pull the latest translation submodule before applying the local repair.
+          # Pull the latest translation submodule, then compile translations.
           make po
           make mo
 
