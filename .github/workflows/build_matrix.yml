@@ -286,6 +286,9 @@ jobs:
           rm -rf install/koreader/spec/front
           mkdir -p install/koreader/spec/front
           cp -a spec/. install/koreader/spec/front/
+          # The emulator's PDF fixtures live in the repository-level test/ tree.
+          # Recreate the data link that Makefile's emulator install normally provides.
+          ln -s ../../../../../test install/koreader/spec/front/unit/data
           test -d install/koreader/spec/front
           test ! -L install/koreader/spec/front
           test_spec="install/koreader/spec/front/unit/textboxwidget_spec.lua"
