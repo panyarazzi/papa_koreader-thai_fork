@@ -300,8 +300,18 @@ jobs:
 
       - name: Test
         if: matrix.tests
-        # Run Busted directly so it reads the freshly refreshed spec tree, not a stale Meson test manifest.
-        run: ./base/utils/fake_tty.py install/koreader/spec/runtests --busted all
+        run: ./base/utils/fake_tty.py make --assume-old=all test
+
+      - name: Diagnose textbox spec paths
+        if: always() && matrix.tests
+        run: |
+          echo "resolved install spec: $(readlink -f install/koreader/spec)"
+          echo "resolved build spec: $(readlink -f build/spec)"
+          find . -type f -path '*/spec/front/unit/textboxwidget_spec.lua' -print
+          for candidate in $(find . -type f -path '*/spec/front/unit/textboxwidget_spec.lua'); do
+            echo "--- $candidate"
+            grep -nF "welcomes Bar into" "$candidate" || true
+          done
 
       # Generate & upload artifacts. {{{
 
