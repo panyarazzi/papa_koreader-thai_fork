@@ -6,51 +6,6 @@ describe("TextBoxWidget module", function()
         TextBoxWidget = require("ui/widget/textboxwidget")
     end)
 
-    -- Build touch coordinates from the actual shaped glyph positions.
-    -- Fixed pixel coordinates are font/platform dependent and can land in
-    -- trailing whitespace on macOS while landing inside the word on Linux.
-    local function pointForChar(tw, char_pos)
-        local line_num, line
-        for i, candidate in ipairs(tw.vertical_string_list) do
-            if candidate.end_offset
-                and char_pos >= candidate.offset
-                and char_pos <= candidate.end_offset then
-                line_num, line = i, candidate
-                break
-            end
-        end
-        assert(line, "Could not find line for character " .. char_pos)
-        tw:_shapeLine(line)
-        for _, glyph in ipairs(line.xglyphs or {}) do
-            if glyph.is_cluster_start
-                and char_pos >= glyph.text_index
-                and char_pos < glyph.text_index + glyph.cluster_len then
-                local char_offset = char_pos - glyph.text_index
-                local char_width = glyph.w / glyph.cluster_len
-                local x
-                if glyph.is_rtl then
-                    x = glyph.x1 - (char_offset + 0.5) * char_width
-                else
-                    x = glyph.x0 + (char_offset + 0.5) * char_width
-                end
-                local view_top_line = tw.height == nil and 1 or tw.virtual_line_num
-                return {
-                    x = x,
-                    y = (line_num - view_top_line) * tw.line_height_px
-                        + tw.line_height_px / 2,
-                }
-            end
-        end
-        error("Could not find glyph for character " .. char_pos)
-    end
-
-    local function pointForText(tw, needle, char_offset)
-        local byte_pos = assert(tw.text:find(needle, 1, true), "Text not found: " .. needle)
-        -- All target strings in this test are ASCII, so byte and character
-        -- positions are identical.
-        return pointForChar(tw, byte_pos + (char_offset or 0))
-    end
-
     it("should select the correct word on HoldWord event", function()
         local tw = TextBoxWidget:new{
             dimen = {x = 0, y = 0},
@@ -58,49 +13,45 @@ describe("TextBoxWidget module", function()
             text = 'YOOOOOOOOOOOOOOOO\nFoo.\nBar.\nFoo welcomes Bar into the fun.',
         }
 
-        local pos = pointForText(tw, "YOOOOOOOOOOOOOOOO")
-        tw:onHoldStartText(nil, {pos = pos})
+        local pos={x=110,y=4}
+        tw:onHoldStartText(nil, {pos=pos})
         tw:onHoldReleaseText(function(w)
             assert.is.same(w, 'YOOOOOOOOOOOOOOOO')
-        end, {pos = pos})
+        end, {pos=pos})
 
-        pos = pointForText(tw, "Foo.")
-        tw:onHoldStartText(nil, {pos = pos})
+        pos={x=0,y=50}
+        tw:onHoldStartText(nil, {pos=pos})
         tw:onHoldReleaseText(function(w)
             assert.is.same(w, 'Foo')
-        end, {pos = pos})
+        end, {pos=pos})
 
-        pos = pointForText(tw, "Bar.")
-        tw:onHoldStartText(nil, {pos = pos})
+        pos={x=20,y=80}
+        tw:onHoldStartText(nil, {pos=pos})
         tw:onHoldReleaseText(function(w)
             assert.is.same(w, 'Bar')
-        end, {pos = pos})
+        end, {pos=pos})
 
-        local start_pos = pointForText(tw, "welcomes")
-        local end_pos = pointForText(tw, "into", 3)
-        tw:onHoldStartText(nil, {pos = start_pos})
+        tw:onHoldStartText(nil, {pos={x=50, y=100}})
         tw:onHoldReleaseText(function(w)
             assert.is.same(w, 'welcomes Bar into')
-        end, {pos = end_pos})
+        end, {pos={x=240, y=100}})
 
-        start_pos = pointForText(tw, "Bar.")
-        end_pos = pointForText(tw, "into", 3)
-        tw:onHoldStartText(nil, {pos = start_pos})
+        tw:onHoldStartText(nil, {pos={x=20, y=80}})
         tw:onHoldReleaseText(function(w)
             assert.is.same(w, 'Bar.\nFoo welcomes Bar into')
-        end, {pos = end_pos})
+        end, {pos={x=240, y=100}})
 
         --[[
         -- No more used, not implemented when use_xtext=true
         tw:onHoldWord(function(w)
             assert.is.same(w, 'YOOOOOOOOOOOOOOOO')
-        end, {pos=pos})
+        end, {pos={x=110,y=4}})
         tw:onHoldWord(function(w)
             assert.is.same(w, 'Foo')
-        end, {pos=pos})
+        end, {pos={x=0,y=50}})
         tw:onHoldWord(function(w)
             assert.is.same(w, 'Bar')
-        end, {pos=pos})
+        end, {pos={x=20,y=80}})
         ]]--
     end)
 
