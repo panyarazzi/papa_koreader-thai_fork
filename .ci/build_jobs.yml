@@ -28,8 +28,7 @@ pull_request: &PR [
 ]
 
 push: [
-  *PR,
-  *RELEASE,
+  android-arm64,
 ]
 
 # }}}
