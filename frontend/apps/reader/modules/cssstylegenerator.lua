@@ -389,6 +389,7 @@ local function cssCollectParseRules(css, first, last, rules)
             elseif char == quote then
                 quote = nil
             end
+            i = i + 1
         elseif next_two == "/*" then
             local comment_end = css:find("*/", i + 2, true)
             if not comment_end then return nil end
