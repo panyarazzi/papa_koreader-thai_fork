@@ -13,37 +13,18 @@ describe("TextBoxWidget module", function()
             text = 'YOOOOOOOOOOOOOOOO\nFoo.\nBar.\nFoo welcomes Bar into the fun.',
         }
 
-        -- Pick a point inside the final character of "into" instead of
-        -- relying on a fixed pixel coordinate that may land in the trailing
-        -- space when font metrics differ between build environments.
-        local function getWordEndX(word, y)
-            local line_num = math.ceil(y / tw.line_height_px)
-            local line = tw.vertical_string_list[line_num]
-            local line_text = tw:_getLineText(line)
-            local word_start = assert(line_text:find(word, 1, true))
-            local char_idx = line.offset + word_start + #word - 2
-
-            if tw.use_xtext then
-                tw:_shapeLine(line)
-                for _, glyph in ipairs(line.xglyphs or {}) do
-                    if glyph.is_cluster_start
-                            and char_idx >= glyph.text_index
-                            and char_idx < glyph.text_index + glyph.cluster_len then
-                        local char_offset = char_idx - glyph.text_index
-                        return glyph.x0 + glyph.w * (char_offset + 0.5) / glyph.cluster_len
-                    end
-                end
-                error("Unable to locate target character in shaped line")
-            end
-
-            local x = 0
-            for idx = line.offset, char_idx - 1 do
-                x = x + tw.char_width[tw.charlist[idx]] + (tw.idx_pad[idx] or 0)
-            end
-            return x + (tw.char_width[tw.charlist[char_idx]] + (tw.idx_pad[char_idx] or 0)) / 2
+        -- Pick a point inside the final character of "into" using the
+        -- widget's own character-position geometry (works with XText userdata).
+        local function getWordEndX(word)
+            local byte_start = assert(tw.text:find(word, 1, true))
+            local char_idx = utf8.len(tw.text:sub(1, byte_start + #word - 2))
+            local x0, y0 = tw:_getXYForCharPos(char_idx)
+            local x1, y1 = tw:_getXYForCharPos(char_idx + 1)
+            assert.equals(y0, y1)
+            return (x0 + x1) / 2
         end
 
-        local end_x = getWordEndX("into", 100)
+        local end_x = getWordEndX("into")
 
         local pos={x=110,y=4}
         tw:onHoldStartText(nil, {pos=pos})
