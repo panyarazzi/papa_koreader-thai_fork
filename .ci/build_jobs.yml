@@ -68,6 +68,7 @@ android: # {{{
   - <<: *ANDROID
     id: android-arm64
     job: Android ARM64
+    env: PARALLEL_JOBS=5 ANDROID_APP_ID_SUFFIX=.rev002test ANDROID_PROJECT_NAME=PapaKoReader_Rev002_Test
 
   - <<: *ANDROID
     id: android-x86
