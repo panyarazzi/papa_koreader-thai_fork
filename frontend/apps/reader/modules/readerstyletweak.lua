@@ -1686,10 +1686,12 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle()
                 end
             end
         end
-        -- Quotes is one shared context: once any Quotes value changes, write
-        -- the complete parameter set to both selectors, clearing stale values
-        -- on either selector when the canonical value is unset.
-        if changes.quotes then
+        -- Quotes is one shared context. Whenever a stylesheet is saved,
+        -- migrate its full canonical parameter set to both selectors, even if
+        -- the user edited another group. This prevents the scope override from
+        -- disabling legacy blockquote/bracket declarations without replacement.
+        if has_changes then
+            changes.quotes = changes.quotes or {}
             local quotes_group = Generator.getGroup("quotes")
             local current_values = self.font_style_parameters.quotes or {}
             for _, property in ipairs(quotes_group.properties) do
