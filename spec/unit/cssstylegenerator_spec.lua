@@ -442,6 +442,23 @@ describe("Font-based CSS generator", function()
         assert.equals("#eeeeee", parsed.quotes["background-color"])
     end)
 
+    it("preserves CSS variables and math expressions in Quotes", function()
+        local generator = getGenerator()
+        local edited = assert(generator.applyChanges(
+            "blockquote { font-family: var(--quote-font); font-size: calc(1em + 2px); line-height: var(--quote-line-height); }",
+            {
+                quotes = {
+                    ["font-family"] = "var(--quote-font)",
+                    ["font-size"] = "calc(1em + 2px)",
+                    ["line-height"] = "var(--quote-line-height)",
+                },
+            }
+        ))
+        assert.is_true(edited:find("font-family: var(--quote-font) !important;", 1, true) ~= nil)
+        assert.is_true(edited:find("font-size: calc(1em + 2px) !important;", 1, true) ~= nil)
+        assert.is_true(edited:find("line-height: var(--quote-line-height) !important;", 1, true) ~= nil)
+    end)
+
     it("detects legacy quote declarations that still need synchronization", function()
         local generator = getGenerator()
         local divergent = table.concat({
