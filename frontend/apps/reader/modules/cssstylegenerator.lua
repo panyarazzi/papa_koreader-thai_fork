@@ -1053,7 +1053,8 @@ end
 -- even when an EPUB or an older tweak declared a smaller size on strong/em.
 local function cssFormatEditedValue(group, property, value, original_value)
     local formatted = cssQuoteEditedValue(property, value)
-    local force_important = group.id == "nested_emphasis" and property == "font-size"
+    local force_important = (group.id == "nested_emphasis" and property == "font-size")
+        or group.id == "quotes"
     local keep_important = original_value and original_value:match("!important%s*$") ~= nil
     if (force_important or keep_important) and not formatted:match("!important%s*$") then
         formatted = formatted .. " !important"
