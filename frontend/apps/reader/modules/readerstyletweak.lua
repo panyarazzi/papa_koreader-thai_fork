@@ -599,8 +599,6 @@ You can enable individual tweaks on this book with a tap, or view more details a
                                     { old_name = self.dispatcher_prefix_set..item.id, new_name = nil }))
                             else
                                 self.tweaks_in_dispatcher[item.id] = item.title
-                                local toggle_action = self.dispatcher_prefix_toggle .. item.id
-                                local set_action = self.dispatcher_prefix_set .. item.id
                                 dispatcherRegisterStyleTweak(item.id, item.title)
                                 -- The Action List listens for this event to refresh its
                                 -- available actions while the Reader is still open.
@@ -927,8 +925,6 @@ function ReaderStyleTweak:refreshUserStyleTweaks()
                                         { old_name = self.dispatcher_prefix_set .. id, new_name = nil }))
                                 else
                                     self.tweaks_in_dispatcher[id] = item.title
-                                    local toggle_action = self.dispatcher_prefix_toggle .. id
-                                    local set_action = self.dispatcher_prefix_set .. id
                                     dispatcherRegisterStyleTweak(id, item.title)
                                     -- Refresh the Action List immediately after adding actions.
                                     -- Refresh the dispatcher action catalog and any open action menus.
