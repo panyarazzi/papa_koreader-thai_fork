@@ -1692,19 +1692,10 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle()
         -- disabling legacy blockquote/bracket declarations without replacement.
         local quotes_group = Generator.getGroup("quotes")
         local current_quote_values = self.font_style_parameters.quotes or {}
-        local quotes_configured = false
-        for _, property in ipairs(quotes_group.properties) do
-            local value = current_quote_values[property]
-            if value ~= nil and value ~= "" then
-                quotes_configured = true
-                break
-            end
-        end
         local original_css = self.font_style_original_css or ""
-        local had_quote_scope = original_css:find(Generator.TEXT_SCOPE_OVERRIDE_BEGIN, 1, true) ~= nil
         local quote_sync_needed = Generator.needsQuoteSync(original_css)
         if quote_sync_needed then has_changes = true end
-        if has_changes and (changes.quotes or quotes_configured or had_quote_scope or quote_sync_needed) then
+        if has_changes and (changes.quotes or quote_sync_needed) then
             changes.quotes = changes.quotes or {}
             for _, property in ipairs(quotes_group.properties) do
                 local value = current_quote_values[property]
