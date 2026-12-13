@@ -1176,7 +1176,7 @@ function ReaderStyleTweak:onSelectUserCssFile(path, title, original_css)
                     end,
                 })
             end,
-        })
+        }})
     end
     table.insert(buttons, {{
         text = _("Cancel"),
