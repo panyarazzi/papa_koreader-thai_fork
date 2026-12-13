@@ -989,6 +989,13 @@ function Generator.applyChanges(original_css, changes)
             if #selected_properties > 0 then
                 local selector_set = cssGroupSelectorSet(group)
                 local candidates, represented = {}, {}
+                -- Inline emphasis selectors may overlap legacy rules such as
+                -- "strong, em" and "em, i". Always append a dedicated override
+                -- for the selected inline group, after all source declarations.
+                -- This keeps Bold and Italic independent and guarantees the
+                -- edited em/i values are present in the saved source stylesheet.
+                local append_inline_group = group.id == "inline_strong" or group.id == "inline_em"
+                local important_properties = {}
                 for rule_index, rule in ipairs(rules) do
                     local selectors = cssSplitSelectors(rule.selectors)
                     local has_group_selector, all_in_group = false, true
@@ -999,7 +1006,16 @@ function Generator.applyChanges(original_css, changes)
                             all_in_group = false
                         end
                     end
-                    if has_group_selector and all_in_group then
+                    if has_group_selector then
+                        local declarations, declaration_err = cssReadDeclarations(original_css, rule)
+                        if not declarations then return nil, declaration_err end
+                        for _, declaration in ipairs(declarations) do
+                            if declaration.value:match("!important%s*$") then
+                                important_properties[declaration.property] = true
+                            end
+                        end
+                    end
+                    if not append_inline_group and has_group_selector and all_in_group then
                         -- A rule shared with selectors outside this editor group must
                         -- remain untouched. A later, narrowly-scoped rule for this
                         -- group is appended below, so editing strong never changes em.
@@ -1086,8 +1102,11 @@ function Generator.applyChanges(original_css, changes)
                     for unused_index, property in ipairs(selected_properties) do
                         local value = group_changes[property]
                         if value ~= false then
-                            declarations[#declarations + 1] = "    " .. property .. ": "
-                                .. cssFormatEditedValue(group, property, value) .. ";"
+                            local formatted = cssFormatEditedValue(group, property, value)
+                            if important_properties[property] and not formatted:match("!important%s*$") then
+                                formatted = formatted .. " !important"
+                            end
+                            declarations[#declarations + 1] = "    " .. property .. ": " .. formatted .. ";"
                         end
                     end
                     if #declarations > 0 then
