@@ -341,9 +341,18 @@ local function validValue(value)
         and not value:find("*/", 1, true)
 end
 
+local function isCssFunctionValue(value)
+    return value:match("^(calc|min|max|clamp|var|env)%s*%(.+%)$") ~= nil
+end
+
+local function isCssVariableValue(value)
+    return value:match("^var%s*%(.+%)$") ~= nil
+end
+
 local function isLength(value)
     return value == "0"
         or value:match("^[%+%-]?%d*%.?%d+([%%a-zA-Z]+)$") ~= nil
+        or isCssFunctionValue(value)
 end
 
 local splitFamilyList
@@ -370,7 +379,7 @@ local function validateProperty(property, value)
     elseif property == "font-weight" then
         local weight = tonumber(value)
         if lower == "normal" or lower == "bold" or lower == "bolder" or lower == "lighter"
-            or (weight and weight >= 1 and weight <= 1000) then
+            or (weight and weight >= 1 and weight <= 1000) or isCssVariableValue(value) then
             return true
         end
     elseif property == "font-size" then
@@ -393,7 +402,7 @@ local function validateProperty(property, value)
         end
         if isLength(value) then return true end
     elseif property == "margin" or property == "padding" then
-        if lower == "auto" then return true end
+        if lower == "auto" or isCssFunctionValue(value) then return true end
         local count = 0
         for part in value:gmatch("%S+") do
             count = count + 1
@@ -404,22 +413,25 @@ local function validateProperty(property, value)
         if count >= 1 and count <= 4 then return true end
     elseif property == "text-align" or property == "text-align-last" then
         if lower == "left" or lower == "right" or lower == "center"
-            or lower == "justify" or lower == "start" or lower == "end" then
+            or lower == "justify" or lower == "start" or lower == "end"
+            or isCssVariableValue(value) then
             return true
         end
     elseif property == "word-break" then
-        if lower == "normal" or lower == "break-all" or lower == "keep-all" or lower == "break-word" then
+        if lower == "normal" or lower == "break-all" or lower == "keep-all" or lower == "break-word"
+            or isCssVariableValue(value) then
             return true
         end
     elseif property == "hyphens" then
-        if lower == "none" or lower == "manual" or lower == "auto" then return true end
+        if lower == "none" or lower == "manual" or lower == "auto" or isCssVariableValue(value) then return true end
     elseif property == "display" then
         if lower == "block" or lower == "inline" or lower == "inline-block"
-            or lower == "none" or lower == "flex" or lower == "grid" then
+            or lower == "none" or lower == "flex" or lower == "grid"
+            or isCssVariableValue(value) then
             return true
         end
     elseif property == "box-sizing" then
-        if lower == "content-box" or lower == "border-box" then return true end
+        if lower == "content-box" or lower == "border-box" or isCssVariableValue(value) then return true end
     else
         -- Other fixed-template properties still accept one safe CSS value;
         -- declaration delimiters and comment syntax were rejected above.
@@ -468,10 +480,16 @@ local generic_families = {
 
 local function quoteFamily(value)
     if not value or value == "" then return nil end
+    local lower_value = value:lower()
+    if lower_value == "inherit" or lower_value == "initial" or lower_value == "unset"
+        or lower_value == "revert" or lower_value == "revert-layer" then
+        return value
+    end
     local result = {}
     for _, part in ipairs(splitFamilyList(value)) do
         part = part:match("^%s*(.-)%s*$")
-        if part:match("^(['\"]).*%1$") or generic_families[part:lower()] then
+        if part:match("^(['\"]).*%1$") or generic_families[part:lower()]
+            or part:match("^[%a%-]+%s*%(.+%)$") then
             result[#result + 1] = part
         else
             result[#result + 1] = '"' .. part:gsub("\\", "\\\\"):gsub('"', '\\"') .. '"'
