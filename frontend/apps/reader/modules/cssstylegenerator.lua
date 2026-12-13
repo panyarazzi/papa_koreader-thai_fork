@@ -605,8 +605,14 @@ function Generator.parse(css)
             selector_set[selector] = true
             if selector == "blockquote" then
                 quote_priority = math.max(quote_priority, 3)
-            elseif selector == "span.bracket-text" then
+            elseif selector:match("^blockquote%s+p")
+                or selector:match("^blockquote%s+span")
+                or selector:match("^blockquote%s+div")
+                or selector:match("^blockquote%s+strong")
+                or selector:match("^blockquote%s+em") then
                 quote_priority = math.max(quote_priority, 2)
+            elseif selector == "span.bracket-text" then
+                quote_priority = math.max(quote_priority, 1)
             end
         end
         local matched = {}
@@ -626,6 +632,7 @@ function Generator.parse(css)
                 end
             end
         end
+        if quote_priority > 0 then matched.quotes = true end
         if next(matched) then
             for declaration in rule.body:gmatch("([^;]+)") do
                 local property, value = declaration:match("^%s*([%w%-]+)%s*:%s*(.-)%s*$")
