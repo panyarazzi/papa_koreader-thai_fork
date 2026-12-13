@@ -126,13 +126,13 @@ Generator.groups = {
         id = "inline_strong",
         title = _("Bold Text"),
         selectors = { "strong" },
-        properties = { "font-family", "font-weight" },
+        properties = { "font-family", "font-weight", "font-size", "line-height" },
     },
     {
         id = "inline_em",
         title = _("Italic Text"),
         selectors = { "em" },
-        properties = { "font-family", "font-weight" },
+        properties = { "font-family", "font-weight", "font-size", "line-height" },
     },
     {
         id = "nested_emphasis",
