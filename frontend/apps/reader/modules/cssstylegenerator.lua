@@ -995,14 +995,17 @@ function Generator.applyChanges(original_css, changes)
                     for selector_index, selector in ipairs(selectors) do
                         if selector_set[selector] then
                             has_group_selector = true
-                            represented[selector] = true
                         else
                             all_in_group = false
                         end
                     end
-                    if has_group_selector and not all_in_group then
-                        return nil, _("Cannot safely edit this combined selector rule: ") .. rule.selectors
-                    elseif has_group_selector then
+                    if has_group_selector and all_in_group then
+                        -- A rule shared with selectors outside this editor group must
+                        -- remain untouched. A later, narrowly-scoped rule for this
+                        -- group is appended below, so editing strong never changes em.
+                        for selector_index, selector in ipairs(selectors) do
+                            represented[selector] = true
+                        end
                         candidates[#candidates + 1] = rule
                     end
                 end
