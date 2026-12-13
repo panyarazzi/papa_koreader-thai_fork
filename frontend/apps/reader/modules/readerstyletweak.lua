@@ -600,11 +600,6 @@ You can enable individual tweaks on this book with a tap, or view more details a
                             else
                                 self.tweaks_in_dispatcher[item.id] = item.title
                                 dispatcherRegisterStyleTweak(item.id, item.title)
-                                -- Notify dispatcher consumers that the action catalog changed.
-                                -- DispatcherActionNameChanged is reserved for renaming existing
-                                -- actions in saved gesture/hotkey mappings.
-                                UIManager:broadcastEvent(Event:new("DispatcherRegisterActions"))
-                                UIManager:broadcastEvent(Event:new("RebuildMenu"))
                             end
                             touchmenu_instance:updateItems()
                         end,
@@ -924,9 +919,6 @@ function ReaderStyleTweak:refreshUserStyleTweaks()
                                 else
                                     self.tweaks_in_dispatcher[id] = item.title
                                     dispatcherRegisterStyleTweak(id, item.title)
-                                    -- Refresh the dispatcher action catalog and any open action menus.
-                                    UIManager:broadcastEvent(Event:new("DispatcherRegisterActions"))
-                                    UIManager:broadcastEvent(Event:new("RebuildMenu"))
                                 end
                                 touchmenu_instance:updateItems()
                             end,
