@@ -732,6 +732,14 @@ function Generator.needsQuoteSync(css)
     local blockquote_values = parameters.blockquote or {}
     local bracket_values = parameters.bracket_text or {}
     local has_scope = css:find(Generator.TEXT_SCOPE_OVERRIDE_BEGIN, 1, true) ~= nil
+    local has_quote_values = false
+    for _, property in ipairs(quote_group.properties) do
+        if quote_values[property] ~= nil and quote_values[property] ~= "" then
+            has_quote_values = true
+            break
+        end
+    end
+    if has_quote_values and not has_scope then return true end
     for _, property in ipairs(quote_group.properties) do
         local canonical = quote_values[property]
         if canonical ~= nil then
@@ -1137,11 +1145,13 @@ function Generator.applyChanges(original_css, changes)
         return nil, _("The original stylesheet is not readable.")
     end
     local had_text_scope = original_css:find(Generator.TEXT_SCOPE_OVERRIDE_BEGIN, 1, true) ~= nil
+    local had_quote_parameters = hasQuoteParameters(Generator.parse(original_css))
+    local keep_text_scope = had_text_scope and had_quote_parameters
     local clean_css, clean_err = stripCenteringOverride(original_css)
     if not clean_css then return nil, clean_err end
     original_css = clean_css
     if type(changes) ~= "table" then
-        return appendCenteringOverride(original_css, had_text_scope)
+        return appendCenteringOverride(original_css, keep_text_scope)
     end
 
     local rules = {}
@@ -1319,7 +1329,7 @@ function Generator.applyChanges(original_css, changes)
         local separator = result:match("%s$") and "\n" or "\n\n"
         result = result .. separator .. table.concat(appended, "\n\n") .. "\n"
     end
-    return appendCenteringOverride(result, had_text_scope or hasQuoteChanges(changes))
+    return appendCenteringOverride(result, keep_text_scope or hasQuoteChanges(changes))
 end
 
 return Generator
