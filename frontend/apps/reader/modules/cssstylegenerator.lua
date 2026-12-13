@@ -746,6 +746,8 @@ function Generator.read(css)
     -- Refuse to rewrite a stylesheet with hand-added declarations or comments.
     local rebuilt, err = Generator.build(parameters)
     if not rebuilt then return nil, err end
+    rebuilt, err = stripCenteringOverride(rebuilt)
+    if not rebuilt then return nil, err end
     local original = css:gsub("%s+$", "")
     local expected = rebuilt:gsub("%s+$", "")
     if original ~= expected then
@@ -971,7 +973,7 @@ function Generator.applyChanges(original_css, changes)
         end
         if has_changes then break end
     end
-    if not has_changes then return original_css end
+    if not has_changes then return appendCenteringOverride(original_css) end
 
     for group_index, group in ipairs(Generator.groups) do
         local group_changes = changes[group.id]
