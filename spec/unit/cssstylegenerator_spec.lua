@@ -62,6 +62,8 @@ describe("Font-based CSS generator", function()
             inline_em = {
                 ["font-family"] = "FC Hype [Non-commercial use]",
                 ["font-weight"] = "300",
+                ["font-size"] = "1.05em",
+                ["line-height"] = "1.8",
             },
         }
         local css = assert(generator.build(original))
@@ -74,6 +76,8 @@ describe("Font-based CSS generator", function()
         assert.equals("2em !important", restored.paragraph["text-indent"])
         assert.equals("FC Hype [Non-commercial use]", restored.inline_em["font-family"])
         assert.equals("300 !important", restored.inline_em["font-weight"])
+        assert.equals("1.05em !important", restored.inline_em["font-size"])
+        assert.equals("1.8 !important", restored.inline_em["line-height"])
     end)
 
     it("reads supported declarations inside nested at-rules", function()
