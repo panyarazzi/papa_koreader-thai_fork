@@ -1145,15 +1145,17 @@ function ReaderStyleTweak:onShowFontStyleGroups()
     local buttons = {}
     StyleDiagnostics.log("create-selector-groups", "count=" .. tostring(#Generator.groups))
     for _, group in ipairs(Generator.groups) do
-        local selected = group
-        table.insert(buttons, {{
-            text = selected.title,
-            align = "left",
-            callback = StyleDiagnostics.guard("create-select-group:" .. tostring(selected.id), function()
-                UIManager:close(self.font_style_group_dialog)
-                self:onEditFontStyleGroup(selected)
-            end),
-        }})
+        if not group.hidden then
+            local selected = group
+            table.insert(buttons, {{
+                text = selected.title,
+                align = "left",
+                callback = StyleDiagnostics.guard("create-select-group:" .. tostring(selected.id), function()
+                    UIManager:close(self.font_style_group_dialog)
+                    self:onEditFontStyleGroup(selected)
+                end),
+            }})
+        end
     end
     table.insert(buttons, {{
         text = self.font_style_path and _("Save changes") or _("Generate stylesheet"),
@@ -1210,6 +1212,11 @@ function ReaderStyleTweak:onEditFontStyleGroup(group)
         ["max-width"] = _("Maximum width"),
         ["height"] = _("Height"),
         ["box-shadow"] = _("Shadow"),
+        ["border"] = _("Border"),
+        ["border-radius"] = _("Border radius"),
+        ["border-width"] = _("Border width"),
+        ["border-style"] = _("Border style"),
+        ["border-color"] = _("Border color"),
     }
     local current = self.font_style_parameters[group.id] or {}
     local buttons = {}
@@ -1458,11 +1465,16 @@ function ReaderStyleTweak:onEditFontStyleTextValue(group, property, initial)
     }
     local unit = unit_by_property[property]
     local input_initial = initial or ""
+    if property == "font-size" then
+        -- Preserve the unit already used by this CSS declaration. Older
+        -- editor versions always appended rem, even when the source used em/px.
+        unit = input_initial:match("[%d%.]%s*([%a%%]+)%s*$") or "rem"
+    end
     if unit then
-        input_initial = input_initial:gsub("%s*" .. unit .. "%s*$", "")
+        input_initial = input_initial:gsub("%s*" .. unit:gsub("%%", "%%%%") .. "%s*$", "")
     end
     local hints = {
-        ["font-size"] = _("Enter a number; the unit is fixed to rem."),
+        ["font-size"] = T(_("Enter a number; the unit is fixed to %1."), unit or "rem"),
         ["font-weight"] = _("Use 400 for regular or 700 for bold."),
         ["line-height"] = _("Enter a unitless number, for example 1.7 or 1.9."),
         ["text-indent"] = _("Enter a number; the unit is fixed to em."),
@@ -1562,6 +1574,17 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle()
                         changes[group_id][property] = new_value
                     end
                 end
+            end
+        end
+        -- Quotes is one shared context: once any Quotes value changes, write
+        -- the complete parameter set to both selectors, clearing stale values
+        -- on either selector when the canonical value is unset.
+        if changes.quotes then
+            local quotes_group = Generator.getGroup("quotes")
+            local current_values = self.font_style_parameters.quotes or {}
+            for _, property in ipairs(quotes_group.properties) do
+                local value = current_values[property]
+                changes.quotes[property] = value ~= nil and value ~= "" and value or false
             end
         end
         -- A no-op Save must not rewrite the file, create a backup, refresh the
