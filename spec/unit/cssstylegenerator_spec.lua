@@ -433,6 +433,19 @@ describe("Font-based CSS generator", function()
         assert.equals("#eeeeee", parsed.quotes["background-color"])
     end)
 
+    it("detects legacy quote declarations that still need synchronization", function()
+        local generator = getGenerator()
+        local divergent = table.concat({
+            "blockquote { font-family: Quote Font; font-size: 1.1em; }",
+            "span.bracket-text { font-family: Bracket Font; font-size: 1.4em; }",
+        }, "\n")
+        assert.is_true(generator.needsQuoteSync(divergent))
+
+        local unified = "blockquote, span.bracket-text { font-family: Quote Font; font-size: 1.1em; }"
+        assert.is_false(generator.needsQuoteSync(unified))
+        assert.is_false(generator.needsQuoteSync("p { font-family: Sarabun; }"))
+    end)
+
     it("synchronizes shared Quotes values to both selectors when editing legacy CSS", function()
         local generator = getGenerator()
         local legacy = table.concat({
