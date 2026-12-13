@@ -1690,12 +1690,21 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle()
         -- migrate its full canonical parameter set to both selectors, even if
         -- the user edited another group. This prevents the scope override from
         -- disabling legacy blockquote/bracket declarations without replacement.
-        if has_changes then
+        local quotes_group = Generator.getGroup("quotes")
+        local current_quote_values = self.font_style_parameters.quotes or {}
+        local quotes_configured = false
+        for _, property in ipairs(quotes_group.properties) do
+            local value = current_quote_values[property]
+            if value ~= nil and value ~= "" then
+                quotes_configured = true
+                break
+            end
+        end
+        local had_quote_scope = original_css:find(Generator.TEXT_SCOPE_OVERRIDE_BEGIN, 1, true) ~= nil
+        if has_changes and (changes.quotes or quotes_configured or had_quote_scope) then
             changes.quotes = changes.quotes or {}
-            local quotes_group = Generator.getGroup("quotes")
-            local current_values = self.font_style_parameters.quotes or {}
             for _, property in ipairs(quotes_group.properties) do
-                local value = current_values[property]
+                local value = current_quote_values[property]
                 changes.quotes[property] = value ~= nil and value ~= "" and value or false
             end
         end
