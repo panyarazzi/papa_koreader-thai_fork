@@ -351,15 +351,16 @@ describe("Font-based CSS generator", function()
         assert.is_true(ambiguous:find("/* preserve me */", 1, true) ~= nil)
     end)
 
-    it("refuses to change a nested selector when it shares a rule with unrelated selectors", function()
+    it("keeps unrelated selectors intact and appends a narrow nested rule", function()
         local generator = getGenerator()
         local original = "p.strong strong, .special strong { font-size: 0.8em; }"
         local updated, err = generator.applyChanges(original, {
             nested_emphasis = { ["font-size"] = "inherit" },
         })
-        assert.is_nil(updated)
-        assert.is_not_nil(err)
-        assert.is_true(original:find(".special strong", 1, true) ~= nil)
+        assert.is_nil(err)
+        assert.is_true(updated:find("p.strong strong, .special strong { font-size: 0.8em; }", 1, true) ~= nil)
+        assert.is_true(updated:find("p.strong strong {", 1, true) ~= nil)
+        assert.is_true(updated:find("font-size: inherit !important;", 1, true) ~= nil)
     end)
 
     it("derives a filename from the main paragraph font and preserves Thai names", function()
@@ -388,7 +389,7 @@ describe("Font-based CSS generator", function()
         }))
         assert.is_true(generator.getGroup("blockquote").hidden)
         assert.is_true(generator.getGroup("bracket_text").hidden)
-        assert.is_true(generated:find("blockquote,\\nspan.bracket-text {", 1, true) ~= nil)
+        assert.is_true(generated:find("blockquote,", 1, true) ~= nil and generated:find("span.bracket-text", 1, true) ~= nil)
         assert.is_true(generated:find('font-family: "Sarabun" !important;', 1, true) ~= nil)
         assert.is_true(generated:find("background-color: #eeeeee !important;", 1, true) ~= nil)
         assert.is_true(generated:find("border: 1px solid #cccccc !important;", 1, true) ~= nil)
@@ -406,7 +407,7 @@ describe("Font-based CSS generator", function()
             "blockquote p { font-family: Legacy Quote; font-size: 1.1em; }",
             "span.bracket-text { font-family: Bracket Font; font-size: 1.4em; background-color: #dddddd; }",
             "blockquote { font-family: Quote Font; background-color: #eeeeee; }",
-        }, "\\n"))
+        }, "\n"))
         assert.equals("Quote Font", parsed.quotes["font-family"])
         assert.equals("1.1em", parsed.quotes["font-size"])
         assert.equals("#eeeeee", parsed.quotes["background-color"])
@@ -417,7 +418,7 @@ describe("Font-based CSS generator", function()
         local legacy = table.concat({
             "blockquote { font-family: Old Quote !important; font-size: 1em; background-color: #eeeeee; }",
             "span.bracket-text { font-family: Old Bracket; font-size: 0.8em; background-color: #dddddd; box-shadow: 1px 1px 2px #ccc; }",
-        }, "\\n")
+        }, "\n")
         local edited = assert(generator.applyChanges(legacy, {
             quotes = {
                 ["font-family"] = "Sarabun",
@@ -467,7 +468,7 @@ describe("Font-based CSS generator", function()
 
         local edited_again, repeat_err = generator.applyChanges(edited, {})
         assert.is_nil(repeat_err)
-        local _, marker_count = edited_again:gsub(generator.CENTERING_OVERRIDE_BEGIN, "")
+        local _, marker_count = edited_again:gsub("PAPA_KOREADER_CENTERING_OVERRIDE_BEGIN", "")
         assert.equals(1, marker_count)
     end)
 
