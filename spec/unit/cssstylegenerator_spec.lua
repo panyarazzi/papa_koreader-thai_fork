@@ -218,6 +218,36 @@ describe("Font-based CSS generator", function()
         assert.is_nil(updated:find("em {\n    font-size: 1.1em;", 1, true))
     end)
 
+    it("writes all edited Italic properties after overlapping legacy em rules", function()
+        local generator = getGenerator()
+        local original = table.concat({
+            "strong, em { font-family: \"Noto Sans Thai\" !important; font-weight: 400 !important; }",
+            "em, i {",
+            "    font-family: \"FC Hype [Non-commercial use]\";",
+            "    font-weight: 300;",
+            "    font-size: 1rem;",
+            "    line-height: 1.3;",
+            "}",
+        }, "\n")
+        local updated, err = generator.applyChanges(original, {
+            inline_em = {
+                ["font-family"] = "DB Wittayu X",
+                ["font-weight"] = "500",
+                ["font-size"] = "1.25rem",
+                ["line-height"] = "1.6",
+            },
+        })
+
+        assert.is_nil(err)
+        assert.is_true(updated:find("strong, em { font-family: \"Noto Sans Thai\" !important; font-weight: 400 !important; }", 1, true) ~= nil)
+        assert.is_true(updated:find("em,\ni {", 1, true) ~= nil)
+        assert.is_true(updated:find('font-family: "DB Wittayu X";', 1, true) ~= nil)
+        assert.is_true(updated:find("font-weight: 500;", 1, true) ~= nil)
+        assert.is_true(updated:find("font-size: 1.25rem;", 1, true) ~= nil)
+        assert.is_true(updated:find("line-height: 1.6;", 1, true) ~= nil)
+        assert.is_nil(updated:find('font-family: "DB Wittayu X";', updated:find("strong, em", 1, true) or 1, true))
+    end)
+
     it("splits legacy mixed strong and em rules into the PapaKoReader bold and italic groups on edit", function()
         local generator = getGenerator()
         local original = "strong, em { font-size: 0.8em; color: red; }"
