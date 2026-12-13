@@ -10,6 +10,88 @@ local Generator = {}
 Generator.FORMAT_ID = "papa-koreader-font-style"
 Generator.FORMAT_VERSION = 2
 
+-- Compatibility template applied to every generated stylesheet and every
+-- edited legacy stylesheet. EPUBs use many different names for centered
+-- image wrappers and chapter separators, so cover common structural,
+-- class-based and legacy HTML alignment patterns in one final override.
+Generator.CENTERING_OVERRIDE_BEGIN = "/* PAPA_KOREADER_CENTERING_OVERRIDE_BEGIN */"
+Generator.CENTERING_OVERRIDE_END = "/* PAPA_KOREADER_CENTERING_OVERRIDE_END */"
+
+Generator.centeringOverride = table.concat({
+    Generator.CENTERING_OVERRIDE_BEGIN,
+    "/* Center common EPUB image, banner, separator and text containers. */",
+    ".img-container, .img_container, .image-container, .image_container,",
+    ".image, .illustration, .figure, figure, .cover, .banner,",
+    ".chapter-banner, .chapter_banner, .chapter-image, .chapter_image,",
+    ".separator, .divider, .chapter-separator, .chapter_separator,",
+    ".scene-break, .scene_break,",
+    ".center, p.center, div.center, center,",
+    'p[align="center"], div[align="center"], [align="center"] {',
+    "    display: block !important;",
+    "    width: 100% !important;",
+    "    text-align: center !important;",
+    "    text-align-last: center !important;",
+    "    text-indent: 0 !important;",
+    "}",
+    "",
+    "/* Center images regardless of the EPUB's wrapper/class naming. */",
+    "img, svg, image {",
+    "    display: block !important;",
+    "    float: none !important;",
+    "    max-width: 85% !important;",
+    "    width: auto !important;",
+    "    height: auto !important;",
+    "    margin-left: auto !important;",
+    "    margin-right: auto !important;",
+    "}",
+    "",
+    "/* Explicit chapter-banner and separator image fallbacks. */",
+    ".img-container img, .img_container img,",
+    ".image-container img, .image_container img,",
+    ".image img, .illustration img, figure img,",
+    ".cover img, .banner img,",
+    ".chapter-banner img, .chapter_banner img,",
+    ".chapter-image img, .chapter_image img,",
+    ".separator img, .divider img,",
+    ".chapter-separator img, .chapter_separator img,",
+    ".scene-break img, .scene_break img,",
+    ".center img, p.center img, div.center img, center img,",
+    'img.chapter-img, img[align="center"] {',
+    "    display: block !important;",
+    "    float: none !important;",
+    "    margin-left: auto !important;",
+    "    margin-right: auto !important;",
+    "}",
+    "",
+    "/* Keep inline separator glyphs centered inside their wrapper. */",
+    ".center strong, p.center strong, div.center strong {",
+    "    display: inline-block !important;",
+    "    text-align: center !important;",
+    "    text-indent: 0 !important;",
+    "}",
+    Generator.CENTERING_OVERRIDE_END,
+}, "\n")
+
+local function stripCenteringOverride(css)
+    local first = css:find(Generator.CENTERING_OVERRIDE_BEGIN, 1, true)
+    local last = css:find(Generator.CENTERING_OVERRIDE_END, 1, true)
+    if first and last and last >= first then
+        local after = last + #Generator.CENTERING_OVERRIDE_END
+        return css:sub(1, first - 1) .. css:sub(after)
+    elseif first or last then
+        return nil, _("The stylesheet contains an incomplete centering compatibility block.")
+    end
+    return css
+end
+
+local function appendCenteringOverride(css)
+    local clean, err = stripCenteringOverride(css)
+    if not clean then return nil, err end
+    clean = clean:gsub("%s+$", "")
+    if clean ~= "" then clean = clean .. "\n\n" end
+    return clean .. Generator.centeringOverride .. "\n"
+end
+
 -- Selector order follows the typography structure already used by the
 -- Papa_KoReader style controls. Values are supplied by the UI, never defaults.
 Generator.groups = {
@@ -583,7 +665,7 @@ function Generator.build(parameters, cleared)
             lines[#lines + 1] = ""
         end
     end
-    return table.concat(lines, "\n")
+    return appendCenteringOverride(table.concat(lines, "\n"))
 end
 
 -- Strictly recognizes the generator's own format. It does not attempt to
@@ -599,6 +681,9 @@ function Generator.read(css)
     if not Generator.isGenerated(css) then
         return nil, _("This stylesheet was not created by the Font-based CSS Generator.")
     end
+    local clean_css, clean_err = stripCenteringOverride(css)
+    if not clean_css then return nil, clean_err end
+    css = clean_css
     local parameters = {}
     local read_groups = {}
     for _, group in ipairs(Generator.groups) do
@@ -859,6 +944,9 @@ function Generator.applyChanges(original_css, changes)
     if type(original_css) ~= "string" then
         return nil, _("The original stylesheet is not readable.")
     end
+    local clean_css, clean_err = stripCenteringOverride(original_css)
+    if not clean_css then return nil, clean_err end
+    original_css = clean_css
     if type(changes) ~= "table" then
         return original_css
     end
@@ -1016,7 +1104,7 @@ function Generator.applyChanges(original_css, changes)
         local separator = result:match("%s$") and "\n" or "\n\n"
         result = result .. separator .. table.concat(appended, "\n\n") .. "\n"
     end
-    return result
+    return appendCenteringOverride(result)
 end
 
 return Generator
