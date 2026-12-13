@@ -1174,7 +1174,7 @@ function Generator.applyChanges(original_css, changes)
         end
         if has_changes then break end
     end
-    if not has_changes then return appendCenteringOverride(original_css, had_text_scope) end
+    if not has_changes then return appendCenteringOverride(original_css, keep_text_scope) end
 
     for group_index, group in ipairs(Generator.groups) do
         local group_changes = changes[group.id]
