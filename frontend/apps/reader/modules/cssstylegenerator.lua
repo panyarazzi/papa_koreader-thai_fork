@@ -334,7 +334,12 @@ local function validValue(value)
 end
 
 local function isCssFunctionValue(value)
-    return value:match("^(calc|min|max|clamp|var|env)%s*%(.+%)$") ~= nil
+    return value:match("^calc%s*%(.+%)$") ~= nil
+        or value:match("^min%s*%(.+%)$") ~= nil
+        or value:match("^max%s*%(.+%)$") ~= nil
+        or value:match("^clamp%s*%(.+%)$") ~= nil
+        or value:match("^var%s*%(.+%)$") ~= nil
+        or value:match("^env%s*%(.+%)$") ~= nil
 end
 
 local function isCssVariableValue(value)
