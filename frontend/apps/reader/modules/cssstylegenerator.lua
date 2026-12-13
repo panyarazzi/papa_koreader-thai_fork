@@ -731,6 +731,7 @@ function Generator.needsQuoteSync(css)
     local quote_values = parameters.quotes or {}
     local blockquote_values = parameters.blockquote or {}
     local bracket_values = parameters.bracket_text or {}
+    local has_scope = css:find(Generator.TEXT_SCOPE_OVERRIDE_BEGIN, 1, true) ~= nil
     for _, property in ipairs(quote_group.properties) do
         local canonical = quote_values[property]
         if canonical ~= nil then
@@ -739,6 +740,25 @@ function Generator.needsQuoteSync(css)
             end
         elseif blockquote_values[property] ~= nil or bracket_values[property] ~= nil then
             return true
+        end
+    end
+    if not has_scope then
+        -- Before the scope override exists, legacy paragraph/inline rules can
+        -- still override the container. Migrate when their typography differs.
+        local inherited_properties = { "font-family", "font-weight", "font-size", "line-height" }
+        local legacy_child_groups = {
+            "blockquote_paragraph", "blockquote_strong_paragraph",
+            "blockquote_em_paragraph", "blockquote_inline_strong",
+            "blockquote_inline_em",
+        }
+        for _, group_id in ipairs(legacy_child_groups) do
+            local values = parameters[group_id] or {}
+            for _, property in ipairs(inherited_properties) do
+                local value = values[property]
+                if value ~= nil and value ~= quote_values[property] then
+                    return true
+                end
+            end
         end
     end
     return false
