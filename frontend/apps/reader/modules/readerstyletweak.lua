@@ -1,6 +1,7 @@
 local BD = require("ui/bidi")
 local Blitbuffer = require("ffi/blitbuffer")
 local ButtonDialog = require("ui/widget/buttondialog")
+local ConfirmBox = require("ui/widget/confirmbox")
 local ButtonTable = require("ui/widget/buttontable")
 local CenterContainer = require("ui/widget/container/centercontainer")
 local CssTweaks = require("ui/data/css_tweaks")
@@ -940,64 +941,101 @@ function ReaderStyleTweak:refreshUserStyleTweaks()
     end)
 end
 
-local function writeUserCssSafely(path, content)
-    local temp_path = path .. ".tmp"
-    local f, err = io.open(temp_path, "w")
+local function writeVerifiedTemporaryFile(path, content)
+    local f, err = io.open(path, "w")
     if not f then return nil, err end
     local ok, write_err = f:write(content)
     if not ok then
         f:close()
-        os.remove(temp_path)
+        os.remove(path)
         return nil, write_err
     end
     local flushed, flush_err = f:flush()
     if not flushed then
         f:close()
-        os.remove(temp_path)
+        os.remove(path)
         return nil, flush_err
     end
     local closed, close_err = f:close()
     if not closed then
-        os.remove(temp_path)
+        os.remove(path)
         return nil, close_err
     end
-    local verify = io.open(temp_path, "r")
+    local verify = io.open(path, "r")
     if not verify then
-        os.remove(temp_path)
+        os.remove(path)
         return nil, _("Could not verify the temporary stylesheet.")
     end
     local written_content = verify:read("*all")
     verify:close()
     if written_content ~= content then
-        os.remove(temp_path)
-        return nil, _("The temporary stylesheet did not match the generated content.")
+        os.remove(path)
+        return nil, _("The temporary stylesheet did not match the source content.")
     end
+    return true
+end
 
-    local backup_path
+local function writeUserCssSafely(path, content)
+    local temp_path = path .. ".tmp"
+    local ok, err = writeVerifiedTemporaryFile(temp_path, content)
+    if not ok then return nil, err end
+
     if lfs.attributes(path, "mode") == "file" then
-        local suffix = tostring(os.time())
-        backup_path = path .. ".bak." .. suffix
-        local index = 1
-        while lfs.attributes(backup_path) do
-            backup_path = path .. ".bak." .. suffix .. "." .. index
-            index = index + 1
+        local directory = path:match("^(.*)/[^/]+$") or "."
+        local filename = path:match("([^/]+)$")
+        local backup_directory = directory .. "/backup"
+        if lfs.attributes(backup_directory, "mode") ~= "directory" then
+            local made, mkdir_err = lfs.mkdir(backup_directory)
+            if not made and lfs.attributes(backup_directory, "mode") ~= "directory" then
+                os.remove(temp_path)
+                return nil, mkdir_err or _("Could not create the stylesheet backup folder.")
+            end
         end
-        local moved, move_err = os.rename(path, backup_path)
-        if not moved then
+
+        local backup_path = backup_directory .. "/" .. filename .. ".bak"
+        local backup_mode = lfs.attributes(backup_path, "mode")
+        if backup_mode == nil then
+            -- Preserve the first/original CSS exactly once. Never replace an
+            -- existing backup on later edits or when restoring the original.
+            local source = io.open(path, "r")
+            if not source then
+                os.remove(temp_path)
+                return nil, _("Could not read the original stylesheet for backup.")
+            end
+            local original_content = source:read("*all")
+            source:close()
+            local backup_temp = backup_path .. ".tmp"
+            local backup_ok, backup_err = writeVerifiedTemporaryFile(backup_temp, original_content)
+            if not backup_ok then
+                os.remove(temp_path)
+                return nil, backup_err
+            end
+            if lfs.attributes(backup_path, "mode") == nil then
+                local saved, save_err = os.rename(backup_temp, backup_path)
+                if not saved then
+                    os.remove(backup_temp)
+                    os.remove(temp_path)
+                    return nil, save_err
+                end
+            else
+                -- Another save already created the immutable original.
+                os.remove(backup_temp)
+            end
+        elseif backup_mode ~= "file" then
             os.remove(temp_path)
-            return nil, move_err
+            return nil, _("The stylesheet backup path exists but is not a file.")
         end
     end
 
+    -- Replace the active CSS atomically; the original file is never moved
+    -- away, and an existing .bak file is never touched.
     local moved, move_err = os.rename(temp_path, path)
     if not moved then
-        if backup_path then os.rename(backup_path, path) end
         os.remove(temp_path)
         return nil, move_err
     end
     return true
 end
-
 -- CSS editor entry point. Existing user stylesheets are edited as raw CSS;
 -- arbitrary selectors, comments and declarations are never parsed or rebuilt.
 function ReaderStyleTweak:onShowCSSStyleEditor()
@@ -1085,7 +1123,7 @@ function ReaderStyleTweak:onChooseGeneratedStyleToEdit()
                 align = "left",
                 callback = StyleDiagnostics.guard("edit-select-file:" .. tostring(selected.title), function()
                     UIManager:close(self.font_style_file_dialog)
-                    self:onEditUserCssFile(selected.path, selected.title, css)
+                    self:onSelectUserCssFile(selected.path, selected.title, css)
                 end),
             }})
         end
@@ -1110,6 +1148,86 @@ function ReaderStyleTweak:onChooseGeneratedStyleToEdit()
         shrink_unneeded_width = true,
     }
     UIManager:show(self.font_style_file_dialog)
+end
+
+function ReaderStyleTweak:onSelectUserCssFile(path, title, original_css)
+    local directory = path:match("^(.*)/[^/]+$") or "."
+    local filename = path:match("([^/]+)$")
+    local backup_path = directory .. "/backup/" .. filename .. ".bak"
+    local has_backup = lfs.attributes(backup_path, "mode") == "file"
+    local buttons = {{
+        {
+            text = _("Edit CSS"),
+            callback = function()
+                UIManager:close(self.font_style_file_action_dialog)
+                self:onEditUserCssFile(path, title, original_css)
+            end,
+        },
+    }}
+    if has_backup then
+        table.insert(buttons, {{
+            text = _("Restore Original"),
+            callback = function()
+                UIManager:close(self.font_style_file_action_dialog)
+                UIManager:show(ConfirmBox:new{
+                    text = T(_("Restore the original CSS for %1? The current active stylesheet will be overwritten. The original backup will be kept unchanged."), title),
+                    ok_callback = function()
+                        self:onRestoreOriginalUserCss(path, title, backup_path)
+                    end,
+                })
+            end,
+        }})
+    end
+    table.insert(buttons, {{
+        text = _("Cancel"),
+        callback = function() UIManager:close(self.font_style_file_action_dialog) end,
+    }})
+    self.font_style_file_action_dialog = ButtonDialog:new{
+        title = title,
+        buttons = buttons,
+        width = math.floor(Screen:getWidth() * 0.9),
+        shrink_unneeded_width = true,
+    }
+    UIManager:show(self.font_style_file_action_dialog)
+end
+
+function ReaderStyleTweak:onRestoreOriginalUserCss(path, title, backup_path)
+    local backup = io.open(backup_path, "r")
+    if not backup then
+        UIManager:show(InfoMessage:new{ text = _("The original CSS backup could not be read.") })
+        return
+    end
+    local original_css = backup:read("*all")
+    backup:close()
+    local ok, err = writeUserCssSafely(path, original_css)
+    if not ok then
+        StyleDiagnostics.log("restore-original-failed", tostring(err))
+        UIManager:show(InfoMessage:new{ text = T(_("Could not restore the original stylesheet: %1"), tostring(err)) })
+        return
+    end
+
+    local refresh_ok, refresh_err = pcall(function() self:refreshUserStyleTweaks() end)
+    if not refresh_ok then
+        StyleDiagnostics.log("restore-refresh-failed", tostring(refresh_err))
+        UIManager:show(InfoMessage:new{ text = T(_("Original CSS was restored, but the Style Tweaks list could not refresh: %1"), tostring(refresh_err)) })
+        return
+    end
+    local tweak_id = path:match("([^/]+)$")
+    local tweak = self.tweaks_by_id and self.tweaks_by_id[tweak_id]
+    if tweak then
+        self.enabled = true
+        self.doc_tweaks = self.doc_tweaks or {}
+        self.doc_tweaks[tweak_id] = true
+        tweak.css = nil
+        local apply_ok, apply_err = pcall(function() self:updateCssText(true) end)
+        if not apply_ok then
+            StyleDiagnostics.log("restore-apply-failed", tostring(apply_err))
+            UIManager:show(InfoMessage:new{ text = T(_("Original CSS was restored, but could not be applied: %1"), tostring(apply_err)) })
+            return
+        end
+    end
+    StyleDiagnostics.log("restore-original-ok", tostring(path))
+    UIManager:show(Notification:new{ text = T(_("Original CSS restored: %1"), title) })
 end
 
 function ReaderStyleTweak:onEditUserCssFile(path, title, original_css)
@@ -1137,15 +1255,17 @@ function ReaderStyleTweak:onShowFontStyleGroups()
     local buttons = {}
     StyleDiagnostics.log("create-selector-groups", "count=" .. tostring(#Generator.groups))
     for _, group in ipairs(Generator.groups) do
-        local selected = group
-        table.insert(buttons, {{
-            text = selected.title,
-            align = "left",
-            callback = StyleDiagnostics.guard("create-select-group:" .. tostring(selected.id), function()
-                UIManager:close(self.font_style_group_dialog)
-                self:onEditFontStyleGroup(selected)
-            end),
-        }})
+        if not group.hidden then
+            local selected = group
+            table.insert(buttons, {{
+                text = selected.title,
+                align = "left",
+                callback = StyleDiagnostics.guard("create-select-group:" .. tostring(selected.id), function()
+                    UIManager:close(self.font_style_group_dialog)
+                    self:onEditFontStyleGroup(selected)
+                end),
+            }})
+        end
     end
     table.insert(buttons, {{
         text = self.font_style_path and _("Save changes") or _("Generate stylesheet"),
@@ -1202,6 +1322,11 @@ function ReaderStyleTweak:onEditFontStyleGroup(group)
         ["max-width"] = _("Maximum width"),
         ["height"] = _("Height"),
         ["box-shadow"] = _("Shadow"),
+        ["border"] = _("Border"),
+        ["border-radius"] = _("Border radius"),
+        ["border-width"] = _("Border width"),
+        ["border-style"] = _("Border style"),
+        ["border-color"] = _("Border color"),
     }
     local current = self.font_style_parameters[group.id] or {}
     local buttons = {}
@@ -1450,11 +1575,16 @@ function ReaderStyleTweak:onEditFontStyleTextValue(group, property, initial)
     }
     local unit = unit_by_property[property]
     local input_initial = initial or ""
+    if property == "font-size" then
+        -- Preserve the unit already used by this CSS declaration. Older
+        -- editor versions always appended rem, even when the source used em/px.
+        unit = input_initial:match("[%d%.]%s*([%a%%]+)%s*$") or "rem"
+    end
     if unit then
-        input_initial = input_initial:gsub("%s*" .. unit .. "%s*$", "")
+        input_initial = input_initial:gsub("%s*" .. unit:gsub("%%", "%%%%") .. "%s*$", "")
     end
     local hints = {
-        ["font-size"] = _("Enter a number; the unit is fixed to rem."),
+        ["font-size"] = T(_("Enter a number; the unit is fixed to %1."), unit or "rem"),
         ["font-weight"] = _("Use 400 for regular or 700 for bold."),
         ["line-height"] = _("Enter a unitless number, for example 1.7 or 1.9."),
         ["text-indent"] = _("Enter a number; the unit is fixed to em."),
@@ -1554,6 +1684,22 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle()
                         changes[group_id][property] = new_value
                     end
                 end
+            end
+        end
+        -- Quotes is one shared context. Whenever a stylesheet is saved,
+        -- migrate its full canonical parameter set to both selectors, even if
+        -- the user edited another group. This prevents the scope override from
+        -- disabling legacy blockquote/bracket declarations without replacement.
+        local quotes_group = Generator.getGroup("quotes")
+        local current_quote_values = self.font_style_parameters.quotes or {}
+        local original_css = self.font_style_original_css or ""
+        local quote_sync_needed = Generator.needsQuoteSync(original_css)
+        if quote_sync_needed then has_changes = true end
+        if has_changes and (changes.quotes or quote_sync_needed) then
+            changes.quotes = changes.quotes or {}
+            for _, property in ipairs(quotes_group.properties) do
+                local value = current_quote_values[property]
+                changes.quotes[property] = value ~= nil and value ~= "" and value or false
             end
         end
         -- A no-op Save must not rewrite the file, create a backup, refresh the

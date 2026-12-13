@@ -8,7 +8,7 @@ local _ = require("gettext")
 local Generator = {}
 
 Generator.FORMAT_ID = "papa-koreader-font-style"
-Generator.FORMAT_VERSION = 2
+Generator.FORMAT_VERSION = 3
 
 -- Compatibility template applied to every generated stylesheet and every
 -- edited legacy stylesheet. EPUBs use many different names for centered
@@ -41,6 +41,11 @@ Generator.textScopeOverride = table.concat({
     "blockquote strong, blockquote b,",
     "span.bracket-text strong, span.bracket-text b {",
     "    background-color: transparent !important;",
+    "}",
+    "",
+    "/* Remove the trailing paragraph gap inside the quote background. */",
+    "blockquote p:last-child {",
+    "    margin-bottom: 0 !important;",
     "}",
     Generator.TEXT_SCOPE_OVERRIDE_END,
 }, "\n")
@@ -126,15 +131,18 @@ local function stripTextScopeOverride(css)
     return css
 end
 
-local function appendCenteringOverride(css)
+local function appendCenteringOverride(css, include_text_scope)
     local clean, err = stripCenteringOverride(css)
     if not clean then return nil, err end
     clean, err = stripTextScopeOverride(clean)
     if not clean then return nil, err end
     clean = clean:gsub("%s+$", "")
     if clean ~= "" then clean = clean .. "\n\n" end
-    return clean .. Generator.centeringOverride .. "\n\n"
-        .. Generator.textScopeOverride .. "\n"
+    clean = clean .. Generator.centeringOverride .. "\n"
+    if include_text_scope then
+        clean = clean .. "\n" .. Generator.textScopeOverride .. "\n"
+    end
+    return clean
 end
 
 -- Selector order follows the typography structure already used by the
@@ -190,12 +198,14 @@ Generator.groups = {
     {
         id = "blockquote",
         title = _("Blockquotes"),
+        hidden = true, -- legacy parser/build group; replaced in the editor by Quotes
         selectors = { "blockquote" },
         properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "text-align", "text-align-last", "background-color", "padding", "margin", "box-sizing" },
     },
     {
         id = "blockquote_paragraph",
         title = _("Blockquote Paragraphs"),
+        hidden = true, -- legacy parser/build group; replaced in the editor by Quotes
         selectors = { "blockquote p:not(.strong):not(.em):not(.center)", "blockquote span:not(.bracket-text)", "blockquote div:not(.center)" },
         parse_selectors = { "blockquote p" },
         properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "margin-top", "margin-bottom" },
@@ -203,24 +213,28 @@ Generator.groups = {
     {
         id = "blockquote_strong_paragraph",
         title = _("Bold Paragraphs in Blockquotes"),
+        hidden = true, -- legacy parser/build group; replaced in the editor by Quotes
         selectors = { "blockquote p.strong" },
         properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "margin-top", "margin-bottom" },
     },
     {
         id = "blockquote_em_paragraph",
         title = _("Italic Paragraphs in Blockquotes"),
+        hidden = true, -- legacy parser/build group; replaced in the editor by Quotes
         selectors = { "blockquote p.em" },
         properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "margin-top", "margin-bottom" },
     },
     {
         id = "blockquote_inline_strong",
         title = _("Bold Text in Blockquotes"),
+        hidden = true, -- legacy parser/build group; replaced in the editor by Quotes
         selectors = { "blockquote strong" },
         properties = { "font-family", "font-weight" },
     },
     {
         id = "blockquote_inline_em",
         title = _("Italic Text in Blockquotes"),
+        hidden = true, -- legacy parser/build group; replaced in the editor by Quotes
         selectors = { "blockquote em" },
         properties = { "font-family", "font-weight" },
     },
@@ -269,10 +283,46 @@ Generator.groups = {
     {
         id = "bracket_text",
         title = _("Bracket Text"),
+        hidden = true, -- legacy parser/build group; replaced in the editor by Quotes
         selectors = { "span.bracket-text" },
         properties = { "font-family", "font-weight", "font-size", "background-color", "display", "box-shadow" },
     },
+    {
+        id = "quotes",
+        title = _("Quotes"),
+        selectors = { "blockquote", "span.bracket-text" },
+        properties = {
+            "font-family", "font-weight", "font-size", "line-height",
+            "text-indent", "text-align", "text-align-last",
+            "background-color", "padding", "margin", "box-sizing",
+            "display", "box-shadow", "border", "border-radius",
+            "border-width", "border-style", "border-color",
+        },
+    },
 }
+
+local function hasQuoteParameters(parameters)
+    local group = Generator.getGroup("quotes")
+    local values = parameters and parameters.quotes
+    if not group or not values then return false end
+    for _, property in ipairs(group.properties) do
+        local value = values[property]
+        if value ~= nil and value ~= "" then return true end
+    end
+    return false
+end
+
+local function hasQuoteChanges(changes)
+    local quote_group_ids = {
+        "quotes", "blockquote", "blockquote_paragraph",
+        "blockquote_strong_paragraph", "blockquote_em_paragraph",
+        "blockquote_inline_strong", "blockquote_inline_em", "bracket_text",
+    }
+    for _, group_id in ipairs(quote_group_ids) do
+        if changes and changes[group_id] then return true end
+    end
+    return false
+end
 
 local function validValue(value)
     return type(value) == "string"
@@ -283,9 +333,23 @@ local function validValue(value)
         and not value:find("*/", 1, true)
 end
 
+local function isCssFunctionValue(value)
+    return value:match("^calc%s*%(.+%)$") ~= nil
+        or value:match("^min%s*%(.+%)$") ~= nil
+        or value:match("^max%s*%(.+%)$") ~= nil
+        or value:match("^clamp%s*%(.+%)$") ~= nil
+        or value:match("^var%s*%(.+%)$") ~= nil
+        or value:match("^env%s*%(.+%)$") ~= nil
+end
+
+local function isCssVariableValue(value)
+    return value:match("^var%s*%(.+%)$") ~= nil
+end
+
 local function isLength(value)
     return value == "0"
         or value:match("^[%+%-]?%d*%.?%d+([%%a-zA-Z]+)$") ~= nil
+        or isCssFunctionValue(value)
 end
 
 local splitFamilyList
@@ -312,7 +376,7 @@ local function validateProperty(property, value)
     elseif property == "font-weight" then
         local weight = tonumber(value)
         if lower == "normal" or lower == "bold" or lower == "bolder" or lower == "lighter"
-            or (weight and weight >= 1 and weight <= 1000) then
+            or (weight and weight >= 1 and weight <= 1000) or isCssVariableValue(value) then
             return true
         end
     elseif property == "font-size" then
@@ -335,7 +399,7 @@ local function validateProperty(property, value)
         end
         if isLength(value) then return true end
     elseif property == "margin" or property == "padding" then
-        if lower == "auto" then return true end
+        if lower == "auto" or isCssFunctionValue(value) then return true end
         local count = 0
         for part in value:gmatch("%S+") do
             count = count + 1
@@ -346,22 +410,25 @@ local function validateProperty(property, value)
         if count >= 1 and count <= 4 then return true end
     elseif property == "text-align" or property == "text-align-last" then
         if lower == "left" or lower == "right" or lower == "center"
-            or lower == "justify" or lower == "start" or lower == "end" then
+            or lower == "justify" or lower == "start" or lower == "end"
+            or isCssVariableValue(value) then
             return true
         end
     elseif property == "word-break" then
-        if lower == "normal" or lower == "break-all" or lower == "keep-all" or lower == "break-word" then
+        if lower == "normal" or lower == "break-all" or lower == "keep-all" or lower == "break-word"
+            or isCssVariableValue(value) then
             return true
         end
     elseif property == "hyphens" then
-        if lower == "none" or lower == "manual" or lower == "auto" then return true end
+        if lower == "none" or lower == "manual" or lower == "auto" or isCssVariableValue(value) then return true end
     elseif property == "display" then
         if lower == "block" or lower == "inline" or lower == "inline-block"
-            or lower == "none" or lower == "flex" or lower == "grid" then
+            or lower == "none" or lower == "flex" or lower == "grid"
+            or isCssVariableValue(value) then
             return true
         end
     elseif property == "box-sizing" then
-        if lower == "content-box" or lower == "border-box" then return true end
+        if lower == "content-box" or lower == "border-box" or isCssVariableValue(value) then return true end
     else
         -- Other fixed-template properties still accept one safe CSS value;
         -- declaration delimiters and comment syntax were rejected above.
@@ -410,10 +477,16 @@ local generic_families = {
 
 local function quoteFamily(value)
     if not value or value == "" then return nil end
+    local lower_value = value:lower()
+    if lower_value == "inherit" or lower_value == "initial" or lower_value == "unset"
+        or lower_value == "revert" or lower_value == "revert-layer" then
+        return value
+    end
     local result = {}
     for _, part in ipairs(splitFamilyList(value)) do
         part = part:match("^%s*(.-)%s*$")
-        if part:match("^(['\"]).*%1$") or generic_families[part:lower()] then
+        if part:match("^(['\"]).*%1$") or generic_families[part:lower()]
+            or part:match("^[%a%-]+%s*%(.+%)$") then
             result[#result + 1] = part
         else
             result[#result + 1] = '"' .. part:gsub("\\", "\\\\"):gsub('"', '\\"') .. '"'
@@ -573,10 +646,21 @@ function Generator.parse(css)
     if not cssCollectParseRules(clean, 1, #clean, rules) then
         return parameters
     end
+    local quote_property_priorities = {}
     for _, rule in ipairs(rules) do
         local selector_set = {}
+        local quote_priority = 0
         for _, selector in ipairs(cssSplitSelectors(rule.selectors)) do
             selector_set[selector] = true
+            if selector == "blockquote" then
+                quote_priority = math.max(quote_priority, 3)
+            elseif selector:match("^blockquote%s+p")
+                or selector:match("^blockquote%s+span")
+                or selector:match("^blockquote%s+div") then
+                quote_priority = math.max(quote_priority, 2)
+            elseif selector == "span.bracket-text" then
+                quote_priority = math.max(quote_priority, 1)
+            end
         end
         local matched = {}
         for _, group in ipairs(Generator.groups) do
@@ -595,6 +679,7 @@ function Generator.parse(css)
                 end
             end
         end
+        if quote_priority > 0 then matched.quotes = true end
         if next(matched) then
             for declaration in rule.body:gmatch("([^;]+)") do
                 local property, value = declaration:match("^%s*([%w%-]+)%s*:%s*(.-)%s*$")
@@ -608,7 +693,15 @@ function Generator.parse(css)
                         local group = Generator.getGroup(group_id)
                         for _, allowed in ipairs(group.properties) do
                             if allowed == property then
-                                parameters[group_id][property] = value
+                                if group_id == "quotes" then
+                                    local previous_priority = quote_property_priorities[property] or 0
+                                    if quote_priority >= previous_priority then
+                                        parameters[group_id][property] = value
+                                        quote_property_priorities[property] = quote_priority
+                                    end
+                                else
+                                    parameters[group_id][property] = value
+                                end
                                 break
                             end
                         end
@@ -617,7 +710,62 @@ function Generator.parse(css)
             end
         end
     end
+
+    -- Older generated stylesheets stored quote typography in several groups.
+    -- When the container itself has no value, recover the best available legacy
+    -- value so the unified Quotes editor starts from the existing appearance.
+    local quote_values = parameters.quotes
+    local fallback_groups = {
+        ["font-family"] = { "blockquote_paragraph", "bracket_text" },
+        ["font-weight"] = { "blockquote_paragraph", "bracket_text" },
+        ["font-size"] = { "blockquote_paragraph", "bracket_text" },
+        ["line-height"] = { "blockquote_paragraph", "bracket_text" },
+        ["text-indent"] = { "blockquote_paragraph" },
+        ["background-color"] = { "bracket_text" },
+        ["display"] = { "bracket_text" },
+        ["box-shadow"] = { "bracket_text" },
+    }
+    for property, group_ids in pairs(fallback_groups) do
+        if quote_values[property] == nil then
+            for _, group_id in ipairs(group_ids) do
+                local value = parameters[group_id] and parameters[group_id][property]
+                if value ~= nil then
+                    quote_values[property] = value
+                    break
+                end
+            end
+        end
+    end
     return parameters
+end
+
+function Generator.needsQuoteSync(css)
+    if type(css) ~= "string" then return false end
+    local parameters = Generator.parse(css)
+    local quote_group = Generator.getGroup("quotes")
+    local quote_values = parameters.quotes or {}
+    local blockquote_values = parameters.blockquote or {}
+    local bracket_values = parameters.bracket_text or {}
+    local has_scope = css:find(Generator.TEXT_SCOPE_OVERRIDE_BEGIN, 1, true) ~= nil
+    local has_quote_values = false
+    for _, property in ipairs(quote_group.properties) do
+        if quote_values[property] ~= nil and quote_values[property] ~= "" then
+            has_quote_values = true
+            break
+        end
+    end
+    if has_quote_values and not has_scope then return true end
+    for _, property in ipairs(quote_group.properties) do
+        local canonical = quote_values[property]
+        if canonical ~= nil then
+            if blockquote_values[property] ~= canonical or bracket_values[property] ~= canonical then
+                return true
+            end
+        elseif blockquote_values[property] ~= nil or bracket_values[property] ~= nil then
+            return true
+        end
+    end
+    return false
 end
 
 function Generator.getDefaultFilename(parameters)
@@ -656,7 +804,7 @@ function Generator.build(parameters, cleared)
         "blockquote_strong_paragraph", "blockquote_em_paragraph",
         "blockquote_inline_strong", "blockquote_inline_em", "centered",
         "chapter_titles", "chapter_numbers", "images", "centered_images",
-        "chapter_separators", "separator_images", "bracket_text",
+        "chapter_separators", "separator_images", "bracket_text", "quotes",
     }
     for _, group_id in ipairs(build_order) do
         local group = Generator.getGroup(group_id)
@@ -710,7 +858,7 @@ function Generator.build(parameters, cleared)
             lines[#lines + 1] = ""
         end
     end
-    return appendCenteringOverride(table.concat(lines, "\n"))
+    return appendCenteringOverride(table.concat(lines, "\n"), hasQuoteParameters(parameters))
 end
 
 -- Strictly recognizes the generator's own format. It does not attempt to
@@ -979,7 +1127,8 @@ end
 -- even when an EPUB or an older tweak declared a smaller size on strong/em.
 local function cssFormatEditedValue(group, property, value, original_value)
     local formatted = cssQuoteEditedValue(property, value)
-    local force_important = group.id == "nested_emphasis" and property == "font-size"
+    local force_important = (group.id == "nested_emphasis" and property == "font-size")
+        or group.id == "quotes"
     local keep_important = original_value and original_value:match("!important%s*$") ~= nil
     if (force_important or keep_important) and not formatted:match("!important%s*$") then
         formatted = formatted .. " !important"
@@ -991,11 +1140,14 @@ function Generator.applyChanges(original_css, changes)
     if type(original_css) ~= "string" then
         return nil, _("The original stylesheet is not readable.")
     end
+    local had_text_scope = original_css:find(Generator.TEXT_SCOPE_OVERRIDE_BEGIN, 1, true) ~= nil
+    local had_quote_parameters = hasQuoteParameters(Generator.parse(original_css))
+    local keep_text_scope = had_text_scope and had_quote_parameters
     local clean_css, clean_err = stripCenteringOverride(original_css)
     if not clean_css then return nil, clean_err end
     original_css = clean_css
     if type(changes) ~= "table" then
-        return appendCenteringOverride(original_css)
+        return appendCenteringOverride(original_css, keep_text_scope)
     end
 
     local rules = {}
@@ -1018,7 +1170,7 @@ function Generator.applyChanges(original_css, changes)
         end
         if has_changes then break end
     end
-    if not has_changes then return appendCenteringOverride(original_css) end
+    if not has_changes then return appendCenteringOverride(original_css, keep_text_scope) end
 
     for group_index, group in ipairs(Generator.groups) do
         local group_changes = changes[group.id]
@@ -1173,7 +1325,7 @@ function Generator.applyChanges(original_css, changes)
         local separator = result:match("%s$") and "\n" or "\n\n"
         result = result .. separator .. table.concat(appended, "\n\n") .. "\n"
     end
-    return appendCenteringOverride(result)
+    return appendCenteringOverride(result, keep_text_scope or hasQuoteChanges(changes))
 end
 
 return Generator
