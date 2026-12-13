@@ -1638,10 +1638,27 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle()
     end
     StyleDiagnostics.log("save-refresh-ok")
     local tweak_id = path:match("([^/]+)$")
-    if self.tweaks_by_id and self.tweaks_by_id[tweak_id] then
-        self.doc_tweaks = self.doc_tweaks or {}
-        self.doc_tweaks[tweak_id] = true
+    local tweak = self.tweaks_by_id and self.tweaks_by_id[tweak_id]
+    if not tweak then
+        StyleDiagnostics.log("save-apply-missing-tweak", tostring(tweak_id))
+        UIManager:show(InfoMessage:new{
+            text = _("Stylesheet was saved, but Reader could not register it for this book. Reopen the book's Style Tweaks menu and try again."),
+        })
+        return
     end
+
+    -- Saving from this editor explicitly means "save and apply". A disabled
+    -- master Style Tweaks switch would otherwise silently discard the newly
+    -- selected document tweak in updateCssText().
+    self.enabled = true
+    self.doc_tweaks = self.doc_tweaks or {}
+    self.doc_tweaks[tweak_id] = true
+    -- User CSS is read from css_path on every rebuild. Clear any legacy inline
+    -- cache just in case this item was previously supplied with tweak.css.
+    tweak.css = nil
+    StyleDiagnostics.log("save-apply-request", "id=" .. tostring(tweak_id)
+        .. "; enabled=" .. tostring(self.enabled)
+        .. "; document_enabled=" .. tostring(self.doc_tweaks[tweak_id]))
     local apply_ok, apply_err = pcall(function() self:updateCssText(true) end)
     if not apply_ok then
         StyleDiagnostics.log("save-apply-failed", tostring(apply_err))
