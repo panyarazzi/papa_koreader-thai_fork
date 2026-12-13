@@ -371,43 +371,83 @@ describe("Font-based CSS generator", function()
             paragraph = { ["font-family"] = "ฟอนต์ไทย" },
         }))
     end)
-    it("protects Blockquote and Bracket Text font families from nested emphasis", function()
+    it("uses one Quotes group for Blockquotes and Bracket Text", function()
         local generator = getGenerator()
         local generated = assert(generator.build({
-            blockquote = { ["font-family"] = "Sarabun", ["background-color"] = "#eeeeee" },
-            bracket_text = { ["font-family"] = "FC Hype", ["background-color"] = "#dddddd" },
+            quotes = {
+                ["font-family"] = "Sarabun",
+                ["font-weight"] = "400",
+                ["font-size"] = "1.2em",
+                ["line-height"] = "1.6",
+                ["background-color"] = "#eeeeee",
+                ["padding"] = "0.5em",
+                ["box-shadow"] = "2px 2px 8px #ccc",
+                ["border"] = "1px solid #cccccc",
+            },
             inline_em = { ["font-family"] = "Noto Sans Thai", ["font-weight"] = "400" },
         }))
+        assert.is_true(generator.getGroup("blockquote").hidden)
+        assert.is_true(generator.getGroup("bracket_text").hidden)
+        assert.is_true(generated:find("blockquote,\\nspan.bracket-text {", 1, true) ~= nil)
+        assert.is_true(generated:find('font-family: "Sarabun" !important;', 1, true) ~= nil)
+        assert.is_true(generated:find("background-color: #eeeeee !important;", 1, true) ~= nil)
+        assert.is_true(generated:find("border: 1px solid #cccccc !important;", 1, true) ~= nil)
         assert.is_true(generated:find("PAPA_KOREADER_TEXT_SCOPE_OVERRIDE_BEGIN", 1, true) ~= nil)
         assert.is_true(generated:find("blockquote *:not(#papa-koreader-text-scope-never-match),", 1, true) ~= nil)
         assert.is_true(generated:find("span.bracket-text *:not(#papa-koreader-text-scope-never-match)", 1, true) ~= nil)
         assert.is_true(generated:find("font-family: inherit !important;", 1, true) ~= nil)
-        assert.is_true(generated:find("font-weight: inherit !important;", 1, true) ~= nil)
-        assert.is_true(generated:find("font-size: inherit !important;", 1, true) ~= nil)
-        assert.is_true(generated:find("line-height: inherit !important;", 1, true) ~= nil)
         assert.is_true(generated:find("blockquote em, blockquote i,", 1, true) ~= nil)
         assert.is_true(generated:find("font-style: italic !important;", 1, true) ~= nil)
-        assert.is_true(generated:find("background-color: transparent !important;", 1, true) ~= nil)
-        assert.is_true(generated:find('font-family: "Sarabun" !important;', 1, true) ~= nil)
-        assert.is_true(generated:find('font-family: "FC Hype" !important;', 1, true) ~= nil)
+    end)
 
+    it("loads the Blockquote value before Bracket Text and legacy quote paragraph values", function()
+        local generator = getGenerator()
+        local parsed = generator.parse(table.concat({
+            "blockquote p { font-family: Legacy Quote; font-size: 1.1em; }",
+            "span.bracket-text { font-family: Bracket Font; font-size: 1.4em; background-color: #dddddd; }",
+            "blockquote { font-family: Quote Font; background-color: #eeeeee; }",
+        }, "\\n"))
+        assert.equals("Quote Font", parsed.quotes["font-family"])
+        assert.equals("1.1em", parsed.quotes["font-size"])
+        assert.equals("#eeeeee", parsed.quotes["background-color"])
+    end)
+
+    it("synchronizes shared Quotes values to both selectors when editing legacy CSS", function()
+        local generator = getGenerator()
         local legacy = table.concat({
-            "blockquote { font-family: Sarabun !important; background-color: #eeeeee !important; }",
-            "span.bracket-text { font-family: FC Hype !important; background-color: #dddddd !important; }",
-            "em, i { font-family: Noto Sans Thai !important; font-weight: 400 !important; }",
+            "blockquote { font-family: Old Quote !important; font-size: 1em; background-color: #eeeeee; }",
+            "span.bracket-text { font-family: Old Bracket; font-size: 0.8em; background-color: #dddddd; box-shadow: 1px 1px 2px #ccc; }",
         }, "\\n")
         local edited = assert(generator.applyChanges(legacy, {
-            inline_em = { ["font-family"] = "Noto Sans Thai", ["font-weight"] = "400" },
+            quotes = {
+                ["font-family"] = "Sarabun",
+                ["font-size"] = "1.25em",
+                ["background-color"] = "#eeeeee",
+                ["box-shadow"] = "2px 2px 8px #ccc",
+                ["font-weight"] = false,
+                ["line-height"] = false,
+                ["text-indent"] = false,
+                ["text-align"] = false,
+                ["text-align-last"] = false,
+                ["padding"] = false,
+                ["margin"] = false,
+                ["box-sizing"] = false,
+                ["display"] = false,
+                ["border"] = false,
+                ["border-radius"] = false,
+                ["border-width"] = false,
+                ["border-style"] = false,
+                ["border-color"] = false,
+            },
         }))
-        assert.is_true(edited:find("PAPA_KOREADER_TEXT_SCOPE_OVERRIDE_BEGIN", 1, true) ~= nil)
-        assert.is_true(edited:find("blockquote *:not(#papa-koreader-text-scope-never-match)", 1, true) ~= nil)
-        assert.is_true(edited:find("font-weight: inherit !important;", 1, true) ~= nil)
-        assert.is_true(edited:find("font-style: italic !important;", 1, true) ~= nil)
-        assert.is_true(edited:find("blockquote { font-family: Sarabun !important; background-color: #eeeeee !important; }", 1, true) ~= nil)
-        assert.is_true(edited:find("span.bracket-text { font-family: FC Hype !important; background-color: #dddddd !important; }", 1, true) ~= nil)
-        local edited_again = assert(generator.applyChanges(edited, {}))
-        local _, scope_count = edited_again:gsub("PAPA_KOREADER_TEXT_SCOPE_OVERRIDE_BEGIN", "")
-        assert.equals(1, scope_count)
+        assert.is_true(edited:find('font-family: "Sarabun" !important;', 1, true) ~= nil)
+        assert.is_true(edited:find("font-size: 1.25em;", 1, true) ~= nil)
+        assert.is_true(edited:find("background-color: #eeeeee;", 1, true) ~= nil)
+        assert.is_true(edited:find("span.bracket-text", 1, true) ~= nil)
+        assert.is_true(edited:find("box-shadow: 2px 2px 8px #ccc;", 1, true) ~= nil)
+        assert.is_nil(edited:find("font-family: Old Bracket;", 1, true))
+        assert.is_nil(edited:find("font-size: 0.8em;", 1, true))
+        assert.is_nil(edited:find("background-color: #dddddd;", 1, true))
     end)
 
     it("includes centering compatibility rules in created and edited stylesheets", function()
