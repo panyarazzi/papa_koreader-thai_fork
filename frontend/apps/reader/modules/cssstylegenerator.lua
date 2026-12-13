@@ -8,7 +8,7 @@ local _ = require("gettext")
 local Generator = {}
 
 Generator.FORMAT_ID = "papa-koreader-font-style"
-Generator.FORMAT_VERSION = 2
+Generator.FORMAT_VERSION = 3
 
 -- Compatibility template applied to every generated stylesheet and every
 -- edited legacy stylesheet. EPUBs use many different names for centered
@@ -195,12 +195,14 @@ Generator.groups = {
     {
         id = "blockquote",
         title = _("Blockquotes"),
+        hidden = true, -- legacy parser/build group; replaced in the editor by Quotes
         selectors = { "blockquote" },
         properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "text-align", "text-align-last", "background-color", "padding", "margin", "box-sizing" },
     },
     {
         id = "blockquote_paragraph",
         title = _("Blockquote Paragraphs"),
+        hidden = true, -- legacy parser/build group; replaced in the editor by Quotes
         selectors = { "blockquote p:not(.strong):not(.em):not(.center)", "blockquote span:not(.bracket-text)", "blockquote div:not(.center)" },
         parse_selectors = { "blockquote p" },
         properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "margin-top", "margin-bottom" },
@@ -208,24 +210,28 @@ Generator.groups = {
     {
         id = "blockquote_strong_paragraph",
         title = _("Bold Paragraphs in Blockquotes"),
+        hidden = true, -- legacy parser/build group; replaced in the editor by Quotes
         selectors = { "blockquote p.strong" },
         properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "margin-top", "margin-bottom" },
     },
     {
         id = "blockquote_em_paragraph",
         title = _("Italic Paragraphs in Blockquotes"),
+        hidden = true, -- legacy parser/build group; replaced in the editor by Quotes
         selectors = { "blockquote p.em" },
         properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "margin-top", "margin-bottom" },
     },
     {
         id = "blockquote_inline_strong",
         title = _("Bold Text in Blockquotes"),
+        hidden = true, -- legacy parser/build group; replaced in the editor by Quotes
         selectors = { "blockquote strong" },
         properties = { "font-family", "font-weight" },
     },
     {
         id = "blockquote_inline_em",
         title = _("Italic Text in Blockquotes"),
+        hidden = true, -- legacy parser/build group; replaced in the editor by Quotes
         selectors = { "blockquote em" },
         properties = { "font-family", "font-weight" },
     },
@@ -274,8 +280,21 @@ Generator.groups = {
     {
         id = "bracket_text",
         title = _("Bracket Text"),
+        hidden = true, -- legacy parser/build group; replaced in the editor by Quotes
         selectors = { "span.bracket-text" },
         properties = { "font-family", "font-weight", "font-size", "background-color", "display", "box-shadow" },
+    },
+    {
+        id = "quotes",
+        title = _("Quotes"),
+        selectors = { "blockquote", "span.bracket-text" },
+        properties = {
+            "font-family", "font-weight", "font-size", "line-height",
+            "text-indent", "text-align", "text-align-last",
+            "background-color", "padding", "margin", "box-sizing",
+            "display", "box-shadow", "border", "border-radius",
+            "border-width", "border-style", "border-color",
+        },
     },
 }
 
@@ -578,10 +597,17 @@ function Generator.parse(css)
     if not cssCollectParseRules(clean, 1, #clean, rules) then
         return parameters
     end
+    local quote_property_priorities = {}
     for _, rule in ipairs(rules) do
         local selector_set = {}
+        local quote_priority = 0
         for _, selector in ipairs(cssSplitSelectors(rule.selectors)) do
             selector_set[selector] = true
+            if selector == "blockquote" then
+                quote_priority = math.max(quote_priority, 3)
+            elseif selector == "span.bracket-text" then
+                quote_priority = math.max(quote_priority, 2)
+            end
         end
         local matched = {}
         for _, group in ipairs(Generator.groups) do
@@ -613,11 +639,47 @@ function Generator.parse(css)
                         local group = Generator.getGroup(group_id)
                         for _, allowed in ipairs(group.properties) do
                             if allowed == property then
-                                parameters[group_id][property] = value
+                                if group_id == "quotes" then
+                                    local previous_priority = quote_property_priorities[property] or 0
+                                    if quote_priority >= previous_priority then
+                                        parameters[group_id][property] = value
+                                        quote_property_priorities[property] = quote_priority
+                                    end
+                                else
+                                    parameters[group_id][property] = value
+                                end
                                 break
                             end
                         end
                     end
+                end
+            end
+        end
+    end
+
+    -- Older generated stylesheets stored quote typography in several groups.
+    -- When the container itself has no value, recover the best available legacy
+    -- value so the unified Quotes editor starts from the existing appearance.
+    local quote_values = parameters.quotes
+    local fallback_groups = {
+        ["font-family"] = { "blockquote_paragraph", "bracket_text" },
+        ["font-weight"] = { "blockquote_paragraph", "bracket_text" },
+        ["font-size"] = { "blockquote_paragraph", "bracket_text" },
+        ["line-height"] = { "blockquote_paragraph", "bracket_text" },
+        ["text-indent"] = { "blockquote_paragraph" },
+        ["margin-top"] = { "blockquote_paragraph" },
+        ["margin-bottom"] = { "blockquote_paragraph" },
+        ["background-color"] = { "bracket_text" },
+        ["display"] = { "bracket_text" },
+        ["box-shadow"] = { "bracket_text" },
+    }
+    for property, group_ids in pairs(fallback_groups) do
+        if quote_values[property] == nil then
+            for _, group_id in ipairs(group_ids) do
+                local value = parameters[group_id] and parameters[group_id][property]
+                if value ~= nil then
+                    quote_values[property] = value
+                    break
                 end
             end
         end
@@ -661,7 +723,7 @@ function Generator.build(parameters, cleared)
         "blockquote_strong_paragraph", "blockquote_em_paragraph",
         "blockquote_inline_strong", "blockquote_inline_em", "centered",
         "chapter_titles", "chapter_numbers", "images", "centered_images",
-        "chapter_separators", "separator_images", "bracket_text",
+        "chapter_separators", "separator_images", "bracket_text", "quotes",
     }
     for _, group_id in ipairs(build_order) do
         local group = Generator.getGroup(group_id)
