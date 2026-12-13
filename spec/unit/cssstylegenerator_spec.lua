@@ -8,45 +8,52 @@ describe("Font-based CSS generator", function()
         return require("apps/reader/modules/cssstylegenerator")
     end
 
-    it("generates separate Strong and Em paragraph selectors", function()
+    it("generates p.strong and p.em as one shared paragraph group", function()
         local generator = getGenerator()
         local css = assert(generator.build({
-            strong_paragraph = {
+            strong_em_paragraphs = {
                 ["font-family"] = "FC Hype [Non-commercial use]",
                 ["font-weight"] = "700",
-                ["font-size"] = "1em",
-                ["line-height"] = "1.9",
-            },
-            em_paragraph = {
-                ["font-family"] = "FC Hype [Non-commercial use]",
-                ["font-weight"] = "300",
                 ["font-size"] = "1em",
                 ["line-height"] = "1.9",
                 ["text-indent"] = "0",
             },
         }))
 
-        assert.is_true(css:find("/* papa-koreader-font-style v2 */", 1, true) ~= nil)
-        assert.is_true(css:find("p.strong {", 1, true) ~= nil)
-        assert.is_true(css:find("p.em {", 1, true) ~= nil)
+        assert.is_true(css:find("p.strong,\\np.em {", 1, true) ~= nil)
         assert.is_true(css:find('font-family: "FC Hype [Non-commercial use]" !important;', 1, true) ~= nil)
         assert.is_true(css:find("font-weight: 700 !important;", 1, true) ~= nil)
-        assert.is_true(css:find("font-weight: 300 !important;", 1, true) ~= nil)
         assert.is_true(css:find("text-indent: 0 !important;", 1, true) ~= nil)
-        assert.is_nil(css:find("p.strong,\\np.em {", 1, true))
     end)
 
-    it("keeps inline Strong and Em independent and never emits font-style", function()
+    it("groups strong with b and em with i while keeping bold and italic independent", function()
         local generator = getGenerator()
         local css = assert(generator.build({
-            inline_strong = { ["font-family"] = "Noto Sans Thai", ["font-weight"] = "400" },
+            inline_strong = { ["font-family"] = "Noto Sans Thai", ["font-weight"] = "700" },
             inline_em = { ["font-family"] = "FC Hype [Non-commercial use]", ["font-weight"] = "300" },
         }))
 
+        assert.is_true(css:find("strong,\\nb {", 1, true) ~= nil)
+        assert.is_true(css:find("em,\\ni {", 1, true) ~= nil)
         assert.is_true(css:find("/* BEGIN PAPA_GENERATOR_GROUP:inline_strong */", 1, true) ~= nil)
         assert.is_true(css:find("/* BEGIN PAPA_GENERATOR_GROUP:inline_em */", 1, true) ~= nil)
         assert.is_true(css:find("Preserve original EPUB italic styling. Do not force font-style.", 1, true) ~= nil)
         assert.is_nil(css:find("font-style:", 1, true))
+    end)
+
+    it("reads legacy strong, b, em and i selectors into the three PapaKoReader groups", function()
+        local generator = getGenerator()
+        local parsed = generator.parse(table.concat({
+            "p.strong, p.em { font-size: 1.1em; }",
+            "strong, b { font-family: A; font-weight: 700; }",
+            "em, i { font-family: B; font-weight: 300; }",
+        }, "\\n"))
+
+        assert.equals("1.1em", parsed.strong_em_paragraphs["font-size"])
+        assert.equals("A", parsed.inline_strong["font-family"])
+        assert.equals("700", parsed.inline_strong["font-weight"])
+        assert.equals("B", parsed.inline_em["font-family"])
+        assert.equals("300", parsed.inline_em["font-weight"])
     end)
 
     it("round-trips generated selector parameters", function()
