@@ -442,7 +442,8 @@ describe("Font-based CSS generator", function()
         assert.is_true(generator.needsQuoteSync(divergent))
 
         local unified = "blockquote, span.bracket-text { font-family: Quote Font; font-size: 1.1em; }"
-        assert.is_false(generator.needsQuoteSync(unified))
+        assert.is_true(generator.needsQuoteSync(unified))
+        assert.is_false(generator.needsQuoteSync(unified .. "\n" .. generator.textScopeOverride))
 
         local conflicting_child = table.concat({
             "blockquote { font-family: Quote Font; font-size: 1.1em; }",
