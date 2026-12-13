@@ -28,7 +28,7 @@ Generator.centeringOverride = table.concat({
     ".center, p.center, div.center, center,",
     'p[align="center"], div[align="center"], td[align="center"],',
     'p[style*="text-align: center"], div[style*="text-align: center"],',
-    'p[style*="text-align:center"], div[style*="text-align:center"] {'
+    'p[style*="text-align:center"], div[style*="text-align:center"] {',
     "    display: block !important;",
     "    width: 100% !important;",
     "    text-align: center !important;",
