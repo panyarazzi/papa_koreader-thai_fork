@@ -42,6 +42,11 @@ Generator.textScopeOverride = table.concat({
     "span.bracket-text strong, span.bracket-text b {",
     "    background-color: transparent !important;",
     "}",
+    "",
+    "/* Remove the trailing paragraph gap inside the quote background. */",
+    "blockquote p:last-child {",
+    "    margin-bottom: 0 !important;",
+    "}",
     Generator.TEXT_SCOPE_OVERRIDE_END,
 }, "\n")
 
