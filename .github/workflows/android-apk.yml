@@ -336,6 +336,17 @@ jobs:
           fi
           echo "Verified APK application ID: ${actual_id}"
 
+      - name: Verify APK version can update the Rev.001 baseline
+        run: |
+          set -euo pipefail
+          build_tools="$(find "${ANDROID_HOME}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
+          actual_version_code="$("${build_tools}/aapt" dump badging "${APK_NAME}" | sed -n "s/^package: name='[^']*' versionCode='\\([^']*\\)'.*/\\1/p")"
+          if [[ ! "${actual_version_code}" =~ ^[0-9]+$ ]] || (( actual_version_code <= 124032 )); then
+            echo "APK versionCode must be greater than the installed Rev.001 baseline 124032; got '${actual_version_code}'." >&2
+            exit 1
+          fi
+          echo "Verified APK versionCode ${actual_version_code} is newer than Rev.001 baseline 124032."
+
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
