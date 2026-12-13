@@ -697,6 +697,13 @@ You can enable individual tweaks on this book with a tap, or view more details a
                                             -- limit to 6 user tweaks per page
     self.user_tweaks_menu_item = self.tweaks_table[#self.tweaks_table]
     self.user_tweaks_sub_item_table = self.user_tweaks_menu_item.sub_item_table
+    -- Re-scan user CSS whenever this submenu is opened. The CSS Editor can
+    -- create files after ReaderStyleTweak:init(), so the initial menu table
+    -- may otherwise remain stale until the Reader is restarted.
+    self.user_tweaks_menu_item.sub_item_table_func = function()
+        self:refreshUserStyleTweaks()
+        return self.user_tweaks_sub_item_table
+    end
 
     -- Font-based generator for creating and editing user Style Tweaks.
     table.insert(self.tweaks_table, {
