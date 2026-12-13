@@ -760,25 +760,6 @@ function Generator.needsQuoteSync(css)
             return true
         end
     end
-    if not has_scope then
-        -- Before the scope override exists, legacy paragraph/inline rules can
-        -- still override the container. Migrate when their typography differs.
-        local inherited_properties = { "font-family", "font-weight", "font-size", "line-height" }
-        local legacy_child_groups = {
-            "blockquote_paragraph", "blockquote_strong_paragraph",
-            "blockquote_em_paragraph", "blockquote_inline_strong",
-            "blockquote_inline_em",
-        }
-        for _, group_id in ipairs(legacy_child_groups) do
-            local values = parameters[group_id] or {}
-            for _, property in ipairs(inherited_properties) do
-                local value = values[property]
-                if value ~= nil and value ~= quote_values[property] then
-                    return true
-                end
-            end
-        end
-    end
     return false
 end
 
