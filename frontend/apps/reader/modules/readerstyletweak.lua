@@ -1700,6 +1700,7 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle()
                 break
             end
         end
+        local original_css = self.font_style_original_css or ""
         local had_quote_scope = original_css:find(Generator.TEXT_SCOPE_OVERRIDE_BEGIN, 1, true) ~= nil
         if has_changes and (changes.quotes or quotes_configured or had_quote_scope) then
             changes.quotes = changes.quotes or {}
