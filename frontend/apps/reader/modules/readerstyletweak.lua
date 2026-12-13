@@ -604,10 +604,11 @@ You can enable individual tweaks on this book with a tap, or view more details a
                                 dispatcherRegisterStyleTweak(item.id, item.title)
                                 -- The Action List listens for this event to refresh its
                                 -- available actions while the Reader is still open.
-                                UIManager:broadcastEvent(Event:new("DispatcherActionNameChanged",
-                                    { old_name = nil, new_name = toggle_action }))
-                                UIManager:broadcastEvent(Event:new("DispatcherActionNameChanged",
-                                    { old_name = nil, new_name = set_action }))
+                                -- Notify dispatcher consumers that the action catalog changed.
+                                -- DispatcherActionNameChanged is reserved for renaming existing
+                                -- actions in saved gesture/hotkey mappings.
+                                UIManager:broadcastEvent(Event:new("DispatcherRegisterActions"))
+                                UIManager:broadcastEvent(Event:new("RebuildMenu"))
                             end
                             touchmenu_instance:updateItems()
                         end,
@@ -930,10 +931,9 @@ function ReaderStyleTweak:refreshUserStyleTweaks()
                                     local set_action = self.dispatcher_prefix_set .. id
                                     dispatcherRegisterStyleTweak(id, item.title)
                                     -- Refresh the Action List immediately after adding actions.
-                                    UIManager:broadcastEvent(Event:new("DispatcherActionNameChanged",
-                                        { old_name = nil, new_name = toggle_action }))
-                                    UIManager:broadcastEvent(Event:new("DispatcherActionNameChanged",
-                                        { old_name = nil, new_name = set_action }))
+                                    -- Refresh the dispatcher action catalog and any open action menus.
+                                    UIManager:broadcastEvent(Event:new("DispatcherRegisterActions"))
+                                    UIManager:broadcastEvent(Event:new("RebuildMenu"))
                                 end
                                 touchmenu_instance:updateItems()
                             end,
