@@ -672,8 +672,6 @@ function Generator.parse(css)
         ["font-size"] = { "blockquote_paragraph", "bracket_text" },
         ["line-height"] = { "blockquote_paragraph", "bracket_text" },
         ["text-indent"] = { "blockquote_paragraph" },
-        ["margin-top"] = { "blockquote_paragraph" },
-        ["margin-bottom"] = { "blockquote_paragraph" },
         ["background-color"] = { "bracket_text" },
         ["display"] = { "bracket_text" },
         ["box-shadow"] = { "bracket_text" },
