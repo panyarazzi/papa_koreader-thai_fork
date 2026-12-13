@@ -20,7 +20,7 @@ describe("Font-based CSS generator", function()
             },
         }))
 
-        assert.is_true(css:find("p.strong,\\np.em {", 1, true) ~= nil)
+        assert.is_true(css:find("p.strong,\np.em {", 1, true) ~= nil)
         assert.is_true(css:find('font-family: "FC Hype [Non-commercial use]" !important;', 1, true) ~= nil)
         assert.is_true(css:find("font-weight: 700 !important;", 1, true) ~= nil)
         assert.is_true(css:find("text-indent: 0 !important;", 1, true) ~= nil)
@@ -33,8 +33,8 @@ describe("Font-based CSS generator", function()
             inline_em = { ["font-family"] = "FC Hype [Non-commercial use]", ["font-weight"] = "300" },
         }))
 
-        assert.is_true(css:find("strong,\\nb {", 1, true) ~= nil)
-        assert.is_true(css:find("em,\\ni {", 1, true) ~= nil)
+        assert.is_true(css:find("strong,\nb {", 1, true) ~= nil)
+        assert.is_true(css:find("em,\ni {", 1, true) ~= nil)
         assert.is_true(css:find("/* BEGIN PAPA_GENERATOR_GROUP:inline_strong */", 1, true) ~= nil)
         assert.is_true(css:find("/* BEGIN PAPA_GENERATOR_GROUP:inline_em */", 1, true) ~= nil)
         assert.is_true(css:find("Preserve original EPUB italic styling. Do not force font-style.", 1, true) ~= nil)
@@ -47,7 +47,7 @@ describe("Font-based CSS generator", function()
             "p.strong, p.em { font-size: 1.1em; }",
             "strong, b { font-family: A; font-weight: 700; }",
             "em, i { font-family: B; font-weight: 300; }",
-        }, "\\n"))
+        }, "\n"))
 
         assert.equals("1.1em", parsed.strong_em_paragraphs["font-size"])
         assert.equals("A", parsed.inline_strong["font-family"])
@@ -201,7 +201,7 @@ describe("Font-based CSS generator", function()
         assert.is_true(css:find("blockquote p.em strong", 1, true) ~= nil)
         assert.is_true(css:find("blockquote p.strong em", 1, true) ~= nil)
         assert.is_true(css:find("font-size: inherit !important;", 1, true) ~= nil)
-        assert.is_true(css:find("\\n", 1, true) == nil)
+        assert.is_true(css:find("\n", 1, true) == nil)
     end)
 
     it("safely edits strong and em when the source combines their selectors", function()
@@ -213,9 +213,25 @@ describe("Font-based CSS generator", function()
 
         assert.is_nil(err)
         assert.is_true(updated:find("strong, em { font-size: 0.8em; color: red; }", 1, true) ~= nil)
-        assert.is_true(updated:find("strong {", 1, true) ~= nil)
+        assert.is_true(updated:find("strong,\nb {", 1, true) ~= nil)
         assert.is_true(updated:find("font-size: 1.1em;", 1, true) ~= nil)
         assert.is_nil(updated:find("em {\n    font-size: 1.1em;", 1, true))
+    end)
+
+    it("splits legacy mixed strong and em rules into the PapaKoReader bold and italic groups on edit", function()
+        local generator = getGenerator()
+        local original = "strong, em { font-size: 0.8em; color: red; }"
+        local updated, err = generator.applyChanges(original, {
+            inline_strong = { ["font-size"] = "1.1em" },
+            inline_em = { ["font-size"] = "1.2em" },
+        })
+
+        assert.is_nil(err)
+        assert.is_true(updated:find("strong, em { font-size: 0.8em; color: red; }", 1, true) ~= nil)
+        assert.is_true(updated:find("strong,\nb {", 1, true) ~= nil)
+        assert.is_true(updated:find("em,\ni {", 1, true) ~= nil)
+        assert.is_true(updated:find("font-size: 1.1em;", 1, true) ~= nil)
+        assert.is_true(updated:find("font-size: 1.2em;", 1, true) ~= nil)
     end)
 
     it("updates only the selected nested emphasis declaration in the original CSS", function()
