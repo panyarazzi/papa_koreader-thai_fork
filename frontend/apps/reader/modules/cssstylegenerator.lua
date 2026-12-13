@@ -131,15 +131,18 @@ local function stripTextScopeOverride(css)
     return css
 end
 
-local function appendCenteringOverride(css)
+local function appendCenteringOverride(css, include_text_scope)
     local clean, err = stripCenteringOverride(css)
     if not clean then return nil, err end
     clean, err = stripTextScopeOverride(clean)
     if not clean then return nil, err end
     clean = clean:gsub("%s+$", "")
     if clean ~= "" then clean = clean .. "\n\n" end
-    return clean .. Generator.centeringOverride .. "\n\n"
-        .. Generator.textScopeOverride .. "\n"
+    clean = clean .. Generator.centeringOverride .. "\n"
+    if include_text_scope then
+        clean = clean .. "\n" .. Generator.textScopeOverride .. "\n"
+    end
+    return clean
 end
 
 -- Selector order follows the typography structure already used by the
@@ -297,6 +300,37 @@ Generator.groups = {
         },
     },
 }
+
+local function hasQuoteParameters(parameters)
+    local quote_group_ids = {
+        "quotes", "blockquote", "blockquote_paragraph",
+        "blockquote_strong_paragraph", "blockquote_em_paragraph",
+        "blockquote_inline_strong", "blockquote_inline_em", "bracket_text",
+    }
+    for _, group_id in ipairs(quote_group_ids) do
+        local group = Generator.getGroup(group_id)
+        local values = parameters and parameters[group_id]
+        if group and values then
+            for _, property in ipairs(group.properties) do
+                local value = values[property]
+                if value ~= nil and value ~= "" then return true end
+            end
+        end
+    end
+    return false
+end
+
+local function hasQuoteChanges(changes)
+    local quote_group_ids = {
+        "quotes", "blockquote", "blockquote_paragraph",
+        "blockquote_strong_paragraph", "blockquote_em_paragraph",
+        "blockquote_inline_strong", "blockquote_inline_em", "bracket_text",
+    }
+    for _, group_id in ipairs(quote_group_ids) do
+        if changes and changes[group_id] then return true end
+    end
+    return false
+end
 
 local function validValue(value)
     return type(value) == "string"
@@ -780,7 +814,7 @@ function Generator.build(parameters, cleared)
             lines[#lines + 1] = ""
         end
     end
-    return appendCenteringOverride(table.concat(lines, "\n"))
+    return appendCenteringOverride(table.concat(lines, "\n"), hasQuoteParameters(parameters))
 end
 
 -- Strictly recognizes the generator's own format. It does not attempt to
@@ -1062,11 +1096,12 @@ function Generator.applyChanges(original_css, changes)
     if type(original_css) ~= "string" then
         return nil, _("The original stylesheet is not readable.")
     end
+    local had_text_scope = original_css:find(Generator.TEXT_SCOPE_OVERRIDE_BEGIN, 1, true) ~= nil
     local clean_css, clean_err = stripCenteringOverride(original_css)
     if not clean_css then return nil, clean_err end
     original_css = clean_css
     if type(changes) ~= "table" then
-        return appendCenteringOverride(original_css)
+        return appendCenteringOverride(original_css, had_text_scope)
     end
 
     local rules = {}
@@ -1089,7 +1124,7 @@ function Generator.applyChanges(original_css, changes)
         end
         if has_changes then break end
     end
-    if not has_changes then return appendCenteringOverride(original_css) end
+    if not has_changes then return appendCenteringOverride(original_css, had_text_scope) end
 
     for group_index, group in ipairs(Generator.groups) do
         local group_changes = changes[group.id]
@@ -1244,7 +1279,7 @@ function Generator.applyChanges(original_css, changes)
         local separator = result:match("%s$") and "\n" or "\n\n"
         result = result .. separator .. table.concat(appended, "\n\n") .. "\n"
     end
-    return appendCenteringOverride(result)
+    return appendCenteringOverride(result, had_text_scope or hasQuoteChanges(changes))
 end
 
 return Generator
