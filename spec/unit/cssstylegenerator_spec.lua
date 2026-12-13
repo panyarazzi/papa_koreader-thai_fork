@@ -371,6 +371,37 @@ describe("Font-based CSS generator", function()
             paragraph = { ["font-family"] = "ฟอนต์ไทย" },
         }))
     end)
+    it("protects Blockquote and Bracket Text font families from nested emphasis", function()
+        local generator = getGenerator()
+        local generated = assert(generator.build({
+            blockquote = { ["font-family"] = "Sarabun", ["background-color"] = "#eeeeee" },
+            bracket_text = { ["font-family"] = "FC Hype", ["background-color"] = "#dddddd" },
+            inline_em = { ["font-family"] = "Noto Sans Thai", ["font-weight"] = "400" },
+        }))
+        assert.is_true(generated:find("PAPA_KOREADER_TEXT_SCOPE_OVERRIDE_BEGIN", 1, true) ~= nil)
+        assert.is_true(generated:find("blockquote em, blockquote i, blockquote strong, blockquote b,", 1, true) ~= nil)
+        assert.is_true(generated:find("span.bracket-text em, span.bracket-text i,", 1, true) ~= nil)
+        assert.is_true(generated:find("font-family: inherit !important;", 1, true) ~= nil)
+        assert.is_true(generated:find("background-color: transparent !important;", 1, true) ~= nil)
+        assert.is_true(generated:find('font-family: "Sarabun" !important;', 1, true) ~= nil)
+        assert.is_true(generated:find('font-family: "FC Hype" !important;', 1, true) ~= nil)
+
+        local legacy = table.concat({
+            "blockquote { font-family: Sarabun !important; background-color: #eeeeee !important; }",
+            "span.bracket-text { font-family: FC Hype !important; background-color: #dddddd !important; }",
+            "em, i { font-family: Noto Sans Thai !important; font-weight: 400 !important; }",
+        }, "\\n")
+        local edited = assert(generator.applyChanges(legacy, {
+            inline_em = { ["font-family"] = "Noto Sans Thai", ["font-weight"] = "400" },
+        }))
+        assert.is_true(edited:find("PAPA_KOREADER_TEXT_SCOPE_OVERRIDE_BEGIN", 1, true) ~= nil)
+        assert.is_true(edited:find("blockquote { font-family: Sarabun !important; background-color: #eeeeee !important; }", 1, true) ~= nil)
+        assert.is_true(edited:find("span.bracket-text { font-family: FC Hype !important; background-color: #dddddd !important; }", 1, true) ~= nil)
+        local edited_again = assert(generator.applyChanges(edited, {}))
+        local _, scope_count = edited_again:gsub("PAPA_KOREADER_TEXT_SCOPE_OVERRIDE_BEGIN", "")
+        assert.equals(1, scope_count)
+    end)
+
     it("includes centering compatibility rules in created and edited stylesheets", function()
         local generator = getGenerator()
         local generated, build_err = generator.build({})
