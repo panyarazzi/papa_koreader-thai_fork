@@ -414,7 +414,16 @@ describe("Font-based CSS generator", function()
         }))
         assert.is_nil(edited_body_only:find(generator.TEXT_SCOPE_OVERRIDE_BEGIN, 1, true))
 
-        local existing_scope = "p { color: red; }\n\n" .. generator.textScopeOverride
+        local stale_scope = "p { color: red; }\n\n" .. generator.textScopeOverride
+        local cleaned_stale_scope = assert(generator.applyChanges(stale_scope, {
+            body = { ["font-size"] = "1.1em" },
+        }))
+        assert.is_nil(cleaned_stale_scope:find(generator.TEXT_SCOPE_OVERRIDE_BEGIN, 1, true))
+
+        local existing_scope = table.concat({
+            "blockquote { font-family: Quote Font; }",
+            "span.bracket-text { font-family: Quote Font; }",
+        }, "\n") .. "\n\n" .. generator.textScopeOverride
         local edited_with_scope = assert(generator.applyChanges(existing_scope, {
             body = { ["font-size"] = "1.1em" },
         }))
