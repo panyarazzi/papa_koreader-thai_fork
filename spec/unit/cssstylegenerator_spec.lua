@@ -38,9 +38,8 @@ describe("Font-based CSS generator", function()
         assert.is_true(css:find("/* BEGIN PAPA_GENERATOR_GROUP:inline_strong */", 1, true) ~= nil)
         assert.is_true(css:find("/* BEGIN PAPA_GENERATOR_GROUP:inline_em */", 1, true) ~= nil)
         assert.is_true(css:find("Preserve original EPUB italic styling. Do not force font-style.", 1, true) ~= nil)
-        assert.is_true(css:find("blockquote em, blockquote i,", 1, true) ~= nil)
-        assert.is_true(css:find("font-style: italic !important;", 1, true) ~= nil)
-        assert.is_nil(css:find("em, i {\n    font-style:", 1, true))
+        assert.is_nil(css:find("font-style:", 1, true))
+        assert.is_nil(css:find("PAPA_KOREADER_TEXT_SCOPE_OVERRIDE_BEGIN", 1, true))
     end)
 
     it("reads legacy strong, b, em and i selectors into the three PapaKoReader groups", function()
@@ -401,6 +400,25 @@ describe("Font-based CSS generator", function()
         assert.is_true(generated:find("font-family: inherit !important;", 1, true) ~= nil)
         assert.is_true(generated:find("blockquote em, blockquote i,", 1, true) ~= nil)
         assert.is_true(generated:find("font-style: italic !important;", 1, true) ~= nil)
+    end)
+
+    it("adds quote inheritance rules only when a Quotes context is configured", function()
+        local generator = getGenerator()
+        local body_only = assert(generator.build({
+            body = { ["font-family"] = "Sarabun", ["font-size"] = "1em" },
+        }))
+        assert.is_nil(body_only:find(generator.TEXT_SCOPE_OVERRIDE_BEGIN, 1, true))
+
+        local edited_body_only = assert(generator.applyChanges("p { color: red; }", {
+            body = { ["font-size"] = "1.1em" },
+        }))
+        assert.is_nil(edited_body_only:find(generator.TEXT_SCOPE_OVERRIDE_BEGIN, 1, true))
+
+        local existing_scope = "p { color: red; }\\n\\n" .. generator.textScopeOverride
+        local edited_with_scope = assert(generator.applyChanges(existing_scope, {
+            body = { ["font-size"] = "1.1em" },
+        }))
+        assert.is_true(edited_with_scope:find(generator.TEXT_SCOPE_OVERRIDE_BEGIN, 1, true) ~= nil)
     end)
 
     it("loads the Blockquote value before Bracket Text and legacy quote paragraph values", function()
