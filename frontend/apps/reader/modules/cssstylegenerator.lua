@@ -724,6 +724,26 @@ function Generator.parse(css)
     return parameters
 end
 
+function Generator.needsQuoteSync(css)
+    if type(css) ~= "string" then return false end
+    local parameters = Generator.parse(css)
+    local quote_group = Generator.getGroup("quotes")
+    local quote_values = parameters.quotes or {}
+    local blockquote_values = parameters.blockquote or {}
+    local bracket_values = parameters.bracket_text or {}
+    for _, property in ipairs(quote_group.properties) do
+        local canonical = quote_values[property]
+        if canonical ~= nil then
+            if blockquote_values[property] ~= canonical or bracket_values[property] ~= canonical then
+                return true
+            end
+        elseif blockquote_values[property] ~= nil or bracket_values[property] ~= nil then
+            return true
+        end
+    end
+    return false
+end
+
 function Generator.getDefaultFilename(parameters)
     local family = parameters and (
         (parameters.paragraph and parameters.paragraph["font-family"])
