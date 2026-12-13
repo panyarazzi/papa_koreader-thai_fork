@@ -19,15 +19,20 @@ Generator.CENTERING_OVERRIDE_END = "/* PAPA_KOREADER_CENTERING_OVERRIDE_END */"
 Generator.TEXT_SCOPE_OVERRIDE_BEGIN = "/* PAPA_KOREADER_TEXT_SCOPE_OVERRIDE_BEGIN */"
 Generator.TEXT_SCOPE_OVERRIDE_END = "/* PAPA_KOREADER_TEXT_SCOPE_OVERRIDE_END */"
 
--- Inline emphasis may remain italic/bold inside these components, but their
--- font family belongs to the containing block. Keep child backgrounds clear
--- so the parent Blockquote/Bracket Text background remains visible.
+-- Every element inside a Blockquote or Bracket Text must inherit the
+-- container's font family. EPUBs often assign another family to nested p/span
+-- wrappers, not just em/strong, so the high-specificity :not() scope is needed.
+-- Inline emphasis keeps its own bold/italic weight and transparent background.
 Generator.textScopeOverride = table.concat({
     Generator.TEXT_SCOPE_OVERRIDE_BEGIN,
+    "blockquote *:not(#papa-koreader-text-scope-never-match),",
+    "span.bracket-text *:not(#papa-koreader-text-scope-never-match) {",
+    "    font-family: inherit !important;",
+    "}",
+    "",
     "blockquote em, blockquote i, blockquote strong, blockquote b,",
     "span.bracket-text em, span.bracket-text i,",
     "span.bracket-text strong, span.bracket-text b {",
-    "    font-family: inherit !important;",
     "    background-color: transparent !important;",
     "}",
     Generator.TEXT_SCOPE_OVERRIDE_END,
