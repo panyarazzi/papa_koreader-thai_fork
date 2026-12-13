@@ -197,6 +197,20 @@ describe("Font-based CSS generator", function()
         assert.is_true(css:find("\\n", 1, true) == nil)
     end)
 
+    it("safely edits strong and em when the source combines their selectors", function()
+        local generator = getGenerator()
+        local original = "strong, em { font-size: 0.8em; color: red; }"
+        local updated, err = generator.applyChanges(original, {
+            inline_strong = { ["font-size"] = "1.1em" },
+        })
+
+        assert.is_nil(err)
+        assert.is_true(updated:find("strong, em { font-size: 0.8em; color: red; }", 1, true) ~= nil)
+        assert.is_true(updated:find("strong {", 1, true) ~= nil)
+        assert.is_true(updated:find("font-size: 1.1em;", 1, true) ~= nil)
+        assert.is_nil(updated:find("em {\\n    font-size: 1.1em;", 1, true))
+    end)
+
     it("updates only the selected nested emphasis declaration in the original CSS", function()
         local generator = getGenerator()
         local original = table.concat({
