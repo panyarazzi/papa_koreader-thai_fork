@@ -607,9 +607,7 @@ function Generator.parse(css)
                 quote_priority = math.max(quote_priority, 3)
             elseif selector:match("^blockquote%s+p")
                 or selector:match("^blockquote%s+span")
-                or selector:match("^blockquote%s+div")
-                or selector:match("^blockquote%s+strong")
-                or selector:match("^blockquote%s+em") then
+                or selector:match("^blockquote%s+div") then
                 quote_priority = math.max(quote_priority, 2)
             elseif selector == "span.bracket-text" then
                 quote_priority = math.max(quote_priority, 1)
