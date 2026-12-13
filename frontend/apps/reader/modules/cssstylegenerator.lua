@@ -302,20 +302,12 @@ Generator.groups = {
 }
 
 local function hasQuoteParameters(parameters)
-    local quote_group_ids = {
-        "quotes", "blockquote", "blockquote_paragraph",
-        "blockquote_strong_paragraph", "blockquote_em_paragraph",
-        "blockquote_inline_strong", "blockquote_inline_em", "bracket_text",
-    }
-    for _, group_id in ipairs(quote_group_ids) do
-        local group = Generator.getGroup(group_id)
-        local values = parameters and parameters[group_id]
-        if group and values then
-            for _, property in ipairs(group.properties) do
-                local value = values[property]
-                if value ~= nil and value ~= "" then return true end
-            end
-        end
+    local group = Generator.getGroup("quotes")
+    local values = parameters and parameters.quotes
+    if not group or not values then return false end
+    for _, property in ipairs(group.properties) do
+        local value = values[property]
+        if value ~= nil and value ~= "" then return true end
     end
     return false
 end
