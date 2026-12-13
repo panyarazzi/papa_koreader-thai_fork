@@ -26,7 +26,9 @@ Generator.centeringOverride = table.concat({
     ".separator, .divider, .chapter-separator, .chapter_separator,",
     ".scene-break, .scene_break,",
     ".center, p.center, div.center, center,",
-    'p[align="center"], div[align="center"], [align="center"] {',
+    'p[align="center"], div[align="center"], td[align="center"],',
+    'p[style*="text-align: center"], div[style*="text-align: center"],',
+    'p[style*="text-align:center"], div[style*="text-align:center"] {'
     "    display: block !important;",
     "    width: 100% !important;",
     "    text-align: center !important;",
@@ -950,7 +952,7 @@ function Generator.applyChanges(original_css, changes)
     if not clean_css then return nil, clean_err end
     original_css = clean_css
     if type(changes) ~= "table" then
-        return original_css
+        return appendCenteringOverride(original_css)
     end
 
     local rules = {}
