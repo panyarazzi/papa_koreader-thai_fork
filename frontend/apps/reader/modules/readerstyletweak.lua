@@ -975,13 +975,21 @@ local function writeUserCssSafely(path, content)
 
     local backup_path
     if lfs.attributes(path, "mode") == "file" then
-        local suffix = tostring(os.time())
-        backup_path = path .. ".bak." .. suffix
-        local index = 1
-        while lfs.attributes(backup_path) do
-            backup_path = path .. ".bak." .. suffix .. "." .. index
-            index = index + 1
+        -- Keep backups out of the active stylesheet directory. Store only
+        -- the latest previous version for each stylesheet.
+        local directory = path:match("^(.*)/[^/]+$") or "."
+        local filename = path:match("([^/]+)$")
+        local backup_directory = directory .. "/backup"
+        if lfs.attributes(backup_directory, "mode") ~= "directory" then
+            local made, mkdir_err = lfs.mkdir(backup_directory)
+            if not made and lfs.attributes(backup_directory, "mode") ~= "directory" then
+                os.remove(temp_path)
+                return nil, mkdir_err or _("Could not create the stylesheet backup folder.")
+            end
         end
+        backup_path = backup_directory .. "/" .. filename .. ".bak"
+        -- On KOReader's Android/Linux filesystem, rename replaces an
+        -- existing destination file, so this remains a single rolling backup.
         local moved, move_err = os.rename(path, backup_path)
         if not moved then
             os.remove(temp_path)
