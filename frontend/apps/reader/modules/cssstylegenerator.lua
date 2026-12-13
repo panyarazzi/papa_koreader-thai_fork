@@ -16,6 +16,22 @@ Generator.FORMAT_VERSION = 2
 -- class-based and legacy HTML alignment patterns in one final override.
 Generator.CENTERING_OVERRIDE_BEGIN = "/* PAPA_KOREADER_CENTERING_OVERRIDE_BEGIN */"
 Generator.CENTERING_OVERRIDE_END = "/* PAPA_KOREADER_CENTERING_OVERRIDE_END */"
+Generator.TEXT_SCOPE_OVERRIDE_BEGIN = "/* PAPA_KOREADER_TEXT_SCOPE_OVERRIDE_BEGIN */"
+Generator.TEXT_SCOPE_OVERRIDE_END = "/* PAPA_KOREADER_TEXT_SCOPE_OVERRIDE_END */"
+
+-- Inline emphasis may remain italic/bold inside these components, but their
+-- font family belongs to the containing block. Keep child backgrounds clear
+-- so the parent Blockquote/Bracket Text background remains visible.
+Generator.textScopeOverride = table.concat({
+    Generator.TEXT_SCOPE_OVERRIDE_BEGIN,
+    "blockquote em, blockquote i, blockquote strong, blockquote b,",
+    "span.bracket-text em, span.bracket-text i,",
+    "span.bracket-text strong, span.bracket-text b {",
+    "    font-family: inherit !important;",
+    "    background-color: transparent !important;",
+    "}",
+    Generator.TEXT_SCOPE_OVERRIDE_END,
+}, "\n")
 
 Generator.centeringOverride = table.concat({
     Generator.CENTERING_OVERRIDE_BEGIN,
@@ -86,12 +102,27 @@ local function stripCenteringOverride(css)
     return css
 end
 
+local function stripTextScopeOverride(css)
+    local first = css:find(Generator.TEXT_SCOPE_OVERRIDE_BEGIN, 1, true)
+    local last = css:find(Generator.TEXT_SCOPE_OVERRIDE_END, 1, true)
+    if first and last and last >= first then
+        local after = last + #Generator.TEXT_SCOPE_OVERRIDE_END
+        return css:sub(1, first - 1) .. css:sub(after)
+    elseif first or last then
+        return nil, _("The stylesheet contains an incomplete text-scope compatibility block.")
+    end
+    return css
+end
+
 local function appendCenteringOverride(css)
     local clean, err = stripCenteringOverride(css)
     if not clean then return nil, err end
+    clean, err = stripTextScopeOverride(clean)
+    if not clean then return nil, err end
     clean = clean:gsub("%s+$", "")
     if clean ~= "" then clean = clean .. "\n\n" end
-    return clean .. Generator.centeringOverride .. "\n"
+    return clean .. Generator.centeringOverride .. "\n\n"
+        .. Generator.textScopeOverride .. "\n"
 end
 
 -- Selector order follows the typography structure already used by the
