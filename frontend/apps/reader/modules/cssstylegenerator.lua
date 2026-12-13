@@ -19,15 +19,27 @@ Generator.CENTERING_OVERRIDE_END = "/* PAPA_KOREADER_CENTERING_OVERRIDE_END */"
 Generator.TEXT_SCOPE_OVERRIDE_BEGIN = "/* PAPA_KOREADER_TEXT_SCOPE_OVERRIDE_BEGIN */"
 Generator.TEXT_SCOPE_OVERRIDE_END = "/* PAPA_KOREADER_TEXT_SCOPE_OVERRIDE_END */"
 
--- Keep inline emphasis inside Blockquotes/Bracket Text from taking a
--- global background or font family. Do not blanket-override all descendants:
--- Blockquote paragraph and inline groups have their own explicit settings.
+-- Blockquotes and Bracket Text own the typography of all their contents.
+-- Descendants inherit the container's family, weight, size and line-height;
+-- em/i add only italic styling and must not switch to the global Italic font.
 Generator.textScopeOverride = table.concat({
     Generator.TEXT_SCOPE_OVERRIDE_BEGIN,
-    "blockquote em, blockquote i, blockquote strong, blockquote b,",
-    "span.bracket-text em, span.bracket-text i,",
-    "span.bracket-text strong, span.bracket-text b {",
+    "blockquote *:not(#papa-koreader-text-scope-never-match),",
+    "span.bracket-text *:not(#papa-koreader-text-scope-never-match) {",
     "    font-family: inherit !important;",
+    "    font-weight: inherit !important;",
+    "    font-size: inherit !important;",
+    "    line-height: inherit !important;",
+    "}",
+    "",
+    "blockquote em, blockquote i,",
+    "span.bracket-text em, span.bracket-text i {",
+    "    font-style: italic !important;",
+    "    background-color: transparent !important;",
+    "}",
+    "",
+    "blockquote strong, blockquote b,",
+    "span.bracket-text strong, span.bracket-text b {",
     "    background-color: transparent !important;",
     "}",
     Generator.TEXT_SCOPE_OVERRIDE_END,
