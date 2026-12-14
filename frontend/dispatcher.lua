@@ -887,8 +887,16 @@ function Dispatcher.getDisplayList(settings, for_sorting)
     for item, v in Dispatcher.iter_func(settings) do
         if type(item) == "number" then item = v end
         if isAvailable(settingsList[item]) then
+            local action_text = Dispatcher:getNameFromItem(item, settings)
+            local action = settingsList[item]
+            -- Show the live state of toggle actions in the shortcut Action List.
+            -- The state provider reads the owning feature's source state, not a
+            -- separate cached flag.
+            if not for_sorting and action.is_checked_func and action.is_checked_func() then
+                action_text = "✓ " .. action_text
+            end
             table.insert(item_table, {
-                text = Dispatcher:getNameFromItem(item, settings),
+                text = action_text,
                 key = item,
                 checked_func = is_check_mark and function()
                     return settings.settings.quickmenu_separators and settings.settings.quickmenu_separators[item]
