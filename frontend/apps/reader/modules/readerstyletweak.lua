@@ -1360,6 +1360,21 @@ function ReaderStyleTweak:onEditFontStyleGroup(group)
     }
     local current = self.font_style_parameters[group.id] or {}
     local buttons = {}
+    local group_help = {
+        strong_em_paragraphs = "กลุ่มนี้ใช้กับย่อหน้าที่ EPUB กำหนด class เป็น p.strong หรือ p.em โดยตั้งค่าร่วมกันทั้งสองแบบ ไม่ใช่แท็กตัวหนา/ตัวเอียงที่อยู่ภายในย่อหน้า\n\nตัวอย่าง: <p class=\"em\">ข้อความหลัก <strong>ข้อความเน้น</strong></p>\n\nย่อหน้าทั้งย่อหน้าใช้ค่าจาก Bold / Italic Paragraphs ส่วน strong ที่ซ้อนอยู่ยังคงเป็นตัวหนา แต่ไม่เปลี่ยนแบบอักษรหรือขนาดตามการตั้งค่า Bold Text ทั่วไป",
+        inline_strong = "ใช้กำหนดรูปแบบให้แท็ก <strong> และ <b> ที่อยู่ในเนื้อหาทั่วไป โดยไม่ใช่การตั้งค่าของย่อหน้า p.strong\n\nตัวอย่าง: ข้อความ <strong>เน้นตัวหนา</strong> หรือ <b>เน้นตัวหนา</b>\n\nถ้าแท็กเหล่านี้อยู่ภายใน p.strong, p.em หรือ Quotes ระบบจะรักษาแบบอักษรและขนาดตามขอบเขตของข้อความแม่ พร้อมคงความหมายตัวหนาไว้",
+        inline_em = "ใช้กำหนดแบบอักษร ขนาด และน้ำหนักของแท็ก <em> และ <i> ในเนื้อหาทั่วไป โดยแยกจากการตั้งค่าของย่อหน้า p.em\n\nตัวอย่าง: ข้อความ <em>เน้นตัวเอียง</em> หรือ <i>เน้นตัวเอียง</i>\n\nหากแท็กอยู่ภายใน p.strong, p.em หรือ Quotes ระบบจะรักษาแบบอักษรและขนาดตามข้อความแม่ พร้อมคงลักษณะตัวเอียงไว้",
+        quotes = "ใช้กำหนดกรอบ Quotes ทั้ง blockquote และ span.bracket-text รวมถึงแบบอักษร ขนาด ระยะบรรทัด พื้นหลัง และระยะขอบ\n\nข้อความทุกระดับภายในกรอบจะยึดแบบอักษรและขนาดตาม Quotes ไม่ถูกการตั้งค่า Bold Text หรือ Italic Text จากภายนอกแทรกแซง ส่วน <strong>/<b> ยังคงตัวหนา และ <em>/<i> ยังคงตัวเอียง\n\nตัวอย่าง: <blockquote><p>ข้อความอ้างอิง <em>เน้นตัวเอียง</em></p></blockquote>",
+    }
+    if group_help[group.id] then
+        table.insert(buttons, {{
+            text = "คำอธิบายและตัวอย่างการใช้งาน",
+            align = "left",
+            callback = function()
+                UIManager:show(InfoMessage:new{ text = group_help[group.id] })
+            end,
+        }})
+    end
     for _, property in ipairs(group.properties) do
         local value = current[property]
         local label = (property_titles[property] or property) .. ": " .. (value and tostring(value) or translate("Not set"))
