@@ -225,6 +225,19 @@ describe("Font-based CSS generator", function()
         assert.is_true(css:find("span.bracket-text *:not(#papa-koreader-text-scope-never-match)", 1, true) ~= nil)
     end)
 
+    it("always protects nested em sizing even when only the global Italic Text group is configured", function()
+        local generator = getGenerator()
+        local css = assert(generator.build({
+            inline_em = {
+                ["font-size"] = "0.8em",
+            },
+        }))
+        assert.is_true(css:find("PAPA_KOREADER_TEXT_SCOPE_OVERRIDE_BEGIN", 1, true) ~= nil)
+        assert.is_true(css:find("p.strong *, p.em * {", 1, true) ~= nil)
+        assert.is_true(css:find("font-size: inherit !important;", 1, true) ~= nil)
+        assert.is_true(css:find("p.strong em, p.strong i, p.em em, p.em i {", 1, true) ~= nil)
+    end)
+
     it("adds the paragraph text-scope compatibility block when editing legacy p.strong or p.em styles", function()
         local generator = getGenerator()
         local original = "p.strong, p.em { font-family: A; font-size: 1em; }"
