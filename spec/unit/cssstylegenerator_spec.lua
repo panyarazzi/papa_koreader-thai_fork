@@ -192,6 +192,51 @@ describe("Font-based CSS generator", function()
     end)
 
 
+    it("keeps Nested Emphasis internal instead of exposing an unexplained editor group", function()
+        local generator = getGenerator()
+        local group = generator.getGroup("nested_emphasis")
+        assert.is_not_nil(group)
+        assert.is_true(group.hidden)
+    end)
+
+    it("protects nested typography in p.strong, p.em, Quotes and Bracketing", function()
+        local generator = getGenerator()
+        local css = assert(generator.build({
+            strong_em_paragraphs = {
+                ["font-family"] = "FC Hype",
+                ["font-size"] = "1.1em",
+                ["line-height"] = "1.8",
+            },
+            quotes = {
+                ["font-family"] = "Noto Sans Thai",
+                ["font-size"] = "1em",
+            },
+        }))
+
+        assert.is_true(css:find("p.strong *, p.em * {", 1, true) ~= nil)
+        assert.is_true(css:find("font-family: inherit !important;", 1, true) ~= nil)
+        assert.is_true(css:find("font-size: inherit !important;", 1, true) ~= nil)
+        assert.is_true(css:find("line-height: inherit !important;", 1, true) ~= nil)
+        assert.is_true(css:find("p.strong strong, p.strong b, p.em strong, p.em b {", 1, true) ~= nil)
+        assert.is_true(css:find("font-weight: bold !important;", 1, true) ~= nil)
+        assert.is_true(css:find("p.strong em, p.strong i, p.em em, p.em i {", 1, true) ~= nil)
+        assert.is_true(css:find("font-style: italic !important;", 1, true) ~= nil)
+        assert.is_true(css:find("blockquote *:not(#papa-koreader-text-scope-never-match)", 1, true) ~= nil)
+        assert.is_true(css:find("span.bracket-text *:not(#papa-koreader-text-scope-never-match)", 1, true) ~= nil)
+    end)
+
+    it("adds the paragraph text-scope compatibility block when editing legacy p.strong or p.em styles", function()
+        local generator = getGenerator()
+        local original = "p.strong, p.em { font-family: A; font-size: 1em; }"
+        local updated, err = generator.applyChanges(original, {
+            strong_em_paragraphs = { ["font-size"] = "1.1em" },
+        })
+        assert.is_nil(err)
+        assert.is_true(updated:find("PAPA_KOREADER_TEXT_SCOPE_OVERRIDE_BEGIN", 1, true) ~= nil)
+        assert.is_true(updated:find("p.strong *, p.em * {", 1, true) ~= nil)
+        assert.is_true(updated:find("p.strong strong, p.strong b, p.em strong, p.em b {", 1, true) ~= nil)
+    end)
+
     it("keeps nested Strong and Em text at the paragraph font size in both paragraph types", function()
         local generator = getGenerator()
         local css = assert(generator.build({}))
