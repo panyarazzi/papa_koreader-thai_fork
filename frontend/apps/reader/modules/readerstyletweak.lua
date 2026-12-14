@@ -714,7 +714,13 @@ You can enable individual tweaks on this book with a tap, or view more details a
     -- create files after ReaderStyleTweak:init(), so the initial menu table
     -- may otherwise remain stale until the Reader is restarted.
     self.user_tweaks_menu_item.sub_item_table_func = function()
-        self:refreshUserStyleTweaks()
+        -- Never let a filesystem/index refresh crash the Reader menu.
+        local ok, err = pcall(function()
+            self:refreshUserStyleTweaks()
+        end)
+        if not ok then
+            StyleDiagnostics.log("user-style-menu-refresh-failed", tostring(err))
+        end
         return self.user_tweaks_sub_item_table
     end
 
@@ -953,8 +959,12 @@ function ReaderStyleTweak:refreshUserStyleTweaks()
         end
     end
     table.sort(submenu, function(a, b)
-        local at = a.tweak_id and self.tweaks_by_id[a.tweak_id].title or ""
-        local bt = b.tweak_id and self.tweaks_by_id[b.tweak_id].title or ""
+        -- Be defensive: stale menu rows or duplicate basenames must not
+        -- dereference a missing tweak definition while opening this submenu.
+        local a_tweak = a.tweak_id and self.tweaks_by_id[a.tweak_id]
+        local b_tweak = b.tweak_id and self.tweaks_by_id[b.tweak_id]
+        local at = a_tweak and a_tweak.title or (a.tweak_id and tostring(a.tweak_id) or "")
+        local bt = b_tweak and b_tweak.title or (b.tweak_id and tostring(b.tweak_id) or "")
         if at == "" then return false end
         if bt == "" then return true end
         return at:lower() < bt:lower()
