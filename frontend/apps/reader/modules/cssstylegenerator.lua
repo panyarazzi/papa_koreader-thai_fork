@@ -1147,7 +1147,6 @@ function Generator.applyChanges(original_css, changes)
     if type(original_css) ~= "string" then
         return nil, _("The original stylesheet is not readable.")
     end
-    local had_text_scope = original_css:find(Generator.TEXT_SCOPE_OVERRIDE_BEGIN, 1, true) ~= nil
     local has_text_scope_parameters = hasTextScopeParameters(Generator.parse(original_css))
     local keep_text_scope = has_text_scope_parameters
     local clean_css, clean_err = stripCenteringOverride(original_css)
