@@ -478,7 +478,20 @@ local function dispatcherRegisterStyleTweak(tweak_id, tweak_title)
         {category="string", event="ToggleStyleTweak", arg=tweak_id, title=T(_("Style tweak '%1'"), tweak_title), rolling=true,
             args={true, false}, toggle={_("on"), _("off")}})
     Dispatcher:registerAction(ReaderStyleTweak.dispatcher_prefix_toggle..tweak_id,
-        {category="none", event="ToggleStyleTweak", arg=tweak_id, title=T(_("Style tweak '%1' toggle"), tweak_title), rolling=true})
+        {
+            category="none",
+            event="ToggleStyleTweak",
+            arg=tweak_id,
+            title=T(_("Style tweak '%1' toggle"), tweak_title),
+            rolling=true,
+            is_checked_func=function()
+                local reader_ui = require("apps/reader/readerui").instance
+                local style_tweak = reader_ui and reader_ui.styletweak
+                if not style_tweak then return false end
+                local enabled = style_tweak:isTweakEnabled(tweak_id)
+                return enabled
+            end,
+        })
 end
 
 function ReaderStyleTweak:init()
