@@ -19,27 +19,29 @@ Generator.CENTERING_OVERRIDE_END = "/* PAPA_KOREADER_CENTERING_OVERRIDE_END */"
 Generator.TEXT_SCOPE_OVERRIDE_BEGIN = "/* PAPA_KOREADER_TEXT_SCOPE_OVERRIDE_BEGIN */"
 Generator.TEXT_SCOPE_OVERRIDE_END = "/* PAPA_KOREADER_TEXT_SCOPE_OVERRIDE_END */"
 
--- Blockquotes and Bracket Text own the typography of all their contents.
--- Descendants inherit the container's family, weight, size and line-height;
--- em/i add only italic styling and must not switch to the global Italic font.
+-- Keep nested text inside styled paragraphs and quote containers in the
+-- typography scope of their parent. Preserve semantic bold/italic emphasis.
 Generator.textScopeOverride = table.concat({
     Generator.TEXT_SCOPE_OVERRIDE_BEGIN,
     "blockquote *:not(#papa-koreader-text-scope-never-match),",
-    "span.bracket-text *:not(#papa-koreader-text-scope-never-match) {",
+    "span.bracket-text *:not(#papa-koreader-text-scope-never-match),",
+    "p.strong *, p.em * {",
     "    font-family: inherit !important;",
-    "    font-weight: inherit !important;",
     "    font-size: inherit !important;",
     "    line-height: inherit !important;",
     "}",
     "",
     "blockquote em, blockquote i,",
-    "span.bracket-text em, span.bracket-text i {",
+    "span.bracket-text em, span.bracket-text i,",
+    "p.strong em, p.strong i, p.em em, p.em i {",
     "    font-style: italic !important;",
     "    background-color: transparent !important;",
     "}",
     "",
     "blockquote strong, blockquote b,",
-    "span.bracket-text strong, span.bracket-text b {",
+    "span.bracket-text strong, span.bracket-text b,",
+    "p.strong strong, p.strong b, p.em strong, p.em b {",
+    "    font-weight: bold !important;",
     "    background-color: transparent !important;",
     "}",
     "",
@@ -188,6 +190,7 @@ Generator.groups = {
     {
         id = "nested_emphasis",
         title = _("Nested emphasis in paragraphs"),
+        hidden = true, -- internal compatibility rule; users should not need to configure it
         selectors = {
             "p.em strong", "p.em em", "p.strong strong", "p.strong em",
             "blockquote p.em strong", "blockquote p.em em",
@@ -301,13 +304,17 @@ Generator.groups = {
     },
 }
 
-local function hasQuoteParameters(parameters)
-    local group = Generator.getGroup("quotes")
-    local values = parameters and parameters.quotes
-    if not group or not values then return false end
-    for _, property in ipairs(group.properties) do
-        local value = values[property]
-        if value ~= nil and value ~= "" then return true end
+local function hasTextScopeParameters(parameters)
+    local group_ids = { "strong_em_paragraphs", "quotes" }
+    for _, group_id in ipairs(group_ids) do
+        local group = Generator.getGroup(group_id)
+        local values = parameters and parameters[group_id]
+        if group and values then
+            for _, property in ipairs(group.properties) do
+                local value = values[property]
+                if value ~= nil and value ~= "" then return true end
+            end
+        end
     end
     return false
 end
@@ -858,7 +865,7 @@ function Generator.build(parameters, cleared)
             lines[#lines + 1] = ""
         end
     end
-    return appendCenteringOverride(table.concat(lines, "\n"), hasQuoteParameters(parameters))
+    return appendCenteringOverride(table.concat(lines, "\n"), hasTextScopeParameters(parameters))
 end
 
 -- Strictly recognizes the generator's own format. It does not attempt to
@@ -1141,8 +1148,8 @@ function Generator.applyChanges(original_css, changes)
         return nil, _("The original stylesheet is not readable.")
     end
     local had_text_scope = original_css:find(Generator.TEXT_SCOPE_OVERRIDE_BEGIN, 1, true) ~= nil
-    local had_quote_parameters = hasQuoteParameters(Generator.parse(original_css))
-    local keep_text_scope = had_text_scope and had_quote_parameters
+    local has_text_scope_parameters = hasTextScopeParameters(Generator.parse(original_css))
+    local keep_text_scope = has_text_scope_parameters
     local clean_css, clean_err = stripCenteringOverride(original_css)
     if not clean_css then return nil, clean_err end
     original_css = clean_css
@@ -1325,7 +1332,7 @@ function Generator.applyChanges(original_css, changes)
         local separator = result:match("%s$") and "\n" or "\n\n"
         result = result .. separator .. table.concat(appended, "\n\n") .. "\n"
     end
-    return appendCenteringOverride(result, keep_text_scope or hasQuoteChanges(changes))
+    return appendCenteringOverride(result, keep_text_scope or hasTextScopeParameters(Generator.parse(result)) or hasQuoteChanges(changes))
 end
 
 return Generator
