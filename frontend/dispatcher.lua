@@ -887,16 +887,14 @@ function Dispatcher.getDisplayList(settings, for_sorting)
     for item, v in Dispatcher.iter_func(settings) do
         if type(item) == "number" then item = v end
         if isAvailable(settingsList[item]) then
-            local action_text = Dispatcher:getNameFromItem(item, settings)
             local action = settingsList[item]
-            -- Show the live state of toggle actions in the shortcut Action List.
-            -- The state provider reads the owning feature's source state, not a
-            -- separate cached flag.
-            if not for_sorting and action.is_checked_func and action.is_checked_func() then
-                action_text = "✓ " .. action_text
-            end
+            -- Keep the state alongside the display item so the QuickMenu can
+            -- mark both default and user-renamed action labels consistently.
+            local is_checked = not for_sorting and action.is_checked_func
+                and action.is_checked_func() or false
             table.insert(item_table, {
-                text = action_text,
+                text = Dispatcher:getNameFromItem(item, settings),
+                is_checked = is_checked,
                 key = item,
                 checked_func = is_check_mark and function()
                     return settings.settings.quickmenu_separators and settings.settings.quickmenu_separators[item]
@@ -1517,9 +1515,14 @@ function Dispatcher._showAsMenu(settings, exec_props, rename_callback, rename_ho
         if text then
             local ui = require("apps/reader/readerui").instance or require("apps/filemanager/filemanager").instance
             text = ui.bookinfo:expandString(text)
-            if rename_callback then -- rename mode
-                text = "\u{F040} " .. text -- "pen" symbol
-            end
+        else
+            text = v.text
+        end
+        if v.is_checked then
+            text = "✓ " .. text
+        end
+        if rename_callback then -- rename mode
+            text = "\u{F040} " .. text -- "pen" symbol
         end
         table.insert(buttons, {{
             text = text or v.text,
