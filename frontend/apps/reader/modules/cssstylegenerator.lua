@@ -141,9 +141,9 @@ local function appendCenteringOverride(css, include_text_scope)
     clean = clean:gsub("%s+$", "")
     if clean ~= "" then clean = clean .. "\n\n" end
     clean = clean .. Generator.centeringOverride .. "\n"
-    if include_text_scope then
-        clean = clean .. "\n" .. Generator.textScopeOverride .. "\n"
-    end
+    -- Always append scope protection: inline em/i rules must never shrink
+    -- nested emphasis inside p.strong, p.em, Quotes or Bracketing.
+    clean = clean .. "\n" .. Generator.textScopeOverride .. "\n"
     return clean
 end
 
