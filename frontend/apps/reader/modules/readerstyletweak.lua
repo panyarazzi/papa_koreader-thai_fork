@@ -478,7 +478,20 @@ local function dispatcherRegisterStyleTweak(tweak_id, tweak_title)
         {category="string", event="ToggleStyleTweak", arg=tweak_id, title=T(_("Style tweak '%1'"), tweak_title), rolling=true,
             args={true, false}, toggle={_("on"), _("off")}})
     Dispatcher:registerAction(ReaderStyleTweak.dispatcher_prefix_toggle..tweak_id,
-        {category="none", event="ToggleStyleTweak", arg=tweak_id, title=T(_("Style tweak '%1' toggle"), tweak_title), rolling=true})
+        {
+            category="none",
+            event="ToggleStyleTweak",
+            arg=tweak_id,
+            title=T(_("Style tweak '%1' toggle"), tweak_title),
+            rolling=true,
+            is_checked_func=function()
+                local reader_ui = require("apps/reader/readerui").instance
+                local style_tweak = reader_ui and reader_ui.styletweak
+                if not style_tweak then return false end
+                local enabled = style_tweak:isTweakEnabled(tweak_id)
+                return enabled
+            end,
+        })
 end
 
 function ReaderStyleTweak:init()
@@ -697,6 +710,19 @@ You can enable individual tweaks on this book with a tap, or view more details a
                                             -- limit to 6 user tweaks per page
     self.user_tweaks_menu_item = self.tweaks_table[#self.tweaks_table]
     self.user_tweaks_sub_item_table = self.user_tweaks_menu_item.sub_item_table
+    -- Re-scan user CSS whenever this submenu is opened. The CSS Editor can
+    -- create files after ReaderStyleTweak:init(), so the initial menu table
+    -- may otherwise remain stale until the Reader is restarted.
+    self.user_tweaks_menu_item.sub_item_table_func = function()
+        -- Never let a filesystem/index refresh crash the Reader menu.
+        local ok, err = pcall(function()
+            self:refreshUserStyleTweaks()
+        end)
+        if not ok then
+            StyleDiagnostics.log("user-style-menu-refresh-failed", tostring(err))
+        end
+        return self.user_tweaks_sub_item_table
+    end
 
     -- Font-based generator for creating and editing user Style Tweaks.
     table.insert(self.tweaks_table, {
@@ -933,8 +959,12 @@ function ReaderStyleTweak:refreshUserStyleTweaks()
         end
     end
     table.sort(submenu, function(a, b)
-        local at = a.tweak_id and self.tweaks_by_id[a.tweak_id].title or ""
-        local bt = b.tweak_id and self.tweaks_by_id[b.tweak_id].title or ""
+        -- Be defensive: stale menu rows or duplicate basenames must not
+        -- dereference a missing tweak definition while opening this submenu.
+        local a_tweak = a.tweak_id and self.tweaks_by_id[a.tweak_id]
+        local b_tweak = b.tweak_id and self.tweaks_by_id[b.tweak_id]
+        local at = a_tweak and a_tweak.title or (a.tweak_id and tostring(a.tweak_id) or "")
+        local bt = b_tweak and b_tweak.title or (b.tweak_id and tostring(b.tweak_id) or "")
         if at == "" then return false end
         if bt == "" then return true end
         return at:lower() < bt:lower()
@@ -1267,6 +1297,15 @@ function ReaderStyleTweak:onShowFontStyleGroups()
             }})
         end
     end
+    if self.font_style_path then
+        table.insert(buttons, {{
+            text = _("Save as New CSS"),
+            callback = StyleDiagnostics.guard("save-style-tweaks-as-new", function()
+                UIManager:close(self.font_style_group_dialog)
+                self:onPromptSaveAsNewCss()
+            end),
+        }})
+    end
     table.insert(buttons, {{
         text = self.font_style_path and _("Save changes") or _("Generate stylesheet"),
         callback = StyleDiagnostics.guard("save-style-tweaks", function()
@@ -1307,11 +1346,14 @@ function ReaderStyleTweak:onEditFontStyleGroup(group)
         ["font-weight"] = _("Font weight"),
         ["font-size"] = _("Font size"),
         ["line-height"] = _("Line spacing"),
+        ["color"] = _("Text color"),
         ["text-indent"] = _("First-line indent"),
         ["margin-top"] = _("Space before"),
         ["margin-bottom"] = _("Space after"),
         ["margin"] = _("Outer spacing"),
         ["padding"] = _("Inner spacing"),
+        ["padding-left"] = _("Left inner spacing"),
+        ["padding-right"] = _("Right inner spacing"),
         ["text-align"] = _("Text alignment"),
         ["text-align-last"] = _("Last-line alignment"),
         ["word-break"] = _("Word breaking"),
@@ -1330,9 +1372,30 @@ function ReaderStyleTweak:onEditFontStyleGroup(group)
     }
     local current = self.font_style_parameters[group.id] or {}
     local buttons = {}
+    local group_help = {
+        paragraph = "ใช้กำหนดรูปแบบและระยะห่างของย่อหน้าธรรมดา ค่า Space Before จะใช้กับย่อหน้าทั่วไป และเมื่อย่อหน้าอยู่ถัดจาก Block Quotes โดยตรง ระบบจะแสดงระยะนี้ด้วย padding-top เพื่อป้องกันการยุบรวมของ margin จนระยะที่ตั้งไว้ไม่ปรากฏ ส่วน Space After ใช้กับย่อหน้าก่อนองค์ประกอบถัดไป การตั้งค่านี้ไม่เปลี่ยนระยะห่างภายในกรอบ Block Quotes",
+        strong_em_paragraphs = "กลุ่มนี้ใช้กับย่อหน้าที่ EPUB กำหนด class เป็น p.strong หรือ p.em โดยตั้งค่าร่วมกันทั้งสองแบบ ไม่ใช่แท็กตัวหนา/ตัวเอียงที่อยู่ภายในย่อหน้า\n\nตัวอย่าง: <p class=\"em\">ข้อความหลัก <strong>ข้อความเน้น</strong></p>\n\nย่อหน้าทั้งย่อหน้าใช้ค่าจาก Bold / Italic Paragraphs ส่วน strong ที่ซ้อนอยู่ยังคงเป็นตัวหนา แต่ไม่เปลี่ยนแบบอักษรหรือขนาดตามการตั้งค่า Bold Text ทั่วไป",
+        inline_strong = "ใช้กำหนดรูปแบบให้แท็ก <strong> และ <b> ที่อยู่ในเนื้อหาทั่วไป โดยไม่ใช่การตั้งค่าของย่อหน้า p.strong\n\nตัวอย่าง: ข้อความ <strong>เน้นตัวหนา</strong> หรือ <b>เน้นตัวหนา</b>\n\nถ้าแท็กเหล่านี้อยู่ภายใน p.strong, p.em หรือ Quotes ระบบจะรักษาแบบอักษรและขนาดตามขอบเขตของข้อความแม่ พร้อมคงความหมายตัวหนาไว้",
+        inline_em = "ใช้กำหนดแบบอักษร ขนาด และน้ำหนักของแท็ก <em> และ <i> ในเนื้อหาทั่วไป โดยแยกจากการตั้งค่าของย่อหน้า p.em\n\nตัวอย่าง: ข้อความ <em>เน้นตัวเอียง</em> หรือ <i>เน้นตัวเอียง</i>\n\nหากแท็กอยู่ภายใน p.strong, p.em หรือ Quotes ระบบจะรักษาแบบอักษรและขนาดตามข้อความแม่ พร้อมคงลักษณะตัวเอียงไว้",
+        quotes = "ใช้กำหนดรูปแบบตัวอักษรร่วมกันของ Block Quotes และ Bracketing ได้แก่ แบบอักษร น้ำหนัก ขนาด สีข้อความ และระยะบรรทัด ส่วนรูปแบบกรอบและระยะห่างของ Block Quotes ตั้งค่าได้ในหัวข้อย่อยด้านล่าง\\n\\nข้อความทุกระดับภายในกรอบจะยึดแบบอักษรและขนาดตาม Quotes ไม่ถูกการตั้งค่า Bold Text หรือ Italic Text จากภายนอกแทรกแซง ส่วน <strong>/<b> ยังคงตัวหนา และ <em>/<i> ยังคงตัวเอียง\\n\\nตัวอย่าง: <blockquote><p>ข้อความอ้างอิง <em>เน้นตัวเอียง</em></p></blockquote>",
+        blockquote_spacing = "กำหนดระยะห่างด้านบนและด้านล่างรอบ Block Quotes แต่ละบล็อก ไม่ใช่ระยะห่างระหว่างย่อหน้าภายในกรอบ เมื่อ Block Quotes อยู่ติดกับ Paragraph ระยะจาก margin ของทั้งสององค์ประกอบอาจยุบรวมกันตามกฎ CSS จึงต้องพิจารณาค่าของทั้งสองกลุ่มร่วมกัน ไม่เปลี่ยน Bracketing",
+    }
+    if group_help[group.id] then
+        table.insert(buttons, {{
+            text = "คำอธิบายและตัวอย่างการใช้งาน",
+            align = "left",
+            callback = function()
+                UIManager:show(InfoMessage:new{ text = group_help[group.id] })
+            end,
+        }})
+    end
     for _, property in ipairs(group.properties) do
         local value = current[property]
-        local label = (property_titles[property] or property) .. ": " .. (value and tostring(value) or translate("Not set"))
+        local property_label = property_titles[property] or property
+        if property == "text-indent" and group.id == "strong_em_paragraphs" then
+            property_label = _("Paragraph indentation")
+        end
+        local label = property_label .. ": " .. (value and tostring(value) or translate("Not set"))
         local selected_property = property
         table.insert(buttons, {{
             text = label,
@@ -1342,6 +1405,30 @@ function ReaderStyleTweak:onEditFontStyleGroup(group)
                 self:onEditFontStyleProperty(group, selected_property)
             end),
         }})
+    end
+    if group.id == "quotes" then
+        local Generator = require("apps/reader/modules/cssstylegenerator")
+        table.insert(buttons, {{ text = "— Block Quotes —", enabled = false }})
+        for _, subsection_id in ipairs({ "blockquote_appearance", "blockquote_spacing" }) do
+            local subsection = Generator.getGroup(subsection_id)
+            if subsection then
+                local subsection_values = self.font_style_parameters[subsection.id] or {}
+                for _, subsection_property in ipairs(subsection.properties) do
+                    local selected_property = subsection_property
+                    local value = subsection_values[selected_property]
+                    local label = (property_titles[selected_property] or selected_property)
+                        .. ": " .. (value and tostring(value) or translate("Not set"))
+                    table.insert(buttons, {{
+                        text = label,
+                        align = "left",
+                        callback = StyleDiagnostics.guard("create-select-property:" .. subsection.id .. ":" .. selected_property, function()
+                            UIManager:close(self.font_style_property_dialog)
+                            self:onEditFontStyleProperty(subsection, selected_property)
+                        end),
+                    }})
+                end
+            end
+        end
     end
     table.insert(buttons, {{
         text = _("Back to selector groups"),
@@ -1515,6 +1602,116 @@ function ReaderStyleTweak:onEditFontStyleProperty(group, property)
         UIManager:show(self.font_style_value_dialog)
         return
     end
+    if property == "background-color" then
+        -- Neutral background shades centered on the existing #FAFAFA default.
+        -- Keep this picker scoped to the selector group currently being edited.
+        local presets = {
+            "#FEFEFE", "#FDFDFD", "#FCFCFC", "#FBFBFB",
+            "#FAFAFA",
+            "#F9F9F9", "#F8F8F8", "#F7F7F7", "#F6F6F6",
+        }
+        local normalized_current = current[property]
+        if normalized_current then
+            normalized_current = normalized_current:gsub("%s*!important%s*$", ""):upper()
+        end
+        local buttons = {}
+        for index, color in ipairs(presets) do
+            local selected = color
+            local shade_label
+            if index < 5 then
+                shade_label = T(_("Lighter %1"), 5 - index)
+            elseif index == 5 then
+                shade_label = _("Default shade")
+            else
+                shade_label = T(_("Darker %1"), index - 5)
+            end
+            table.insert(buttons, {{
+                text = shade_label .. "  " .. selected
+                    .. (normalized_current == selected and "  ✓" or ""),
+                callback = function()
+                    UIManager:close(self.font_style_value_dialog)
+                    saveValue(selected)
+                end,
+            }})
+        end
+        table.insert(buttons, {{
+            text = _("Custom HEX color"),
+            callback = function()
+                UIManager:close(self.font_style_value_dialog)
+                self:onEditFontStyleTextValue(group, property, current[property] or "")
+            end,
+        }})
+        table.insert(buttons, {{
+            text = _("Clear"),
+            callback = function()
+                UIManager:close(self.font_style_value_dialog)
+                saveValue("")
+            end,
+        }})
+        table.insert(buttons, {{
+            text = _("Back"),
+            callback = function()
+                UIManager:close(self.font_style_value_dialog)
+                self:onEditFontStyleGroup(group)
+            end,
+        }})
+        self.font_style_value_dialog = ButtonDialog:new{
+            title = _("Choose background color"),
+            buttons = buttons,
+            width = math.floor(Screen:getWidth() * 0.9),
+            shrink_unneeded_width = true,
+        }
+        UIManager:show(self.font_style_value_dialog)
+        return
+    end
+    local spacing_properties = {
+        ["margin-top"] = true,
+        ["margin-bottom"] = true,
+        ["margin-left"] = true,
+        ["margin-right"] = true,
+    }
+    if spacing_properties[property] then
+        local buttons = {}
+        for tenths = 0, 20 do
+            local selected = string.format("%.1fem", tenths / 10)
+            table.insert(buttons, {{
+                text = selected .. (current[property] == selected and "  ✓" or ""),
+                callback = function()
+                    UIManager:close(self.font_style_value_dialog)
+                    saveValue(selected)
+                end,
+            }})
+        end
+        table.insert(buttons, {{
+            text = _("Enter custom value"),
+            callback = function()
+                UIManager:close(self.font_style_value_dialog)
+                self:onEditFontStyleTextValue(group, property, current[property] or "")
+            end,
+        }})
+        table.insert(buttons, {{
+            text = _("Clear"),
+            callback = function()
+                UIManager:close(self.font_style_value_dialog)
+                saveValue("")
+            end,
+        }})
+        table.insert(buttons, {{
+            text = _("Back"),
+            callback = function()
+                UIManager:close(self.font_style_value_dialog)
+                self:onEditFontStyleGroup(group)
+            end,
+        }})
+        self.font_style_value_dialog = ButtonDialog:new{
+            title = T(_("Choose %1"), property),
+            buttons = buttons,
+            width = math.floor(Screen:getWidth() * 0.9),
+            shrink_unneeded_width = true,
+        }
+        UIManager:show(self.font_style_value_dialog)
+        return
+    end
     local dropdown_options = {
         ["text-align"] = { "left", "right", "center", "justify", "start", "end" },
         ["text-align-last"] = { "left", "right", "center", "justify", "start", "end" },
@@ -1569,7 +1766,11 @@ function ReaderStyleTweak:onEditFontStyleTextValue(group, property, initial)
         ["text-indent"] = "em",
         ["margin-top"] = "em",
         ["margin-bottom"] = "em",
+        ["margin-left"] = "em",
+        ["margin-right"] = "em",
         ["padding"] = "em",
+        ["padding-left"] = "em",
+        ["padding-right"] = "em",
         ["max-width"] = "%",
         ["height"] = "%",
     }
@@ -1590,10 +1791,15 @@ function ReaderStyleTweak:onEditFontStyleTextValue(group, property, initial)
         ["text-indent"] = _("Enter a number; the unit is fixed to em."),
         ["margin-top"] = _("Enter a number; the unit is fixed to em."),
         ["margin-bottom"] = _("Enter a number; the unit is fixed to em."),
+        ["margin-left"] = _("Enter a number; the unit is fixed to em."),
+        ["margin-right"] = _("Enter a number; the unit is fixed to em."),
         ["padding"] = _("Enter one number; the unit is fixed to em."),
+        ["padding-left"] = _("Enter a number; the unit is fixed to em."),
+        ["padding-right"] = _("Enter a number; the unit is fixed to em."),
         ["max-width"] = _("Enter a number; the unit is fixed to percent."),
         ["height"] = _("Enter a number; the unit is fixed to percent."),
         ["margin"] = _("Enter a CSS margin value, for example 0 or 0 1em."),
+        ["background-color"] = _("Enter a HEX color such as #FAFAFA or #FFF."),
     }
     local dialog
     dialog = InputDialog:new{
@@ -1609,6 +1815,16 @@ function ReaderStyleTweak:onEditFontStyleTextValue(group, property, initial)
                 is_enter_default = true,
                 callback = function()
                     local value = util.trim(dialog:getInputText() or "")
+                    if property == "background-color" and value ~= "" then
+                        local hex = value:gsub("^#", "")
+                        if not hex:match("^%x%x%x$") and not hex:match("^%x%x%x%x%x%x$") then
+                            UIManager:show(InfoMessage:new{
+                                text = _("Enter a valid HEX color: #RGB or #RRGGBB."),
+                            })
+                            return
+                        end
+                        value = "#" .. hex:upper()
+                    end
                     if value ~= "" and unit and value:match("^[%+%-]?%d*%.?%d+$") then
                         value = value .. unit
                     end
@@ -1647,7 +1863,55 @@ function ReaderStyleTweak:onEditFontStyleTextValue(group, property, initial)
     dialog:onShowKeyboard(true)
 end
 
-function ReaderStyleTweak:onSaveGeneratedFontStyle()
+function ReaderStyleTweak:onPromptSaveAsNewCss()
+    local InputDialog = require("ui/widget/inputdialog")
+    local directory = DataStorage:getDataDir() .. "/styletweaks"
+    local dialog
+    dialog = InputDialog:new{
+        title = _("Save as New CSS"),
+        input = "MyStyle.css",
+        input_hint = _("Enter a new CSS filename. The source stylesheet will not be changed."),
+        input_face = Font:getFace("infont", 16),
+        para_direction_rtl = false,
+        buttons = {{
+            {
+                text = _("Save"),
+                is_enter_default = true,
+                callback = function()
+                    local filename = util.trim(dialog:getInputText() or "")
+                    if filename == "" then
+                        UIManager:show(InfoMessage:new{ text = _("Enter a filename.") })
+                        return
+                    end
+                    if not filename:lower():match("%.css$") then filename = filename .. ".css" end
+                    if filename:find("[^A-Za-z0-9 _%-%.]") then
+                        UIManager:show(InfoMessage:new{ text = _("The filename contains unsupported characters.") })
+                        return
+                    end
+                    local target = directory .. "/" .. filename
+                    if lfs.attributes(target, "mode") then
+                        UIManager:show(InfoMessage:new{ text = T(_("A CSS file with this name already exists: %1"), filename) })
+                        return
+                    end
+                    UIManager:close(dialog)
+                    local ok, err = pcall(function() self:onSaveGeneratedFontStyle(target) end)
+                    if not ok then
+                        StyleDiagnostics.log("save-as-new-unhandled-error", tostring(err))
+                        UIManager:show(InfoMessage:new{ text = T(_("Could not save new stylesheet: %1"), tostring(err)) })
+                    end
+                end,
+            },
+            {
+                text = _("Cancel"),
+                callback = function() UIManager:close(dialog) end,
+            },
+        }},
+    }
+    UIManager:show(dialog)
+    dialog:onShowKeyboard(true)
+end
+
+function ReaderStyleTweak:onSaveGeneratedFontStyle(save_as_path)
     local Generator = require("apps/reader/modules/cssstylegenerator")
     StyleDiagnostics.log("save-begin", "editing=" .. tostring(self.font_style_path ~= nil))
     local cleared = {}
@@ -1704,7 +1968,7 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle()
         end
         -- A no-op Save must not rewrite the file, create a backup, refresh the
         -- stylesheet index, or trigger a book re-render.
-        if not has_changes then
+        if not has_changes and not save_as_path then
             StyleDiagnostics.log("save-no-changes", tostring(self.font_style_path))
             self.font_style_parameters = nil
             self.font_style_path = nil
@@ -1737,7 +2001,7 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle()
             return
         end
     end
-    local path = self.font_style_path
+    local path = save_as_path or self.font_style_path
     if not path then
         local filename = Generator.getDefaultFilename(self.font_style_parameters)
         if not filename then
@@ -1762,6 +2026,10 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle()
             self:onShowFontStyleGroups()
             return
         end
+    end
+    if save_as_path and lfs.attributes(path, "mode") then
+        UIManager:show(InfoMessage:new{ text = T(_("A CSS file with this name already exists: %1"), path:match("([^/]+)$") or path) })
+        return
     end
     StyleDiagnostics.log("save-before-write", tostring(path) .. "; bytes=" .. tostring(#css))
     local write_call_ok, ok, write_err = pcall(writeUserCssSafely, path, css)
