@@ -43,7 +43,7 @@ Generator.textScopeOverride = table.concat({
     '[class~="quote"] em, [class~="quote"] i,',
     "span.bracket-text em, span.bracket-text i,",
     "p.strong em, p.strong i, p.em em, p.em i {",
-    "    font-style: italic !important;",
+    -- Leave font-style to EPUB semantics; only clear nested highlight fills.
     "    background-color: transparent !important;",
     "}",
     "",
