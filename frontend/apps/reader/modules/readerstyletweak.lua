@@ -1615,10 +1615,19 @@ function ReaderStyleTweak:onEditFontStyleProperty(group, property)
             normalized_current = normalized_current:gsub("%s*!important%s*$", ""):upper()
         end
         local buttons = {}
-        for _, color in ipairs(presets) do
+        for index, color in ipairs(presets) do
             local selected = color
+            local shade_label
+            if index < 5 then
+                shade_label = T(_("Lighter %1"), 5 - index)
+            elseif index == 5 then
+                shade_label = _("Default shade")
+            else
+                shade_label = T(_("Darker %1"), index - 5)
+            end
             table.insert(buttons, {{
-                text = selected .. (normalized_current == selected and "  ✓" or ""),
+                text = shade_label .. "  " .. selected
+                    .. (normalized_current == selected and "  ✓" or ""),
                 callback = function()
                     UIManager:close(self.font_style_value_dialog)
                     saveValue(selected)
@@ -1790,6 +1799,7 @@ function ReaderStyleTweak:onEditFontStyleTextValue(group, property, initial)
         ["max-width"] = _("Enter a number; the unit is fixed to percent."),
         ["height"] = _("Enter a number; the unit is fixed to percent."),
         ["margin"] = _("Enter a CSS margin value, for example 0 or 0 1em."),
+        ["background-color"] = _("Enter a HEX color such as #FAFAFA or #FFF."),
     }
     local dialog
     dialog = InputDialog:new{
@@ -1805,6 +1815,16 @@ function ReaderStyleTweak:onEditFontStyleTextValue(group, property, initial)
                 is_enter_default = true,
                 callback = function()
                     local value = util.trim(dialog:getInputText() or "")
+                    if property == "background-color" and value ~= "" then
+                        local hex = value:gsub("^#", "")
+                        if not hex:match("^%x%x%x$") and not hex:match("^%x%x%x%x%x%x$") then
+                            UIManager:show(InfoMessage:new{
+                                text = _("Enter a valid HEX color: #RGB or #RRGGBB."),
+                            })
+                            return
+                        end
+                        value = "#" .. hex:upper()
+                    end
                     if value ~= "" and unit and value:match("^[%+%-]?%d*%.?%d+$") then
                         value = value .. unit
                     end
