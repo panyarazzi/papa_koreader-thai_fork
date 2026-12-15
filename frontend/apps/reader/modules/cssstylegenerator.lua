@@ -1166,7 +1166,7 @@ function Generator.build(parameters, cleared)
             lines[#lines + 1] = ""
         end
     end
-    local css, err = appendCenteringOverride(table.concat(lines, "\n"), hasTextScopeParameters(parameters))
+    local css, err = appendCenteringOverride(table.concat(lines, "\n"), true)
     if not css then return nil, err end
     css, err = appendBlockquoteLayoutOverride(css)
     if not css then return nil, err end
