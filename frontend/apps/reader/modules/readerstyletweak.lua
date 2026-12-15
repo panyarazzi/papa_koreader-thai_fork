@@ -1732,7 +1732,7 @@ function ReaderStyleTweak:onPromptSaveAsNewCss()
                         return
                     end
                     if not filename:lower():match("%.css$") then filename = filename .. ".css" end
-                    if filename:find("[%z\\1-\\31]") or filename:find("[<>:\"|%?%*]") then
+                    if filename:find("[^A-Za-z0-9 _%-%.]") then
                         UIManager:show(InfoMessage:new{ text = _("The filename contains unsupported characters.") })
                         return
                     end
