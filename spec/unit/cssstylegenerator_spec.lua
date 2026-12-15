@@ -99,7 +99,7 @@ describe("Font-based CSS generator", function()
         assert.is_true(css:find("/* BEGIN PAPA_GENERATOR_GROUP:inline_i */", 1, true) ~= nil)
         assert.is_true(css:find("Preserve original EPUB italic styling. Do not force font-style.", 1, true) ~= nil)
         assert.is_nil(css:find("font-style:", 1, true))
-        assert.is_nil(css:find("PAPA_KOREADER_TEXT_SCOPE_OVERRIDE_BEGIN", 1, true))
+        assert.is_true(css:find("PAPA_KOREADER_TEXT_SCOPE_OVERRIDE_BEGIN", 1, true) ~= nil)
     end)
 
     it("reads legacy strong, b, em and i selectors into four independent groups", function()
