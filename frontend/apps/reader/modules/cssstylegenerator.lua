@@ -190,14 +190,14 @@ local function appendBlockquoteBackgroundOverride(css, value)
         formatted = formatted .. " !important"
     end
     clean = clean:gsub("%s+$", "")
-    if clean ~= "" then clean = clean .. "\\n\\n" end
+    if clean ~= "" then clean = clean .. "\n\n" end
     return clean .. table.concat({
         Generator.BLOCKQUOTE_BACKGROUND_OVERRIDE_BEGIN,
         "blockquote {",
         "    background-color: " .. formatted .. ";",
         "}",
         Generator.BLOCKQUOTE_BACKGROUND_OVERRIDE_END,
-    }, "\\n") .. "\\n"
+    }, "\n") .. "\n"
 end
 
 local function finalizeQuoteBackground(css, explicit_value, explicitly_cleared)
