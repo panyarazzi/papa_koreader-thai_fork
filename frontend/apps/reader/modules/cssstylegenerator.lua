@@ -8,7 +8,7 @@ local _ = require("gettext")
 local Generator = {}
 
 Generator.FORMAT_ID = "papa-koreader-font-style"
-Generator.FORMAT_VERSION = 3
+Generator.FORMAT_VERSION = 4
 
 -- Compatibility template applied to every generated stylesheet and every
 -- edited legacy stylesheet. EPUBs use many different names for centered
@@ -19,27 +19,30 @@ Generator.CENTERING_OVERRIDE_END = "/* PAPA_KOREADER_CENTERING_OVERRIDE_END */"
 Generator.TEXT_SCOPE_OVERRIDE_BEGIN = "/* PAPA_KOREADER_TEXT_SCOPE_OVERRIDE_BEGIN */"
 Generator.TEXT_SCOPE_OVERRIDE_END = "/* PAPA_KOREADER_TEXT_SCOPE_OVERRIDE_END */"
 
--- Blockquotes and Bracket Text own the typography of all their contents.
--- Descendants inherit the container's family, weight, size and line-height;
--- em/i add only italic styling and must not switch to the global Italic font.
+-- Keep nested text inside styled paragraphs and quote containers in the
+-- typography scope of their parent. Preserve semantic bold/italic emphasis.
 Generator.textScopeOverride = table.concat({
     Generator.TEXT_SCOPE_OVERRIDE_BEGIN,
     "blockquote *:not(#papa-koreader-text-scope-never-match),",
-    "span.bracket-text *:not(#papa-koreader-text-scope-never-match) {",
+    "span.bracket-text *:not(#papa-koreader-text-scope-never-match),",
+    "p.strong *, p.em * {",
     "    font-family: inherit !important;",
-    "    font-weight: inherit !important;",
     "    font-size: inherit !important;",
     "    line-height: inherit !important;",
+    "    color: inherit !important;",
     "}",
     "",
     "blockquote em, blockquote i,",
-    "span.bracket-text em, span.bracket-text i {",
+    "span.bracket-text em, span.bracket-text i,",
+    "p.strong em, p.strong i, p.em em, p.em i {",
     "    font-style: italic !important;",
     "    background-color: transparent !important;",
     "}",
     "",
     "blockquote strong, blockquote b,",
-    "span.bracket-text strong, span.bracket-text b {",
+    "span.bracket-text strong, span.bracket-text b,",
+    "p.strong strong, p.strong b, p.em strong, p.em b {",
+    "    font-weight: bold !important;",
     "    background-color: transparent !important;",
     "}",
     "",
@@ -107,28 +110,40 @@ Generator.centeringOverride = table.concat({
     Generator.CENTERING_OVERRIDE_END,
 }, "\n")
 
-local function stripCenteringOverride(css)
-    local first = css:find(Generator.CENTERING_OVERRIDE_BEGIN, 1, true)
-    local last = css:find(Generator.CENTERING_OVERRIDE_END, 1, true)
-    if first and last and last >= first then
-        local after = last + #Generator.CENTERING_OVERRIDE_END
-        return css:sub(1, first - 1) .. css:sub(after)
-    elseif first or last then
-        return nil, _("The stylesheet contains an incomplete centering compatibility block.")
+-- Remove every complete block owned by this generator. Older saves may
+-- already contain repeated copies; normalize those copies without touching
+-- user-authored CSS outside the explicit marker boundaries.
+local function stripMarkedBlocks(css, begin_marker, end_marker, error_message)
+    while true do
+        local first = css:find(begin_marker, 1, true)
+        local last = css:find(end_marker, 1, true)
+        if not first and not last then
+            return css
+        end
+        if not first or not last or last < first then
+            return nil, error_message
+        end
+        local after = last + #end_marker
+        css = css:sub(1, first - 1) .. css:sub(after)
     end
-    return css
+end
+
+local function stripCenteringOverride(css)
+    return stripMarkedBlocks(
+        css,
+        Generator.CENTERING_OVERRIDE_BEGIN,
+        Generator.CENTERING_OVERRIDE_END,
+        _("The stylesheet contains an incomplete centering compatibility block.")
+    )
 end
 
 local function stripTextScopeOverride(css)
-    local first = css:find(Generator.TEXT_SCOPE_OVERRIDE_BEGIN, 1, true)
-    local last = css:find(Generator.TEXT_SCOPE_OVERRIDE_END, 1, true)
-    if first and last and last >= first then
-        local after = last + #Generator.TEXT_SCOPE_OVERRIDE_END
-        return css:sub(1, first - 1) .. css:sub(after)
-    elseif first or last then
-        return nil, _("The stylesheet contains an incomplete text-scope compatibility block.")
-    end
-    return css
+    return stripMarkedBlocks(
+        css,
+        Generator.TEXT_SCOPE_OVERRIDE_BEGIN,
+        Generator.TEXT_SCOPE_OVERRIDE_END,
+        _("The stylesheet contains an incomplete text-scope compatibility block.")
+    )
 end
 
 local function appendCenteringOverride(css, include_text_scope)
@@ -139,10 +154,88 @@ local function appendCenteringOverride(css, include_text_scope)
     clean = clean:gsub("%s+$", "")
     if clean ~= "" then clean = clean .. "\n\n" end
     clean = clean .. Generator.centeringOverride .. "\n"
-    if include_text_scope then
-        clean = clean .. "\n" .. Generator.textScopeOverride .. "\n"
-    end
+    -- Always append scope protection: inline em/i rules must never shrink
+    -- nested emphasis inside p.strong, p.em, Quotes or Bracketing.
+    clean = clean .. "\n" .. Generator.textScopeOverride .. "\n"
     return clean
+end
+
+-- Paragraph margins collapse with the adjacent blockquote margin in CSS.
+-- Render Paragraphs > Space Before as non-collapsing top padding only at this
+-- boundary, while keeping the ordinary paragraph margin for other contexts.
+Generator.PARAGRAPH_QUOTE_SPACING_BEGIN = "/* PAPA_KO_READER_PARAGRAPH_AFTER_BLOCKQUOTE_BEGIN */"
+Generator.PARAGRAPH_QUOTE_SPACING_END = "/* PAPA_KO_READER_PARAGRAPH_AFTER_BLOCKQUOTE_END */"
+
+-- Keep the editor-selected Block Quotes background above EPUB and legacy
+-- declarations. Patching an earlier blockquote rule in place may lose to a
+-- later !important declaration in the book stylesheet.
+Generator.BLOCKQUOTE_BACKGROUND_OVERRIDE_BEGIN = "/* PAPA_KO_READER_BLOCKQUOTE_BACKGROUND_OVERRIDE_BEGIN */"
+Generator.BLOCKQUOTE_BACKGROUND_OVERRIDE_END = "/* PAPA_KO_READER_BLOCKQUOTE_BACKGROUND_OVERRIDE_END */"
+
+local function appendBlockquoteBackgroundOverride(css, value)
+    local clean, strip_err = stripMarkedBlocks(
+        css,
+        Generator.BLOCKQUOTE_BACKGROUND_OVERRIDE_BEGIN,
+        Generator.BLOCKQUOTE_BACKGROUND_OVERRIDE_END,
+        _("The stylesheet contains an incomplete Block Quotes background block.")
+    )
+    if not clean then return nil, strip_err end
+    if value == nil or value == "" then
+        return clean
+    end
+    local valid, validation_error = Generator.validateProperty("background-color", value)
+    if not valid then return nil, validation_error end
+    local formatted = value
+    if not formatted:match("!important%s*$") then
+        formatted = formatted .. " !important"
+    end
+    clean = clean:gsub("%s+$", "")
+    if clean ~= "" then clean = clean .. "\n\n" end
+    return clean .. table.concat({
+        Generator.BLOCKQUOTE_BACKGROUND_OVERRIDE_BEGIN,
+        "blockquote {",
+        "    background-color: " .. formatted .. ";",
+        "}",
+        Generator.BLOCKQUOTE_BACKGROUND_OVERRIDE_END,
+    }, "\n") .. "\n"
+end
+
+local function finalizeQuoteBackground(css, explicit_value, explicitly_cleared)
+    local value = explicit_value
+    if not explicitly_cleared and value == nil then
+        local parsed = Generator.parse(css)
+        value = parsed.blockquote_appearance and parsed.blockquote_appearance["background-color"]
+    end
+    return appendBlockquoteBackgroundOverride(css, value)
+end
+
+local function appendParagraphAfterBlockquoteSpacing(css, value)
+    local clean, strip_err = stripMarkedBlocks(
+        css,
+        Generator.PARAGRAPH_QUOTE_SPACING_BEGIN,
+        Generator.PARAGRAPH_QUOTE_SPACING_END,
+        _("The stylesheet contains an incomplete paragraph/blockquote spacing block.")
+    )
+    if not clean then return nil, strip_err end
+    css = clean
+    if value == nil or value == "" then
+        return css
+    end
+    local valid, validation_error = Generator.validateProperty("margin-top", value)
+    if not valid then return nil, validation_error end
+    local formatted = value
+    if not formatted:match("!important%s*$") then formatted = formatted .. " !important" end
+    css = css:gsub("%s+$", "")
+    return css .. "\n\n" .. table.concat({
+        Generator.PARAGRAPH_QUOTE_SPACING_BEGIN,
+        "/* Avoid margin collapsing: Paragraphs > Space Before is represented by padding here. */",
+        "blockquote + p:not(.strong):not(.em),",
+        "blockquote + .body-text, blockquote + .p-body-text {",
+        "    margin-top: 0 !important;",
+        "    padding-top: " .. formatted .. ";",
+        "}",
+        Generator.PARAGRAPH_QUOTE_SPACING_END,
+    }, "\n") .. "\n"
 end
 
 -- Selector order follows the typography structure already used by the
@@ -171,7 +264,7 @@ Generator.groups = {
         id = "strong_em_paragraphs",
         title = _("Bold / Italic Paragraphs"),
         selectors = { "p.strong", "p.em" },
-        properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent" },
+        properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "padding-left", "padding-right", "text-align" },
     },
     {
         id = "inline_strong",
@@ -188,6 +281,7 @@ Generator.groups = {
     {
         id = "nested_emphasis",
         title = _("Nested emphasis in paragraphs"),
+        hidden = true, -- internal compatibility rule; users should not need to configure it
         selectors = {
             "p.em strong", "p.em em", "p.strong strong", "p.strong em",
             "blockquote p.em strong", "blockquote p.em em",
@@ -291,32 +385,50 @@ Generator.groups = {
         id = "quotes",
         title = _("Quotes"),
         selectors = { "blockquote", "span.bracket-text" },
+        properties = { "font-family", "font-weight", "font-size", "line-height", "color" },
+    },
+    {
+        id = "blockquote_appearance",
+        title = _("Block Quotes — Appearance"),
+        hidden = true, -- shown inside the unified Quotes editor
+        selectors = { "blockquote" },
         properties = {
-            "font-family", "font-weight", "font-size", "line-height",
             "text-indent", "text-align", "text-align-last",
-            "background-color", "padding", "margin", "box-sizing",
-            "display", "box-shadow", "border", "border-radius",
+            "background-color", "padding", "box-sizing", "max-width",
+            "box-shadow", "border", "border-radius",
             "border-width", "border-style", "border-color",
         },
     },
+    {
+        id = "blockquote_spacing",
+        title = _("Block Quotes — Spacing"),
+        hidden = true, -- shown as a subsection inside the unified Quotes editor
+        selectors = { "blockquote" },
+        properties = { "margin-top", "margin-bottom" },
+    },
 }
 
-local function hasQuoteParameters(parameters)
-    local group = Generator.getGroup("quotes")
-    local values = parameters and parameters.quotes
-    if not group or not values then return false end
-    for _, property in ipairs(group.properties) do
-        local value = values[property]
-        if value ~= nil and value ~= "" then return true end
+local function hasTextScopeParameters(parameters)
+    local group_ids = { "strong_em_paragraphs", "quotes" }
+    for _, group_id in ipairs(group_ids) do
+        local group = Generator.getGroup(group_id)
+        local values = parameters and parameters[group_id]
+        if group and values then
+            for _, property in ipairs(group.properties) do
+                local value = values[property]
+                if value ~= nil and value ~= "" then return true end
+            end
+        end
     end
     return false
 end
 
 local function hasQuoteChanges(changes)
     local quote_group_ids = {
-        "quotes", "blockquote", "blockquote_paragraph",
+        "quotes", "blockquote", "blockquote_appearance", "blockquote_paragraph",
         "blockquote_strong_paragraph", "blockquote_em_paragraph",
         "blockquote_inline_strong", "blockquote_inline_em", "bracket_text",
+        "blockquote_spacing",
     }
     for _, group_id in ipairs(quote_group_ids) do
         if changes and changes[group_id] then return true end
@@ -391,6 +503,7 @@ local function validateProperty(property, value)
             return true
         end
     elseif property == "text-indent" or property == "margin-top" or property == "margin-bottom"
+        or property == "padding-left" or property == "padding-right"
         or property == "max-width" or property == "height"
         or property == "margin-left" or property == "margin-right" then
         if (property == "margin-top" or property == "margin-bottom" or property == "margin-left"
@@ -630,6 +743,32 @@ local function cssCollectParseRules(css, first, last, rules)
     return true
 end
 
+-- Expand a CSS margin shorthand into its four sides for the independent
+-- Block Quotes and Bracketing spacing controls.
+local function expandMarginShorthand(value)
+    local parts = {}
+    for part in value:gmatch("%S+") do
+        parts[#parts + 1] = part
+    end
+    if #parts < 1 or #parts > 4 then return nil end
+    local top, right, bottom, left
+    if #parts == 1 then
+        top, right, bottom, left = parts[1], parts[1], parts[1], parts[1]
+    elseif #parts == 2 then
+        top, bottom, right, left = parts[1], parts[1], parts[2], parts[2]
+    elseif #parts == 3 then
+        top, right, left, bottom = parts[1], parts[2], parts[2], parts[3]
+    else
+        top, right, bottom, left = parts[1], parts[2], parts[3], parts[4]
+    end
+    return {
+        ["margin-top"] = top,
+        ["margin-right"] = right,
+        ["margin-bottom"] = bottom,
+        ["margin-left"] = left,
+    }
+end
+
 -- Read the last declaration found for each supported selector/property.
 -- The source CSS is retained separately; Edit mode uses applyChanges() to patch it.
 function Generator.parse(css)
@@ -691,18 +830,30 @@ function Generator.parse(css)
                     end
                     for group_id in pairs(matched) do
                         local group = Generator.getGroup(group_id)
-                        for _, allowed in ipairs(group.properties) do
-                            if allowed == property then
-                                if group_id == "quotes" then
-                                    local previous_priority = quote_property_priorities[property] or 0
-                                    if quote_priority >= previous_priority then
-                                        parameters[group_id][property] = value
-                                        quote_property_priorities[property] = quote_priority
+                        local expanded_margin = property == "margin" and expandMarginShorthand(value) or nil
+                        if expanded_margin and group_id == "blockquote_spacing" then
+                            for side_property, side_value in pairs(expanded_margin) do
+                                for _, allowed in ipairs(group.properties) do
+                                    if allowed == side_property then
+                                        parameters[group_id][side_property] = side_value
+                                        break
                                     end
-                                else
-                                    parameters[group_id][property] = value
                                 end
-                                break
+                            end
+                        else
+                            for _, allowed in ipairs(group.properties) do
+                                if allowed == property then
+                                    if group_id == "quotes" then
+                                        local previous_priority = quote_property_priorities[property] or 0
+                                        if quote_priority >= previous_priority then
+                                            parameters[group_id][property] = value
+                                            quote_property_priorities[property] = quote_priority
+                                        end
+                                    else
+                                        parameters[group_id][property] = value
+                                    end
+                                    break
+                                end
                             end
                         end
                     end
@@ -711,9 +862,8 @@ function Generator.parse(css)
         end
     end
 
-    -- Older generated stylesheets stored quote typography in several groups.
-    -- When the container itself has no value, recover the best available legacy
-    -- value so the unified Quotes editor starts from the existing appearance.
+    -- Older generated stylesheets stored quote typography and block styling in
+    -- legacy groups. Recover those values into the unified editor model.
     local quote_values = parameters.quotes
     local fallback_groups = {
         ["font-family"] = { "blockquote_paragraph", "bracket_text" },
@@ -736,6 +886,19 @@ function Generator.parse(css)
             end
         end
     end
+    local appearance_group = parameters.blockquote_appearance
+    local appearance_properties = {
+        "text-indent", "text-align", "text-align-last",
+        "background-color", "padding", "box-sizing", "max-width",
+        "box-shadow", "border", "border-radius",
+        "border-width", "border-style", "border-color",
+    }
+    for _, property in ipairs(appearance_properties) do
+        if appearance_group[property] == nil then
+            appearance_group[property] = (parameters.blockquote and parameters.blockquote[property])
+                or (parameters.quotes and parameters.quotes[property])
+        end
+    end
     return parameters
 end
 
@@ -755,7 +918,11 @@ function Generator.needsQuoteSync(css)
         end
     end
     if has_quote_values and not has_scope then return true end
-    for _, property in ipairs(quote_group.properties) do
+    -- Only legacy typography properties were mirrored into both old
+    -- containers. Text color is a new shared property and must not trigger
+    -- a permanent legacy-sync request.
+    local legacy_shared_properties = { "font-family", "font-weight", "font-size", "line-height" }
+    for _, property in ipairs(legacy_shared_properties) do
         local canonical = quote_values[property]
         if canonical ~= nil then
             if blockquote_values[property] ~= canonical or bracket_values[property] ~= canonical then
@@ -805,6 +972,7 @@ function Generator.build(parameters, cleared)
         "blockquote_inline_strong", "blockquote_inline_em", "centered",
         "chapter_titles", "chapter_numbers", "images", "centered_images",
         "chapter_separators", "separator_images", "bracket_text", "quotes",
+        "blockquote_appearance", "blockquote_spacing",
     }
     for _, group_id in ipairs(build_order) do
         local group = Generator.getGroup(group_id)
@@ -858,7 +1026,14 @@ function Generator.build(parameters, cleared)
             lines[#lines + 1] = ""
         end
     end
-    return appendCenteringOverride(table.concat(lines, "\n"), hasQuoteParameters(parameters))
+    local css, err = appendCenteringOverride(table.concat(lines, "\n"), hasTextScopeParameters(parameters))
+    if not css then return nil, err end
+    css, err = appendParagraphAfterBlockquoteSpacing(css, parameters.paragraph and parameters.paragraph["margin-top"])
+    if not css then return nil, err end
+    local appearance = parameters.blockquote_appearance or {}
+    local legacy_quote = parameters.blockquote or {}
+    local background = appearance["background-color"] or legacy_quote["background-color"]
+    return appendBlockquoteBackgroundOverride(css, background)
 end
 
 -- Strictly recognizes the generator's own format. It does not attempt to
@@ -1129,6 +1304,8 @@ local function cssFormatEditedValue(group, property, value, original_value)
     local formatted = cssQuoteEditedValue(property, value)
     local force_important = (group.id == "nested_emphasis" and property == "font-size")
         or group.id == "quotes"
+        or group.id == "blockquote_appearance"
+        or group.id == "blockquote_spacing"
     local keep_important = original_value and original_value:match("!important%s*$") ~= nil
     if (force_important or keep_important) and not formatted:match("!important%s*$") then
         formatted = formatted .. " !important"
@@ -1140,14 +1317,18 @@ function Generator.applyChanges(original_css, changes)
     if type(original_css) ~= "string" then
         return nil, _("The original stylesheet is not readable.")
     end
-    local had_text_scope = original_css:find(Generator.TEXT_SCOPE_OVERRIDE_BEGIN, 1, true) ~= nil
-    local had_quote_parameters = hasQuoteParameters(Generator.parse(original_css))
-    local keep_text_scope = had_text_scope and had_quote_parameters
+    local has_text_scope_parameters = hasTextScopeParameters(Generator.parse(original_css))
+    local keep_text_scope = has_text_scope_parameters
     local clean_css, clean_err = stripCenteringOverride(original_css)
     if not clean_css then return nil, clean_err end
     original_css = clean_css
     if type(changes) ~= "table" then
-        return appendCenteringOverride(original_css, keep_text_scope)
+        local css, append_err = appendCenteringOverride(original_css, keep_text_scope)
+        if not css then return nil, append_err end
+        local parsed = Generator.parse(css)
+        css, append_err = appendParagraphAfterBlockquoteSpacing(css, parsed.paragraph and parsed.paragraph["margin-top"])
+        if not css then return nil, append_err end
+        return finalizeQuoteBackground(css)
     end
 
     local rules = {}
@@ -1170,7 +1351,19 @@ function Generator.applyChanges(original_css, changes)
         end
         if has_changes then break end
     end
-    if not has_changes then return appendCenteringOverride(original_css, keep_text_scope) end
+    if not has_changes then
+        local css, append_err = appendCenteringOverride(original_css, keep_text_scope)
+        if not css then return nil, append_err end
+        local parsed = Generator.parse(css)
+        css, append_err = appendParagraphAfterBlockquoteSpacing(css, parsed.paragraph and parsed.paragraph["margin-top"])
+        if not css then return nil, append_err end
+        local appearance_change = changes.blockquote_appearance and changes.blockquote_appearance["background-color"]
+        local legacy_change = changes.blockquote and changes.blockquote["background-color"]
+        local explicit_change = appearance_change
+        if explicit_change == nil then explicit_change = legacy_change end
+        local explicitly_cleared = appearance_change == false or legacy_change == false
+        return finalizeQuoteBackground(css, explicit_change ~= false and explicit_change or nil, explicitly_cleared)
+    end
 
     for group_index, group in ipairs(Generator.groups) do
         local group_changes = changes[group.id]
@@ -1185,11 +1378,11 @@ function Generator.applyChanges(original_css, changes)
                 local selector_set = cssGroupSelectorSet(group)
                 local candidates, represented = {}, {}
                 -- Inline emphasis selectors may overlap legacy rules such as
-                -- "strong, em" and "em, i". Always append a dedicated override
-                -- for the selected inline group, after all source declarations.
-                -- This keeps Bold and Italic independent and guarantees the
-                -- edited em/i values are present in the saved source stylesheet.
-                local append_inline_group = group.id == "inline_strong" or group.id == "inline_em"
+                -- "strong, em" and "em, i". Patch an existing group-only rule
+                -- when available. If the source rule is shared with another
+                -- group, append one narrowly-scoped rule; subsequent edits
+                -- will find and update that rule instead of appending again.
+                local append_inline_group = false
                 local important_properties = {}
                 for rule_index, rule in ipairs(rules) do
                     local selectors = cssSplitSelectors(rule.selectors)
@@ -1325,7 +1518,17 @@ function Generator.applyChanges(original_css, changes)
         local separator = result:match("%s$") and "\n" or "\n\n"
         result = result .. separator .. table.concat(appended, "\n\n") .. "\n"
     end
-    return appendCenteringOverride(result, keep_text_scope or hasQuoteChanges(changes))
+    local css, append_err = appendCenteringOverride(result, keep_text_scope or hasTextScopeParameters(Generator.parse(result)) or hasQuoteChanges(changes))
+    if not css then return nil, append_err end
+    local parsed = Generator.parse(css)
+    css, append_err = appendParagraphAfterBlockquoteSpacing(css, parsed.paragraph and parsed.paragraph["margin-top"])
+    if not css then return nil, append_err end
+    local appearance_change = changes.blockquote_appearance and changes.blockquote_appearance["background-color"]
+    local legacy_change = changes.blockquote and changes.blockquote["background-color"]
+    local explicit_change = appearance_change
+        if explicit_change == nil then explicit_change = legacy_change end
+    local explicitly_cleared = appearance_change == false or legacy_change == false
+    return finalizeQuoteBackground(css, explicit_change ~= false and explicit_change or nil, explicitly_cleared)
 end
 
 return Generator
