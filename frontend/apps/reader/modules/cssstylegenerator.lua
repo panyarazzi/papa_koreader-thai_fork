@@ -212,10 +212,14 @@ local function appendBlockquoteBackgroundOverride(css, value)
         "    background-color: " .. formatted .. ";",
         "}",
         "",
+        -- Keep the background on the quote container only. Painting both
+        -- the container and every paragraph creates overlapping bands:
+        -- paragraph line boxes, indentation and short final lines can appear
+        -- as a second shade on e-ink renderers.
         "blockquote p, .blockquote p, .quote p,",
         '[class~="blockquote"] p, [class~="quote"] p {',
-        "    background: " .. formatted .. ";",
-        "    background-color: " .. formatted .. ";",
+        "    background: transparent !important;",
+        "    background-color: transparent !important;",
         "}",
         Generator.BLOCKQUOTE_BACKGROUND_OVERRIDE_END,
     }, "\n") .. "\n"
