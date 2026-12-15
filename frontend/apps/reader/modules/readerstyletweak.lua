@@ -1602,6 +1602,59 @@ function ReaderStyleTweak:onEditFontStyleProperty(group, property)
         UIManager:show(self.font_style_value_dialog)
         return
     end
+    if property == "background-color" then
+        -- Neutral background shades centered on the existing #FAFAFA default.
+        -- Keep this picker scoped to the selector group currently being edited.
+        local presets = {
+            "#FEFEFE", "#FDFDFD", "#FCFCFC", "#FBFBFB",
+            "#FAFAFA",
+            "#F9F9F9", "#F8F8F8", "#F7F7F7", "#F6F6F6",
+        }
+        local normalized_current = current[property]
+        if normalized_current then
+            normalized_current = normalized_current:gsub("%s*!important%s*$", ""):upper()
+        end
+        local buttons = {}
+        for _, color in ipairs(presets) do
+            local selected = color
+            table.insert(buttons, {{
+                text = selected .. (normalized_current == selected and "  ✓" or ""),
+                callback = function()
+                    UIManager:close(self.font_style_value_dialog)
+                    saveValue(selected)
+                end,
+            }})
+        end
+        table.insert(buttons, {{
+            text = _("Custom HEX color"),
+            callback = function()
+                UIManager:close(self.font_style_value_dialog)
+                self:onEditFontStyleTextValue(group, property, current[property] or "")
+            end,
+        }})
+        table.insert(buttons, {{
+            text = _("Clear"),
+            callback = function()
+                UIManager:close(self.font_style_value_dialog)
+                saveValue("")
+            end,
+        }})
+        table.insert(buttons, {{
+            text = _("Back"),
+            callback = function()
+                UIManager:close(self.font_style_value_dialog)
+                self:onEditFontStyleGroup(group)
+            end,
+        }})
+        self.font_style_value_dialog = ButtonDialog:new{
+            title = _("Choose background color"),
+            buttons = buttons,
+            width = math.floor(Screen:getWidth() * 0.9),
+            shrink_unneeded_width = true,
+        }
+        UIManager:show(self.font_style_value_dialog)
+        return
+    end
     local spacing_properties = {
         ["margin-top"] = true,
         ["margin-bottom"] = true,
