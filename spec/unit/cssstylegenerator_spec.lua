@@ -17,6 +17,9 @@ describe("Font-based CSS generator", function()
                 ["font-size"] = "1em",
                 ["line-height"] = "1.9",
                 ["text-indent"] = "0",
+                ["padding-left"] = "0.5em",
+                ["padding-right"] = "0.5em",
+                ["text-align"] = "justify",
             },
         }))
 
@@ -24,6 +27,26 @@ describe("Font-based CSS generator", function()
         assert.is_true(css:find('font-family: "FC Hype [Non-commercial use]" !important;', 1, true) ~= nil)
         assert.is_true(css:find("font-weight: 700 !important;", 1, true) ~= nil)
         assert.is_true(css:find("text-indent: 0 !important;", 1, true) ~= nil)
+        assert.is_true(css:find("padding-left: 0.5em !important;", 1, true) ~= nil)
+        assert.is_true(css:find("padding-right: 0.5em !important;", 1, true) ~= nil)
+        assert.is_true(css:find("text-align: justify !important;", 1, true) ~= nil)
+    end)
+
+    it("keeps the zero indent and side padding controls exclusive to p.strong and p.em", function()
+        local generator = getGenerator()
+        local paragraph_group = generator.getGroup("paragraph")
+        local strong_em_group = generator.getGroup("strong_em_paragraphs")
+        assert.is_not_nil(strong_em_group)
+        local strong_em_properties = table.concat(strong_em_group.properties, ",")
+        assert.is_true(strong_em_properties:find("text%-indent") ~= nil)
+        assert.is_true(strong_em_properties:find("padding%-left") ~= nil)
+        assert.is_true(strong_em_properties:find("padding%-right") ~= nil)
+        assert.is_true(strong_em_properties:find("text%-align") ~= nil)
+        assert.is_nil(table.concat(paragraph_group.selectors, ","):find("p%.strong"))
+        assert.is_nil(table.concat(paragraph_group.selectors, ","):find("p%.em"))
+        assert.is_true(generator.validateProperty("padding-left", "0.5em"))
+        assert.is_true(generator.validateProperty("padding-right", "0.5em"))
+        assert.is_nil(generator.validateProperty("padding-left", "0.5"))
     end)
 
     it("groups strong with b and em with i while keeping bold and italic independent", function()

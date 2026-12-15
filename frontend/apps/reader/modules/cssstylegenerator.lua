@@ -173,7 +173,7 @@ Generator.groups = {
         id = "strong_em_paragraphs",
         title = _("Bold / Italic Paragraphs"),
         selectors = { "p.strong", "p.em" },
-        properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent" },
+        properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "padding-left", "padding-right", "text-align" },
     },
     {
         id = "inline_strong",
@@ -398,6 +398,7 @@ local function validateProperty(property, value)
             return true
         end
     elseif property == "text-indent" or property == "margin-top" or property == "margin-bottom"
+        or property == "padding-left" or property == "padding-right"
         or property == "max-width" or property == "height"
         or property == "margin-left" or property == "margin-right" then
         if (property == "margin-top" or property == "margin-bottom" or property == "margin-left"
