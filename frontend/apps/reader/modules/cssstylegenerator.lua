@@ -1263,7 +1263,10 @@ function Generator.applyChanges(original_css, changes)
     if not clean_css then return nil, clean_err end
     original_css = clean_css
     if type(changes) ~= "table" then
-        return appendCenteringOverride(original_css, keep_text_scope)
+        local css, append_err = appendCenteringOverride(original_css, keep_text_scope)
+        if not css then return nil, append_err end
+        local parsed = Generator.parse(css)
+        return appendParagraphAfterBlockquoteSpacing(css, parsed.paragraph and parsed.paragraph["margin-top"])
     end
 
     local rules = {}
@@ -1286,7 +1289,12 @@ function Generator.applyChanges(original_css, changes)
         end
         if has_changes then break end
     end
-    if not has_changes then return appendCenteringOverride(original_css, keep_text_scope) end
+    if not has_changes then
+        local css, append_err = appendCenteringOverride(original_css, keep_text_scope)
+        if not css then return nil, append_err end
+        local parsed = Generator.parse(css)
+        return appendParagraphAfterBlockquoteSpacing(css, parsed.paragraph and parsed.paragraph["margin-top"])
+    end
 
     for group_index, group in ipairs(Generator.groups) do
         local group_changes = changes[group.id]
