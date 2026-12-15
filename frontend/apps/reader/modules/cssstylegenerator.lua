@@ -8,7 +8,7 @@ local _ = require("gettext")
 local Generator = {}
 
 Generator.FORMAT_ID = "papa-koreader-font-style"
-Generator.FORMAT_VERSION = 3
+Generator.FORMAT_VERSION = 4
 
 -- Compatibility template applied to every generated stylesheet and every
 -- edited legacy stylesheet. EPUBs use many different names for centered
