@@ -1965,7 +1965,17 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle(save_as_path)
         local quotes_group = Generator.getGroup("quotes")
         local current_quote_values = self.font_style_parameters.quotes or {}
         local original_css = self.font_style_original_css or ""
-        local quote_sync_needed = Generator.needsQuoteSync(original_css)
+        -- A save made from the unified Quotes editor already writes the
+        -- canonical quote values below. Do not run a second full stylesheet
+        -- parse for legacy migration in that case; large publisher CSS files
+        -- made this synchronous save path unresponsive on e-ink devices.
+        local quote_editor_changed = changes.quotes
+            or changes.blockquote or changes.blockquote_appearance
+            or changes.blockquote_spacing or changes.blockquote_paragraph
+            or changes.blockquote_strong_paragraph or changes.blockquote_em_paragraph
+            or changes.blockquote_inline_strong or changes.blockquote_inline_em
+            or changes.bracket_text
+        local quote_sync_needed = not quote_editor_changed and Generator.needsQuoteSync(original_css)
         if quote_sync_needed then has_changes = true end
         if has_changes and (changes.quotes or quote_sync_needed) then
             changes.quotes = changes.quotes or {}
