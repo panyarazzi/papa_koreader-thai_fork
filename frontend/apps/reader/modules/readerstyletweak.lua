@@ -1297,6 +1297,15 @@ function ReaderStyleTweak:onShowFontStyleGroups()
             }})
         end
     end
+    if self.font_style_path then
+        table.insert(buttons, {{
+            text = _("Save as New CSS"),
+            callback = StyleDiagnostics.guard("save-style-tweaks-as-new", function()
+                UIManager:close(self.font_style_group_dialog)
+                self:onPromptSaveAsNewCss()
+            end),
+        }})
+    end
     table.insert(buttons, {{
         text = self.font_style_path and _("Save changes") or _("Generate stylesheet"),
         callback = StyleDiagnostics.guard("save-style-tweaks", function()
@@ -1695,6 +1704,55 @@ function ReaderStyleTweak:onEditFontStyleTextValue(group, property, initial)
                     UIManager:close(dialog)
                     UIManager:scheduleIn(0.1, function() self:onEditFontStyleGroup(group) end)
                 end,
+            },
+        }},
+    }
+    UIManager:show(dialog)
+    dialog:onShowKeyboard(true)
+end
+
+function ReaderStyleTweak:onPromptSaveAsNewCss()
+    local InputDialog = require("ui/widget/inputdialog")
+    local directory = DataStorage:getDataDir() .. "/styletweaks"
+    local dialog
+    dialog = InputDialog:new{
+        title = _("Save as New CSS"),
+        input = "MyStyle.css",
+        input_hint = _("Enter a new CSS filename. The source stylesheet will not be changed."),
+        input_face = Font:getFace("infont", 16),
+        para_direction_rtl = false,
+        buttons = {{
+            {
+                text = _("Save"),
+                is_enter_default = true,
+                callback = function()
+                    local filename = util.trim(dialog:getInputText() or "")
+                    filename = filename:gsub("^.*[/\\\\]", "")
+                    if filename == "" then
+                        UIManager:show(InfoMessage:new{ text = _("Enter a filename.") })
+                        return
+                    end
+                    if not filename:lower():match("%.css$") then filename = filename .. ".css" end
+                    if filename:find("[%z\\1-\\31]") or filename:find("[<>:\"|%?%*]") then
+                        UIManager:show(InfoMessage:new{ text = _("The filename contains unsupported characters.") })
+                        return
+                    end
+                    local target = directory .. "/" .. filename
+                    if lfs.attributes(target, "mode") then
+                        UIManager:show(InfoMessage:new{ text = T(_("A CSS file with this name already exists: %1"), filename) })
+                        return
+                    end
+                    UIManager:close(dialog)
+                    local ok, err = pcall(function() self:onSaveGeneratedFontStyle(target) end)
+                    if not ok then
+                        StyleDiagnostics.log("save-as-new-unhandled-error", tostring(err))
+                        UIManager:show(InfoMessage:new{ text = T(_("Could not save new stylesheet: %1"), tostring(err)) })
+                    end
+                end,
+            },
+            {
+                text = _("Cancel"),
+                callback = function() UIManager:close(dialog) end,
             },
         }},
     }
