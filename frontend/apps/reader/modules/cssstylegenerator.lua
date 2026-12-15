@@ -166,12 +166,12 @@ local function appendParagraphAfterBlockquoteSpacing(css, value)
     if value == nil or value == "" then
         return css
     end
-    local valid, validation_error = validateProperty("margin-top", value)
+    local valid, validation_error = Generator.validateProperty("margin-top", value)
     if not valid then return nil, validation_error end
     local formatted = value
     if not formatted:match("!important%s*$") then formatted = formatted .. " !important" end
     css = css:gsub("%s+$", "")
-    return css .. "\\n\\n" .. table.concat({
+    return css .. "\n\n" .. table.concat({
         Generator.PARAGRAPH_QUOTE_SPACING_BEGIN,
         "/* Avoid margin collapsing: Paragraphs > Space Before is represented by padding here. */",
         "blockquote + p:not(.strong):not(.em),",
@@ -180,7 +180,7 @@ local function appendParagraphAfterBlockquoteSpacing(css, value)
         "    padding-top: " .. formatted .. ";",
         "}",
         Generator.PARAGRAPH_QUOTE_SPACING_END,
-    }, "\\n") .. "\\n"
+    }, "\n") .. "\n"
 end
 
 -- Selector order follows the typography structure already used by the
