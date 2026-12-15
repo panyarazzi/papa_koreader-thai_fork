@@ -166,7 +166,13 @@ Generator.groups = {
     {
         id = "paragraph",
         title = _("Paragraphs"),
-        selectors = { "p:not(.strong):not(.em)", ".body-text", ".p-body-text" },
+        selectors = {
+            "p:not(.strong):not(.em)", ".body-text", ".p-body-text",
+            -- Explicit adjacent-sibling match: some KOReader layout cases do not
+            -- visibly honor the general paragraph margin at a blockquote boundary.
+            "blockquote + p:not(.strong):not(.em)",
+            "blockquote + .body-text", "blockquote + .p-body-text",
+        },
         parse_selectors = { "p" },
         properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "margin-top", "margin-bottom", "text-align", "text-align-last", "word-break", "hyphens" },
     },
