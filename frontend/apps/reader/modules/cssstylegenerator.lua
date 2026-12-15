@@ -1203,6 +1203,7 @@ local function cssFormatEditedValue(group, property, value, original_value)
     local formatted = cssQuoteEditedValue(property, value)
     local force_important = (group.id == "nested_emphasis" and property == "font-size")
         or group.id == "quotes"
+        or group.id == "blockquote_appearance"
         or group.id == "blockquote_spacing"
     local keep_important = original_value and original_value:match("!important%s*$") ~= nil
     if (force_important or keep_important) and not formatted:match("!important%s*$") then
