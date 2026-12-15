@@ -1607,7 +1607,11 @@ function ReaderStyleTweak:onEditFontStyleProperty(group, property)
         -- The previous #F6..#FE range was too close to white to show a
         -- reliable visible change on many grayscale displays.
         -- Keep the picker scoped to the selector group currently being edited.
+        -- Preserve the original preset HEX values so existing choices do
+        -- not silently change. Add darker shades after the original range.
         local presets = {
+            "#FEFEFE", "#FDFDFD", "#FCFCFC", "#FBFBFB", "#FAFAFA",
+            "#F9F9F9", "#F8F8F8", "#F7F7F7", "#F6F6F6",
             "#F0F0F0", "#E8E8E8", "#E0E0E0", "#D8D8D8", "#D0D0D0",
             "#C8C8C8", "#C0C0C0", "#B8B8B8", "#B0B0B0", "#A8A8A8", "#A0A0A0",
         }
@@ -1619,7 +1623,9 @@ function ReaderStyleTweak:onEditFontStyleProperty(group, property)
         for index, color in ipairs(presets) do
             local selected = color
             local shade_label
-            local midpoint = math.ceil(#presets / 2)
+            -- Keep #FAFAFA as the historical default shade; the first
+            -- nine entries retain the original lighter/darker labels.
+            local midpoint = 5
             if index < midpoint then
                 shade_label = T(_("Lighter %1"), midpoint - index)
             elseif index == midpoint then
