@@ -1359,7 +1359,8 @@ function Generator.applyChanges(original_css, changes)
         if not css then return nil, append_err end
         local appearance_change = changes.blockquote_appearance and changes.blockquote_appearance["background-color"]
         local legacy_change = changes.blockquote and changes.blockquote["background-color"]
-        local explicit_change = appearance_change ~= nil and appearance_change or legacy_change
+        local explicit_change = appearance_change
+        if explicit_change == nil then explicit_change = legacy_change end
         local explicitly_cleared = appearance_change == false or legacy_change == false
         return finalizeQuoteBackground(css, explicit_change ~= false and explicit_change or nil, explicitly_cleared)
     end
@@ -1524,7 +1525,8 @@ function Generator.applyChanges(original_css, changes)
     if not css then return nil, append_err end
     local appearance_change = changes.blockquote_appearance and changes.blockquote_appearance["background-color"]
     local legacy_change = changes.blockquote and changes.blockquote["background-color"]
-    local explicit_change = appearance_change ~= nil and appearance_change or legacy_change
+    local explicit_change = appearance_change
+        if explicit_change == nil then explicit_change = legacy_change end
     local explicitly_cleared = appearance_change == false or legacy_change == false
     return finalizeQuoteBackground(css, explicit_change ~= false and explicit_change or nil, explicitly_cleared)
 end
