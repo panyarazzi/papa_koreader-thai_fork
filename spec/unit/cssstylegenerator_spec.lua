@@ -78,23 +78,31 @@ describe("Font-based CSS generator", function()
         assert.is_true(updated:find("text-align: justify !important;", 1, true) ~= nil)
     end)
 
-    it("groups strong with b and em with i while keeping bold and italic independent", function()
+    it("keeps strong, b, em and i selectors independently editable", function()
         local generator = getGenerator()
         local css = assert(generator.build({
             inline_strong = { ["font-family"] = "Noto Sans Thai", ["font-weight"] = "700" },
+            inline_b = { ["font-family"] = "Sarabun", ["font-weight"] = "500" },
             inline_em = { ["font-family"] = "FC Hype [Non-commercial use]", ["font-weight"] = "300" },
+            inline_i = { ["font-family"] = "DB Sathorn X", ["font-weight"] = "400" },
         }))
 
-        assert.is_true(css:find("strong,\nb {", 1, true) ~= nil)
-        assert.is_true(css:find("em,\ni {", 1, true) ~= nil)
+        assert.is_true(css:find("strong {", 1, true) ~= nil)
+        assert.is_true(css:find("b {", 1, true) ~= nil)
+        assert.is_true(css:find("em {", 1, true) ~= nil)
+        assert.is_true(css:find("i {", 1, true) ~= nil)
+        assert.is_nil(css:find("strong,\nb {", 1, true))
+        assert.is_nil(css:find("em,\ni {", 1, true))
         assert.is_true(css:find("/* BEGIN PAPA_GENERATOR_GROUP:inline_strong */", 1, true) ~= nil)
+        assert.is_true(css:find("/* BEGIN PAPA_GENERATOR_GROUP:inline_b */", 1, true) ~= nil)
         assert.is_true(css:find("/* BEGIN PAPA_GENERATOR_GROUP:inline_em */", 1, true) ~= nil)
+        assert.is_true(css:find("/* BEGIN PAPA_GENERATOR_GROUP:inline_i */", 1, true) ~= nil)
         assert.is_true(css:find("Preserve original EPUB italic styling. Do not force font-style.", 1, true) ~= nil)
         assert.is_nil(css:find("font-style:", 1, true))
         assert.is_nil(css:find("PAPA_KOREADER_TEXT_SCOPE_OVERRIDE_BEGIN", 1, true))
     end)
 
-    it("reads legacy strong, b, em and i selectors into the three PapaKoReader groups", function()
+    it("reads legacy strong, b, em and i selectors into four independent groups", function()
         local generator = getGenerator()
         local parsed = generator.parse(table.concat({
             "p.strong, p.em { font-size: 1.1em; }",
@@ -105,8 +113,12 @@ describe("Font-based CSS generator", function()
         assert.equals("1.1em", parsed.strong_em_paragraphs["font-size"])
         assert.equals("A", parsed.inline_strong["font-family"])
         assert.equals("700", parsed.inline_strong["font-weight"])
+        assert.equals("A", parsed.inline_b["font-family"])
+        assert.equals("700", parsed.inline_b["font-weight"])
         assert.equals("B", parsed.inline_em["font-family"])
         assert.equals("300", parsed.inline_em["font-weight"])
+        assert.equals("B", parsed.inline_i["font-family"])
+        assert.equals("300", parsed.inline_i["font-weight"])
     end)
 
     it("round-trips generated selector parameters", function()
@@ -324,7 +336,7 @@ describe("Font-based CSS generator", function()
 
         assert.is_nil(err)
         assert.is_true(updated:find("strong, em { font-size: 0.8em; color: red; }", 1, true) ~= nil)
-        assert.is_true(updated:find("strong,\nb {", 1, true) ~= nil)
+        assert.is_true(updated:find("strong {", 1, true) ~= nil)
         assert.is_true(updated:find("font-size: 1.1em;", 1, true) ~= nil)
         assert.is_nil(updated:find("em {\n    font-size: 1.1em;", 1, true))
     end)
@@ -351,7 +363,7 @@ describe("Font-based CSS generator", function()
 
         assert.is_nil(err)
         assert.is_true(updated:find("strong, em { font-family: \"Noto Sans Thai\" !important; font-weight: 400 !important; }", 1, true) ~= nil)
-        assert.is_true(updated:find("em,\ni {", 1, true) ~= nil)
+        assert.is_true(updated:find("em {", 1, true) ~= nil)
         assert.is_true(updated:find('font-family: "DB Wittayu X" !important;', 1, true) ~= nil)
         assert.is_true(updated:find("font-weight: 500 !important;", 1, true) ~= nil)
         assert.is_true(updated:find("font-size: 1.25rem;", 1, true) ~= nil)
@@ -371,8 +383,8 @@ describe("Font-based CSS generator", function()
 
         assert.is_nil(err)
         assert.is_true(updated:find("strong, em { font-size: 0.8em; color: red; }", 1, true) ~= nil)
-        assert.is_true(updated:find("strong,\nb {", 1, true) ~= nil)
-        assert.is_true(updated:find("em,\ni {", 1, true) ~= nil)
+        assert.is_true(updated:find("strong {", 1, true) ~= nil)
+        assert.is_true(updated:find("em {", 1, true) ~= nil)
         assert.is_true(updated:find("font-size: 1.1em;", 1, true) ~= nil)
         assert.is_true(updated:find("font-size: 1.2em;", 1, true) ~= nil)
     end)
@@ -691,6 +703,67 @@ describe("Font-based CSS generator", function()
         assert.is_nil(repeat_err)
         local _, marker_count = edited_again:gsub("PAPA_KOREADER_CENTERING_OVERRIDE_BEGIN", "")
         assert.equals(1, marker_count)
+    end)
+
+
+    it("applies the clean Block Quotes layout and first-line indentation template", function()
+        local generator = getGenerator()
+        local css = assert(generator.build({
+            blockquote_appearance = {
+                ["text-indent"] = "2em",
+                ["text-align"] = "justify",
+                ["padding"] = "0.25em",
+                ["max-width"] = "90%",
+            },
+            blockquote_spacing = {
+                ["margin-top"] = "0.2em",
+                ["margin-bottom"] = "0.1em",
+            },
+            quotes = {
+                ["font-family"] = "Sarabun",
+                ["font-size"] = "1.1em",
+                ["line-height"] = "1.5",
+            },
+        }))
+
+        assert.is_true(css:find(generator.BLOCKQUOTE_LAYOUT_OVERRIDE_BEGIN, 1, true) ~= nil)
+        assert.is_true(css:find("display: block !important;", 1, true) ~= nil)
+        assert.is_true(css:find("max-width: 90% !important;", 1, true) ~= nil)
+        assert.is_true(css:find("margin-top: 0.2em !important;", 1, true) ~= nil)
+        assert.is_true(css:find("margin-bottom: 0.1em !important;", 1, true) ~= nil)
+        assert.is_true(css:find("text-indent: 2em !important;", 1, true) ~= nil)
+        assert.is_true(css:find("text-align: justify !important;", 1, true) ~= nil)
+        assert.is_true(css:find("padding: 0 !important;", 1, true) ~= nil)
+        assert.is_true(css:find("background: transparent !important;", 1, true) ~= nil)
+        assert.is_true(css:find("font-family: inherit !important;", 1, true) ~= nil)
+        assert.is_true(css:find("blockquote p:last-child", 1, true) ~= nil)
+
+        local edited = assert(generator.applyChanges(css, {}))
+        local _, marker_count = edited:gsub("PAPA_KO_READER_BLOCKQUOTE_LAYOUT_OVERRIDE_BEGIN", "")
+        assert.equals(1, marker_count)
+        assert.is_true(edited:find("text-indent: 2em !important;", 1, true) ~= nil)
+    end)
+
+    it("keeps p.strong and p.em together while keeping inline strong, b, em and i separate", function()
+        local generator = getGenerator()
+        local css = assert(generator.build({
+            strong_em_paragraphs = {
+                ["padding-left"] = "0.5em",
+                ["padding-right"] = "0.5em",
+                ["text-align"] = "justify",
+            },
+            inline_strong = { ["font-weight"] = "700" },
+            inline_b = { ["font-weight"] = "500" },
+            inline_em = { ["font-weight"] = "300" },
+            inline_i = { ["font-weight"] = "400" },
+        }))
+        assert.is_true(css:find("p.strong,\\np.em {", 1, true) ~= nil)
+        assert.is_true(css:find("padding-left: 0.5em !important;", 1, true) ~= nil)
+        assert.is_true(css:find("padding-right: 0.5em !important;", 1, true) ~= nil)
+        assert.is_true(css:find("strong {", 1, true) ~= nil)
+        assert.is_true(css:find("b {", 1, true) ~= nil)
+        assert.is_true(css:find("em {", 1, true) ~= nil)
+        assert.is_true(css:find("i {", 1, true) ~= nil)
     end)
 
 end)

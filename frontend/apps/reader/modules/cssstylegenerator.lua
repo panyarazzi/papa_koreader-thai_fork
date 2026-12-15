@@ -167,9 +167,10 @@ local function appendCenteringOverride(css, include_text_scope)
     clean = clean:gsub("%s+$", "")
     if clean ~= "" then clean = clean .. "\n\n" end
     clean = clean .. Generator.centeringOverride .. "\n"
-    -- Always append scope protection: inline em/i rules must never shrink
-    -- nested emphasis inside p.strong, p.em, Quotes or Bracketing.
-    clean = clean .. "\n" .. Generator.textScopeOverride .. "\n"
+    -- Add inheritance protection only when an editor typography scope is set.
+    if include_text_scope then
+        clean = clean .. "\n" .. Generator.textScopeOverride .. "\n"
+    end
     return clean
 end
 
@@ -184,6 +185,8 @@ Generator.PARAGRAPH_QUOTE_SPACING_END = "/* PAPA_KO_READER_PARAGRAPH_AFTER_BLOCK
 -- later !important declaration in the book stylesheet.
 Generator.BLOCKQUOTE_BACKGROUND_OVERRIDE_BEGIN = "/* PAPA_KO_READER_BLOCKQUOTE_BACKGROUND_OVERRIDE_BEGIN */"
 Generator.BLOCKQUOTE_BACKGROUND_OVERRIDE_END = "/* PAPA_KO_READER_BLOCKQUOTE_BACKGROUND_OVERRIDE_END */"
+Generator.BLOCKQUOTE_LAYOUT_OVERRIDE_BEGIN = "/* PAPA_KO_READER_BLOCKQUOTE_LAYOUT_OVERRIDE_BEGIN */"
+Generator.BLOCKQUOTE_LAYOUT_OVERRIDE_END = "/* PAPA_KO_READER_BLOCKQUOTE_LAYOUT_OVERRIDE_END */"
 
 local function appendBlockquoteBackgroundOverride(css, value)
     local clean, strip_err = stripMarkedBlocks(
@@ -232,6 +235,97 @@ local function finalizeQuoteBackground(css, explicit_value, explicitly_cleared)
         value = parsed.blockquote_appearance and parsed.blockquote_appearance["background-color"]
     end
     return appendBlockquoteBackgroundOverride(css, value)
+end
+
+
+-- Canonical Block Quotes layout from the two user-verified clean CSS
+-- templates. Replace this editor-owned block as a unit on every save,
+-- leaving EPUB-authored CSS outside the marker untouched.
+local function appendBlockquoteLayoutOverride(css)
+    local clean, strip_err = stripMarkedBlocks(
+        css,
+        Generator.BLOCKQUOTE_LAYOUT_OVERRIDE_BEGIN,
+        Generator.BLOCKQUOTE_LAYOUT_OVERRIDE_END,
+        _("The stylesheet contains an incomplete Block Quotes layout block.")
+    )
+    if not clean then return nil, strip_err end
+
+    local parsed = Generator.parse(clean)
+    local appearance = parsed.blockquote_appearance or {}
+    local spacing = parsed.blockquote_spacing or {}
+    local legacy = parsed.blockquote or {}
+
+    local function value(property, candidate, fallback)
+        if type(candidate) == "string" and candidate ~= "" then
+            local valid = Generator.validateProperty(property, candidate)
+            if valid then return candidate end
+        end
+        return fallback
+    end
+
+    local indent = value("text-indent", appearance["text-indent"], "1.8em")
+    local alignment = value("text-align", appearance["text-align"], "justify")
+    local alignment_last = value("text-align-last", appearance["text-align-last"], "left")
+    local margin_top = value("margin-top", spacing["margin-top"], "0.2em")
+    local margin_bottom = value("margin-bottom", spacing["margin-bottom"], "0.1em")
+    local padding = value("padding", appearance["padding"], "0")
+    local box_sizing = value("box-sizing", appearance["box-sizing"], "border-box")
+    local max_width = value("max-width", appearance["max-width"], "100%")
+    local background = appearance["background-color"] or legacy["background-color"] or "transparent"
+    if not Generator.validateProperty("background-color", background) then
+        background = "transparent"
+    end
+
+    clean = clean:gsub("%s+$", "")
+    if clean ~= "" then clean = clean .. "\n\n" end
+    return clean .. table.concat({
+        Generator.BLOCKQUOTE_LAYOUT_OVERRIDE_BEGIN,
+        "/* Block Quotes: stable block layout and first-line indentation. */",
+        'blockquote, .blockquote, .quote, [class~="blockquote"], [class~="quote"] {',
+        "    display: block !important;",
+        "    width: auto !important;",
+        "    min-width: 0 !important;",
+        "    max-width: " .. max_width .. " !important;",
+        "    box-sizing: " .. box_sizing .. " !important;",
+        "    float: none !important;",
+        "    clear: both !important;",
+        "    margin-top: " .. margin_top .. " !important;",
+        "    margin-bottom: " .. margin_bottom .. " !important;",
+        "    padding: " .. padding .. " !important;",
+        "    background: " .. background .. " !important;",
+        "    text-indent: " .. indent .. " !important;",
+        "    text-align: " .. alignment .. " !important;",
+        "    text-align-last: " .. alignment_last .. " !important;",
+        "}",
+        "",
+        "/* Keep quote paragraphs aligned with the quote container. */",
+        "blockquote p:not(.strong):not(.em):not(.center),",
+        ".blockquote p:not(.strong):not(.em):not(.center),",
+        ".quote p:not(.strong):not(.em):not(.center),",
+        '[class~="blockquote"] p:not(.strong):not(.em):not(.center),',
+        '[class~="quote"] p:not(.strong):not(.em):not(.center),',
+        "blockquote div:not(.center), .blockquote div:not(.center),",
+        ".quote div:not(.center), [class~=" + '"blockquote"' + "] div:not(.center),",
+        '[class~="quote"] div:not(.center) {',
+        "    text-indent: " .. indent .. " !important;",
+        "    text-align: " .. alignment .. " !important;",
+        "    text-align-last: " .. alignment_last .. " !important;",
+        "    padding: 0 !important;",
+        "    background: transparent !important;",
+        "    background-color: transparent !important;",
+        "    font-family: inherit !important;",
+        "    font-weight: inherit !important;",
+        "    font-size: inherit !important;",
+        "    line-height: inherit !important;",
+        "    color: inherit !important;",
+        "}",
+        "",
+        "blockquote p:last-child, .blockquote p:last-child, .quote p:last-child,",
+        '[class~="blockquote"] p:last-child, [class~="quote"] p:last-child {',
+        "    margin-bottom: 0 !important;",
+        "}",
+        Generator.BLOCKQUOTE_LAYOUT_OVERRIDE_END,
+    }, "\n") .. "\n"
 end
 
 local function appendParagraphAfterBlockquoteSpacing(css, value)
@@ -299,14 +393,26 @@ Generator.groups = {
     },
     {
         id = "inline_strong",
-        title = _("Bold Text"),
-        selectors = { "strong", "b" },
+        title = _("Bold Text (strong)"),
+        selectors = { "strong" },
+        properties = { "font-family", "font-weight", "font-size", "line-height" },
+    },
+    {
+        id = "inline_b",
+        title = _("Bold Tag (b)"),
+        selectors = { "b" },
         properties = { "font-family", "font-weight", "font-size", "line-height" },
     },
     {
         id = "inline_em",
-        title = _("Italic Text"),
-        selectors = { "em", "i" },
+        title = _("Italic Text (em)"),
+        selectors = { "em" },
+        properties = { "font-family", "font-weight", "font-size", "line-height" },
+    },
+    {
+        id = "inline_i",
+        title = _("Italic Tag (i)"),
+        selectors = { "i" },
         properties = { "font-family", "font-weight", "font-size", "line-height" },
     },
     {
@@ -1001,7 +1107,7 @@ function Generator.build(parameters, cleared)
     local build_groups = {}
     local build_order = {
         "strong_em_paragraphs", "body", "headings", "paragraph",
-        "inline_strong", "inline_em", "nested_emphasis", "blockquote", "blockquote_paragraph",
+        "inline_strong", "inline_b", "inline_em", "inline_i", "nested_emphasis", "blockquote", "blockquote_paragraph",
         "blockquote_strong_paragraph", "blockquote_em_paragraph",
         "blockquote_inline_strong", "blockquote_inline_em", "centered",
         "chapter_titles", "chapter_numbers", "images", "centered_images",
@@ -1047,7 +1153,7 @@ function Generator.build(parameters, cleared)
         end
         do
             lines[#lines + 1] = "/* PAPA_GENERATOR_GROUP_LABEL:" .. group.id .. " */"
-            if group.id == "inline_em" or group.id == "blockquote_inline_em" then
+            if group.id == "inline_em" or group.id == "inline_i" or group.id == "blockquote_inline_em" then
                 lines[#lines + 1] = "/* Preserve original EPUB italic styling. Do not force font-style. */"
             end
             lines[#lines + 1] = "/* BEGIN PAPA_GENERATOR_GROUP:" .. group.id .. " */"
@@ -1061,6 +1167,8 @@ function Generator.build(parameters, cleared)
         end
     end
     local css, err = appendCenteringOverride(table.concat(lines, "\n"), hasTextScopeParameters(parameters))
+    if not css then return nil, err end
+    css, err = appendBlockquoteLayoutOverride(css)
     if not css then return nil, err end
     css, err = appendParagraphAfterBlockquoteSpacing(css, parameters.paragraph and parameters.paragraph["margin-top"])
     if not css then return nil, err end
@@ -1364,6 +1472,8 @@ function Generator.applyChanges(original_css, changes)
     if type(changes) ~= "table" then
         local css, append_err = appendCenteringOverride(original_css, keep_text_scope)
         if not css then return nil, append_err end
+        css, append_err = appendBlockquoteLayoutOverride(css)
+        if not css then return nil, append_err end
         local parsed = Generator.parse(css)
         css, append_err = appendParagraphAfterBlockquoteSpacing(css, parsed.paragraph and parsed.paragraph["margin-top"])
         if not css then return nil, append_err end
@@ -1392,6 +1502,8 @@ function Generator.applyChanges(original_css, changes)
     end
     if not has_changes then
         local css, append_err = appendCenteringOverride(original_css, keep_text_scope)
+        if not css then return nil, append_err end
+        css, append_err = appendBlockquoteLayoutOverride(css)
         if not css then return nil, append_err end
         local parsed = Generator.parse(css)
         css, append_err = appendParagraphAfterBlockquoteSpacing(css, parsed.paragraph and parsed.paragraph["margin-top"])
@@ -1558,6 +1670,8 @@ function Generator.applyChanges(original_css, changes)
         result = result .. separator .. table.concat(appended, "\n\n") .. "\n"
     end
     local css, append_err = appendCenteringOverride(result, keep_text_scope or hasTextScopeParameters(Generator.parse(result)) or hasQuoteChanges(changes))
+    if not css then return nil, append_err end
+    css, append_err = appendBlockquoteLayoutOverride(css)
     if not css then return nil, append_err end
     local parsed = Generator.parse(css)
     css, append_err = appendParagraphAfterBlockquoteSpacing(css, parsed.paragraph and parsed.paragraph["margin-top"])
