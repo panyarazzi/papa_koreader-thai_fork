@@ -110,28 +110,40 @@ Generator.centeringOverride = table.concat({
     Generator.CENTERING_OVERRIDE_END,
 }, "\n")
 
-local function stripCenteringOverride(css)
-    local first = css:find(Generator.CENTERING_OVERRIDE_BEGIN, 1, true)
-    local last = css:find(Generator.CENTERING_OVERRIDE_END, 1, true)
-    if first and last and last >= first then
-        local after = last + #Generator.CENTERING_OVERRIDE_END
-        return css:sub(1, first - 1) .. css:sub(after)
-    elseif first or last then
-        return nil, _("The stylesheet contains an incomplete centering compatibility block.")
+-- Remove every complete block owned by this generator. Older saves may
+-- already contain repeated copies; normalize those copies without touching
+-- user-authored CSS outside the explicit marker boundaries.
+local function stripMarkedBlocks(css, begin_marker, end_marker, error_message)
+    while true do
+        local first = css:find(begin_marker, 1, true)
+        local last = css:find(end_marker, 1, true)
+        if not first and not last then
+            return css
+        end
+        if not first or not last or last < first then
+            return nil, error_message
+        end
+        local after = last + #end_marker
+        css = css:sub(1, first - 1) .. css:sub(after)
     end
-    return css
+end
+
+local function stripCenteringOverride(css)
+    return stripMarkedBlocks(
+        css,
+        Generator.CENTERING_OVERRIDE_BEGIN,
+        Generator.CENTERING_OVERRIDE_END,
+        _("The stylesheet contains an incomplete centering compatibility block.")
+    )
 end
 
 local function stripTextScopeOverride(css)
-    local first = css:find(Generator.TEXT_SCOPE_OVERRIDE_BEGIN, 1, true)
-    local last = css:find(Generator.TEXT_SCOPE_OVERRIDE_END, 1, true)
-    if first and last and last >= first then
-        local after = last + #Generator.TEXT_SCOPE_OVERRIDE_END
-        return css:sub(1, first - 1) .. css:sub(after)
-    elseif first or last then
-        return nil, _("The stylesheet contains an incomplete text-scope compatibility block.")
-    end
-    return css
+    return stripMarkedBlocks(
+        css,
+        Generator.TEXT_SCOPE_OVERRIDE_BEGIN,
+        Generator.TEXT_SCOPE_OVERRIDE_END,
+        _("The stylesheet contains an incomplete text-scope compatibility block.")
+    )
 end
 
 local function appendCenteringOverride(css, include_text_scope)
@@ -155,14 +167,14 @@ Generator.PARAGRAPH_QUOTE_SPACING_BEGIN = "/* PAPA_KO_READER_PARAGRAPH_AFTER_BLO
 Generator.PARAGRAPH_QUOTE_SPACING_END = "/* PAPA_KO_READER_PARAGRAPH_AFTER_BLOCKQUOTE_END */"
 
 local function appendParagraphAfterBlockquoteSpacing(css, value)
-    local first = css:find(Generator.PARAGRAPH_QUOTE_SPACING_BEGIN, 1, true)
-    local last = css:find(Generator.PARAGRAPH_QUOTE_SPACING_END, 1, true)
-    if first and last and last >= first then
-        local after = last + #Generator.PARAGRAPH_QUOTE_SPACING_END
-        css = css:sub(1, first - 1) .. css:sub(after)
-    elseif first or last then
-        return nil, _("The stylesheet contains an incomplete paragraph/blockquote spacing block.")
-    end
+    local clean, strip_err = stripMarkedBlocks(
+        css,
+        Generator.PARAGRAPH_QUOTE_SPACING_BEGIN,
+        Generator.PARAGRAPH_QUOTE_SPACING_END,
+        _("The stylesheet contains an incomplete paragraph/blockquote spacing block.")
+    )
+    if not clean then return nil, strip_err end
+    css = clean
     if value == nil or value == "" then
         return css
     end
