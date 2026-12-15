@@ -1816,7 +1816,7 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle(save_as_path)
         end
         -- A no-op Save must not rewrite the file, create a backup, refresh the
         -- stylesheet index, or trigger a book re-render.
-        if not has_changes then
+        if not has_changes and not save_as_path then
             StyleDiagnostics.log("save-no-changes", tostring(self.font_style_path))
             self.font_style_parameters = nil
             self.font_style_path = nil
@@ -1849,7 +1849,7 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle(save_as_path)
             return
         end
     end
-    local path = self.font_style_path
+    local path = save_as_path or self.font_style_path
     if not path then
         local filename = Generator.getDefaultFilename(self.font_style_parameters)
         if not filename then
