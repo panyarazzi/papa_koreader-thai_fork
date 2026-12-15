@@ -24,6 +24,10 @@ Generator.TEXT_SCOPE_OVERRIDE_END = "/* PAPA_KOREADER_TEXT_SCOPE_OVERRIDE_END */
 Generator.textScopeOverride = table.concat({
     Generator.TEXT_SCOPE_OVERRIDE_BEGIN,
     "blockquote *:not(#papa-koreader-text-scope-never-match),",
+    ".blockquote *:not(#papa-koreader-text-scope-never-match),",
+    ".quote *:not(#papa-koreader-text-scope-never-match),",
+    '[class~="blockquote"] *:not(#papa-koreader-text-scope-never-match),',
+    '[class~="quote"] *:not(#papa-koreader-text-scope-never-match),',
     "span.bracket-text *:not(#papa-koreader-text-scope-never-match),",
     "p.strong *, p.em * {",
     "    font-family: inherit !important;",
@@ -33,6 +37,10 @@ Generator.textScopeOverride = table.concat({
     "}",
     "",
     "blockquote em, blockquote i,",
+    ".blockquote em, .blockquote i,",
+    ".quote em, .quote i,",
+    '[class~="blockquote"] em, [class~="blockquote"] i,',
+    '[class~="quote"] em, [class~="quote"] i,',,
     "span.bracket-text em, span.bracket-text i,",
     "p.strong em, p.strong i, p.em em, p.em i {",
     "    font-style: italic !important;",
@@ -40,6 +48,10 @@ Generator.textScopeOverride = table.concat({
     "}",
     "",
     "blockquote strong, blockquote b,",
+    ".blockquote strong, .blockquote b,",
+    ".quote strong, .quote b,",
+    '[class~="blockquote"] strong, [class~="blockquote"] b,',
+    '[class~="quote"] strong, [class~="quote"] b,',,
     "span.bracket-text strong, span.bracket-text b,",
     "p.strong strong, p.strong b, p.em strong, p.em b {",
     "    font-weight: bold !important;",
@@ -47,7 +59,8 @@ Generator.textScopeOverride = table.concat({
     "}",
     "",
     "/* Remove the trailing paragraph gap inside the quote background. */",
-    "blockquote p:last-child {",
+    "blockquote p:last-child, .blockquote p:last-child, .quote p:last-child,",
+    '[class~="blockquote"] p:last-child, [class~="quote"] p:last-child {',
     "    margin-bottom: 0 !important;",
     "}",
     Generator.TEXT_SCOPE_OVERRIDE_END,
@@ -193,7 +206,7 @@ local function appendBlockquoteBackgroundOverride(css, value)
     if clean ~= "" then clean = clean .. "\n\n" end
     return clean .. table.concat({
         Generator.BLOCKQUOTE_BACKGROUND_OVERRIDE_BEGIN,
-        "blockquote {",
+        "blockquote, .blockquote, .quote, [class~=\"blockquote\"], [class~=\"quote\"] {",
         "    background-color: " .. formatted .. ";",
         "}",
         Generator.BLOCKQUOTE_BACKGROUND_OVERRIDE_END,
@@ -230,7 +243,13 @@ local function appendParagraphAfterBlockquoteSpacing(css, value)
         Generator.PARAGRAPH_QUOTE_SPACING_BEGIN,
         "/* Avoid margin collapsing: Paragraphs > Space Before is represented by padding here. */",
         "blockquote + p:not(.strong):not(.em),",
-        "blockquote + .body-text, blockquote + .p-body-text {",
+        ".blockquote + p:not(.strong):not(.em), .quote + p:not(.strong):not(.em),",
+        '[class~="blockquote"] + p:not(.strong):not(.em), [class~="quote"] + p:not(.strong):not(.em),',
+        "blockquote + .body-text, blockquote + .p-body-text,",
+        ".blockquote + .body-text, .blockquote + .p-body-text,",
+        ".quote + .body-text, .quote + .p-body-text,",
+        '[class~="blockquote"] + .body-text, [class~="blockquote"] + .p-body-text,',
+        '[class~="quote"] + .body-text, [class~="quote"] + .p-body-text {',
         "    margin-top: 0 !important;",
         "    padding-top: " .. formatted .. ";",
         "}",
@@ -293,43 +312,43 @@ Generator.groups = {
         id = "blockquote",
         title = _("Blockquotes"),
         hidden = true, -- legacy parser/build group; replaced in the editor by Quotes
-        selectors = { "blockquote" },
+        selectors = { "blockquote", ".blockquote", ".quote", '[class~="blockquote"]', '[class~="quote"]' },
         properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "text-align", "text-align-last", "background-color", "padding", "margin", "box-sizing" },
     },
     {
         id = "blockquote_paragraph",
         title = _("Blockquote Paragraphs"),
         hidden = true, -- legacy parser/build group; replaced in the editor by Quotes
-        selectors = { "blockquote p:not(.strong):not(.em):not(.center)", "blockquote span:not(.bracket-text)", "blockquote div:not(.center)" },
-        parse_selectors = { "blockquote p" },
+        selectors = { "blockquote p:not(.strong):not(.em):not(.center)", "blockquote span:not(.bracket-text)", "blockquote div:not(.center)", ".blockquote p:not(.strong):not(.em):not(.center)", ".quote p:not(.strong):not(.em):not(.center)", '[class~="blockquote"] p:not(.strong):not(.em):not(.center)', '[class~="quote"] p:not(.strong):not(.em):not(.center)' },
+        parse_selectors = { "blockquote p", ".blockquote p", ".quote p", '[class~="blockquote"] p', '[class~="quote"] p' },
         properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "margin-top", "margin-bottom" },
     },
     {
         id = "blockquote_strong_paragraph",
         title = _("Bold Paragraphs in Blockquotes"),
         hidden = true, -- legacy parser/build group; replaced in the editor by Quotes
-        selectors = { "blockquote p.strong" },
+        selectors = { "blockquote p.strong", ".blockquote p.strong", ".quote p.strong", '[class~="blockquote"] p.strong', '[class~="quote"] p.strong' },
         properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "margin-top", "margin-bottom" },
     },
     {
         id = "blockquote_em_paragraph",
         title = _("Italic Paragraphs in Blockquotes"),
         hidden = true, -- legacy parser/build group; replaced in the editor by Quotes
-        selectors = { "blockquote p.em" },
+        selectors = { "blockquote p.em", ".blockquote p.em", ".quote p.em", '[class~="blockquote"] p.em', '[class~="quote"] p.em' },
         properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "margin-top", "margin-bottom" },
     },
     {
         id = "blockquote_inline_strong",
         title = _("Bold Text in Blockquotes"),
         hidden = true, -- legacy parser/build group; replaced in the editor by Quotes
-        selectors = { "blockquote strong" },
+        selectors = { "blockquote strong", ".blockquote strong", ".quote strong", '[class~="blockquote"] strong', '[class~="quote"] strong' },
         properties = { "font-family", "font-weight" },
     },
     {
         id = "blockquote_inline_em",
         title = _("Italic Text in Blockquotes"),
         hidden = true, -- legacy parser/build group; replaced in the editor by Quotes
-        selectors = { "blockquote em" },
+        selectors = { "blockquote em", ".blockquote em", ".quote em", '[class~="blockquote"] em', '[class~="quote"] em' },
         properties = { "font-family", "font-weight" },
     },
     {
@@ -384,14 +403,14 @@ Generator.groups = {
     {
         id = "quotes",
         title = _("Quotes"),
-        selectors = { "blockquote", "span.bracket-text" },
+        selectors = { "blockquote", ".blockquote", ".quote", '[class~="blockquote"]', '[class~="quote"]', "span.bracket-text" },
         properties = { "font-family", "font-weight", "font-size", "line-height", "color" },
     },
     {
         id = "blockquote_appearance",
         title = _("Block Quotes — Appearance"),
         hidden = true, -- shown inside the unified Quotes editor
-        selectors = { "blockquote" },
+        selectors = { "blockquote", ".blockquote", ".quote", '[class~="blockquote"]', '[class~="quote"]' },
         properties = {
             "text-indent", "text-align", "text-align-last",
             "background-color", "padding", "box-sizing", "max-width",
@@ -403,7 +422,7 @@ Generator.groups = {
         id = "blockquote_spacing",
         title = _("Block Quotes — Spacing"),
         hidden = true, -- shown as a subsection inside the unified Quotes editor
-        selectors = { "blockquote" },
+        selectors = { "blockquote", ".blockquote", ".quote", '[class~="blockquote"]', '[class~="quote"]' },
         properties = { "margin-top", "margin-bottom" },
     },
 }
@@ -791,9 +810,12 @@ function Generator.parse(css)
         local quote_priority = 0
         for _, selector in ipairs(cssSplitSelectors(rule.selectors)) do
             selector_set[selector] = true
-            if selector == "blockquote" then
+            if selector == "blockquote" or selector == ".blockquote" or selector == ".quote"
+                or selector == '[class~="blockquote"]' or selector == '[class~="quote"]' then
                 quote_priority = math.max(quote_priority, 3)
-            elseif selector:match("^blockquote%s+p")
+            elseif selector:match("^blockquote%s+p") or selector:match("^%.blockquote%s+p")
+                or selector:match("^%.quote%s+p") or selector:match("^%[class~=\"blockquote\"%]%s+p")
+                or selector:match("^%[class~=\"quote\"%]%s+p")
                 or selector:match("^blockquote%s+span")
                 or selector:match("^blockquote%s+div") then
                 quote_priority = math.max(quote_priority, 2)
