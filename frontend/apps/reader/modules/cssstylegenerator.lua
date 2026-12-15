@@ -1336,6 +1336,11 @@ local function cssFormatEditedValue(group, property, value, original_value)
         or group.id == "quotes"
         or group.id == "blockquote_appearance"
         or group.id == "blockquote_spacing"
+        -- Paragraph Space Before/After must resist publisher declarations.
+        -- In edit mode these properties are often newly inserted into a rule
+        -- that had no previous margin declaration, so inheriting the source
+        -- rule's !important flag is not sufficient.
+        or (group.id == "paragraph" and (property == "margin-top" or property == "margin-bottom"))
     local keep_important = original_value and original_value:match("!important%s*$") ~= nil
     if (force_important or keep_important) and not formatted:match("!important%s*$") then
         formatted = formatted .. " !important"
