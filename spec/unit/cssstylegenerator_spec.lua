@@ -629,36 +629,32 @@ describe("Font-based CSS generator", function()
         assert.is_nil(edited:find("background-color: #dddddd;", 1, true))
     end)
 
-    it("keeps Block Quotes and Bracketing spacing independent", function()
+    it("keeps spacing controls limited to Block Quotes", function()
         local generator = getGenerator()
         local original = table.concat({
             "blockquote { margin: 10px 5px 12px 6px; }",
-            "span.bracket-text { display: inline; margin: 0 0.2em; }",
+            "span.bracket-text { display: inline; }",
         }, "\n")
         local parsed = generator.parse(original)
 
         assert.equals("10px", parsed.blockquote_spacing["margin-top"])
         assert.equals("12px", parsed.blockquote_spacing["margin-bottom"])
-        assert.equals("0.2em", parsed.bracketing_spacing["margin-left"])
-        assert.equals("0.2em", parsed.bracketing_spacing["margin-right"])
         assert.is_nil(parsed.quotes.margin)
+        assert.is_nil(parsed.bracket_text["margin-left"])
+        assert.is_nil(parsed.bracket_text["margin-right"])
 
         local updated, err = generator.applyChanges(original, {
             blockquote_spacing = {
                 ["margin-top"] = "1.2em",
                 ["margin-bottom"] = "1.4em",
             },
-            bracketing_spacing = {
-                ["margin-left"] = "0.3em",
-                ["margin-right"] = "0.4em",
-            },
         })
         assert.is_nil(err)
         assert.is_true(updated:find("margin-top: 1.2em !important;", 1, true) ~= nil)
         assert.is_true(updated:find("margin-bottom: 1.4em !important;", 1, true) ~= nil)
-        assert.is_true(updated:find("margin-left: 0.3em !important;", 1, true) ~= nil)
-        assert.is_true(updated:find("margin-right: 0.4em !important;", 1, true) ~= nil)
         assert.is_true(updated:find("display: inline;", 1, true) ~= nil)
+        assert.is_nil(updated:find("margin-left:", 1, true))
+        assert.is_nil(updated:find("margin-right:", 1, true))
     end)
 
     it("includes centering compatibility rules in created and edited stylesheets", function()
