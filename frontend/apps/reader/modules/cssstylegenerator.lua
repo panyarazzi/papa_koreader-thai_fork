@@ -148,6 +148,41 @@ local function appendCenteringOverride(css, include_text_scope)
     return clean
 end
 
+-- Paragraph margins collapse with the adjacent blockquote margin in CSS.
+-- Render Paragraphs > Space Before as non-collapsing top padding only at this
+-- boundary, while keeping the ordinary paragraph margin for other contexts.
+Generator.PARAGRAPH_QUOTE_SPACING_BEGIN = "/* PAPA_KO_READER_PARAGRAPH_AFTER_BLOCKQUOTE_BEGIN */"
+Generator.PARAGRAPH_QUOTE_SPACING_END = "/* PAPA_KO_READER_PARAGRAPH_AFTER_BLOCKQUOTE_END */"
+
+local function appendParagraphAfterBlockquoteSpacing(css, value)
+    local first = css:find(Generator.PARAGRAPH_QUOTE_SPACING_BEGIN, 1, true)
+    local last = css:find(Generator.PARAGRAPH_QUOTE_SPACING_END, 1, true)
+    if first and last and last >= first then
+        local after = last + #Generator.PARAGRAPH_QUOTE_SPACING_END
+        css = css:sub(1, first - 1) .. css:sub(after)
+    elseif first or last then
+        return nil, _("The stylesheet contains an incomplete paragraph/blockquote spacing block.")
+    end
+    if value == nil or value == "" then
+        return css
+    end
+    local valid, validation_error = validateProperty("margin-top", value)
+    if not valid then return nil, validation_error end
+    local formatted = value
+    if not formatted:match("!important%s*$") then formatted = formatted .. " !important" end
+    css = css:gsub("%s+$", "")
+    return css .. "\\n\\n" .. table.concat({
+        Generator.PARAGRAPH_QUOTE_SPACING_BEGIN,
+        "/* Avoid margin collapsing: Paragraphs > Space Before is represented by padding here. */",
+        "blockquote + p:not(.strong):not(.em),",
+        "blockquote + .body-text, blockquote + .p-body-text {",
+        "    margin-top: 0 !important;",
+        "    padding-top: " .. formatted .. ";",
+        "}",
+        Generator.PARAGRAPH_QUOTE_SPACING_END,
+    }, "\\n") .. "\\n"
+end
+
 -- Selector order follows the typography structure already used by the
 -- Papa_KoReader style controls. Values are supplied by the UI, never defaults.
 Generator.groups = {
@@ -166,13 +201,7 @@ Generator.groups = {
     {
         id = "paragraph",
         title = _("Paragraphs"),
-        selectors = {
-            "p:not(.strong):not(.em)", ".body-text", ".p-body-text",
-            -- Explicit adjacent-sibling match: some KOReader layout cases do not
-            -- visibly honor the general paragraph margin at a blockquote boundary.
-            "blockquote + p:not(.strong):not(.em)",
-            "blockquote + .body-text", "blockquote + .p-body-text",
-        },
+        selectors = { "p:not(.strong):not(.em)", ".body-text", ".p-body-text" },
         parse_selectors = { "p" },
         properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "margin-top", "margin-bottom", "text-align", "text-align-last", "word-break", "hyphens" },
     },
@@ -942,7 +971,9 @@ function Generator.build(parameters, cleared)
             lines[#lines + 1] = ""
         end
     end
-    return appendCenteringOverride(table.concat(lines, "\n"), hasTextScopeParameters(parameters))
+    local css, err = appendCenteringOverride(table.concat(lines, "\n"), hasTextScopeParameters(parameters))
+    if not css then return nil, err end
+    return appendParagraphAfterBlockquoteSpacing(css, parameters.paragraph and parameters.paragraph["margin-top"])
 end
 
 -- Strictly recognizes the generator's own format. It does not attempt to
@@ -1410,7 +1441,10 @@ function Generator.applyChanges(original_css, changes)
         local separator = result:match("%s$") and "\n" or "\n\n"
         result = result .. separator .. table.concat(appended, "\n\n") .. "\n"
     end
-    return appendCenteringOverride(result, keep_text_scope or hasTextScopeParameters(Generator.parse(result)) or hasQuoteChanges(changes))
+    local css, append_err = appendCenteringOverride(result, keep_text_scope or hasTextScopeParameters(Generator.parse(result)) or hasQuoteChanges(changes))
+    if not css then return nil, append_err end
+    local parsed = Generator.parse(css)
+    return appendParagraphAfterBlockquoteSpacing(css, parsed.paragraph and parsed.paragraph["margin-top"])
 end
 
 return Generator
