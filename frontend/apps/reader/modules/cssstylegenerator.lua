@@ -166,6 +166,49 @@ end
 Generator.PARAGRAPH_QUOTE_SPACING_BEGIN = "/* PAPA_KO_READER_PARAGRAPH_AFTER_BLOCKQUOTE_BEGIN */"
 Generator.PARAGRAPH_QUOTE_SPACING_END = "/* PAPA_KO_READER_PARAGRAPH_AFTER_BLOCKQUOTE_END */"
 
+-- Keep the editor-selected Block Quotes background above EPUB and legacy
+-- declarations. Patching an earlier blockquote rule in place may lose to a
+-- later !important declaration in the book stylesheet.
+Generator.BLOCKQUOTE_BACKGROUND_OVERRIDE_BEGIN = "/* PAPA_KO_READER_BLOCKQUOTE_BACKGROUND_OVERRIDE_BEGIN */"
+Generator.BLOCKQUOTE_BACKGROUND_OVERRIDE_END = "/* PAPA_KO_READER_BLOCKQUOTE_BACKGROUND_OVERRIDE_END */"
+
+local function appendBlockquoteBackgroundOverride(css, value)
+    local clean, strip_err = stripMarkedBlocks(
+        css,
+        Generator.BLOCKQUOTE_BACKGROUND_OVERRIDE_BEGIN,
+        Generator.BLOCKQUOTE_BACKGROUND_OVERRIDE_END,
+        _("The stylesheet contains an incomplete Block Quotes background block.")
+    )
+    if not clean then return nil, strip_err end
+    if value == nil or value == "" then
+        return clean
+    end
+    local valid, validation_error = Generator.validateProperty("background-color", value)
+    if not valid then return nil, validation_error end
+    local formatted = value
+    if not formatted:match("!important%s*$") then
+        formatted = formatted .. " !important"
+    end
+    clean = clean:gsub("%s+$", "")
+    if clean ~= "" then clean = clean .. "\\n\\n" end
+    return clean .. table.concat({
+        Generator.BLOCKQUOTE_BACKGROUND_OVERRIDE_BEGIN,
+        "blockquote {",
+        "    background-color: " .. formatted .. ";",
+        "}",
+        Generator.BLOCKQUOTE_BACKGROUND_OVERRIDE_END,
+    }, "\\n") .. "\\n"
+end
+
+local function finalizeQuoteBackground(css, explicit_value, explicitly_cleared)
+    local value = explicit_value
+    if not explicitly_cleared and value == nil then
+        local parsed = Generator.parse(css)
+        value = parsed.blockquote_appearance and parsed.blockquote_appearance["background-color"]
+    end
+    return appendBlockquoteBackgroundOverride(css, value)
+end
+
 local function appendParagraphAfterBlockquoteSpacing(css, value)
     local clean, strip_err = stripMarkedBlocks(
         css,
@@ -985,7 +1028,12 @@ function Generator.build(parameters, cleared)
     end
     local css, err = appendCenteringOverride(table.concat(lines, "\n"), hasTextScopeParameters(parameters))
     if not css then return nil, err end
-    return appendParagraphAfterBlockquoteSpacing(css, parameters.paragraph and parameters.paragraph["margin-top"])
+    css, err = appendParagraphAfterBlockquoteSpacing(css, parameters.paragraph and parameters.paragraph["margin-top"])
+    if not css then return nil, err end
+    local appearance = parameters.blockquote_appearance or {}
+    local legacy_quote = parameters.blockquote or {}
+    local background = appearance["background-color"] or legacy_quote["background-color"]
+    return appendBlockquoteBackgroundOverride(css, background)
 end
 
 -- Strictly recognizes the generator's own format. It does not attempt to
@@ -1278,7 +1326,9 @@ function Generator.applyChanges(original_css, changes)
         local css, append_err = appendCenteringOverride(original_css, keep_text_scope)
         if not css then return nil, append_err end
         local parsed = Generator.parse(css)
-        return appendParagraphAfterBlockquoteSpacing(css, parsed.paragraph and parsed.paragraph["margin-top"])
+        css, append_err = appendParagraphAfterBlockquoteSpacing(css, parsed.paragraph and parsed.paragraph["margin-top"])
+        if not css then return nil, append_err end
+        return finalizeQuoteBackground(css)
     end
 
     local rules = {}
@@ -1305,7 +1355,13 @@ function Generator.applyChanges(original_css, changes)
         local css, append_err = appendCenteringOverride(original_css, keep_text_scope)
         if not css then return nil, append_err end
         local parsed = Generator.parse(css)
-        return appendParagraphAfterBlockquoteSpacing(css, parsed.paragraph and parsed.paragraph["margin-top"])
+        css, append_err = appendParagraphAfterBlockquoteSpacing(css, parsed.paragraph and parsed.paragraph["margin-top"])
+        if not css then return nil, append_err end
+        local appearance_change = changes.blockquote_appearance and changes.blockquote_appearance["background-color"]
+        local legacy_change = changes.blockquote and changes.blockquote["background-color"]
+        local explicit_change = appearance_change ~= nil and appearance_change or legacy_change
+        local explicitly_cleared = appearance_change == false or legacy_change == false
+        return finalizeQuoteBackground(css, explicit_change ~= false and explicit_change or nil, explicitly_cleared)
     end
 
     for group_index, group in ipairs(Generator.groups) do
@@ -1464,7 +1520,13 @@ function Generator.applyChanges(original_css, changes)
     local css, append_err = appendCenteringOverride(result, keep_text_scope or hasTextScopeParameters(Generator.parse(result)) or hasQuoteChanges(changes))
     if not css then return nil, append_err end
     local parsed = Generator.parse(css)
-    return appendParagraphAfterBlockquoteSpacing(css, parsed.paragraph and parsed.paragraph["margin-top"])
+    css, append_err = appendParagraphAfterBlockquoteSpacing(css, parsed.paragraph and parsed.paragraph["margin-top"])
+    if not css then return nil, append_err end
+    local appearance_change = changes.blockquote_appearance and changes.blockquote_appearance["background-color"]
+    local legacy_change = changes.blockquote and changes.blockquote["background-color"]
+    local explicit_change = appearance_change ~= nil and appearance_change or legacy_change
+    local explicitly_cleared = appearance_change == false or legacy_change == false
+    return finalizeQuoteBackground(css, explicit_change ~= false and explicit_change or nil, explicitly_cleared)
 end
 
 return Generator
