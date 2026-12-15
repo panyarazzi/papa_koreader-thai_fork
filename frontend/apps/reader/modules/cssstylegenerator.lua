@@ -308,12 +308,6 @@ Generator.groups = {
         selectors = { "blockquote" },
         properties = { "margin-top", "margin-bottom" },
     },
-    {
-        id = "bracketing_spacing",
-        title = _("Bracketing — Spacing"),
-        selectors = { "span.bracket-text" },
-        properties = { "margin-left", "margin-right" },
-    },
 }
 
 local function hasTextScopeParameters(parameters)
@@ -336,7 +330,7 @@ local function hasQuoteChanges(changes)
         "quotes", "blockquote", "blockquote_paragraph",
         "blockquote_strong_paragraph", "blockquote_em_paragraph",
         "blockquote_inline_strong", "blockquote_inline_em", "bracket_text",
-        "blockquote_spacing", "bracketing_spacing",
+        "blockquote_spacing",
     }
     for _, group_id in ipairs(quote_group_ids) do
         if changes and changes[group_id] then return true end
@@ -739,7 +733,7 @@ function Generator.parse(css)
                     for group_id in pairs(matched) do
                         local group = Generator.getGroup(group_id)
                         local expanded_margin = property == "margin" and expandMarginShorthand(value) or nil
-                        if expanded_margin and (group_id == "blockquote_spacing" or group_id == "bracketing_spacing") then
+                        if expanded_margin and group_id == "blockquote_spacing" then
                             for side_property, side_value in pairs(expanded_margin) do
                                 for _, allowed in ipairs(group.properties) do
                                     if allowed == side_property then
@@ -864,7 +858,7 @@ function Generator.build(parameters, cleared)
         "blockquote_inline_strong", "blockquote_inline_em", "centered",
         "chapter_titles", "chapter_numbers", "images", "centered_images",
         "chapter_separators", "separator_images", "bracket_text", "quotes",
-        "blockquote_spacing", "bracketing_spacing",
+        "blockquote_spacing",
     }
     for _, group_id in ipairs(build_order) do
         local group = Generator.getGroup(group_id)
