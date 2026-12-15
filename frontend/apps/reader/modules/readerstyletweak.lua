@@ -1875,6 +1875,10 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle(save_as_path)
             return
         end
     end
+    if save_as_path and lfs.attributes(path, "mode") then
+        UIManager:show(InfoMessage:new{ text = T(_("A CSS file with this name already exists: %1"), path:match("([^/]+)$") or path) })
+        return
+    end
     StyleDiagnostics.log("save-before-write", tostring(path) .. "; bytes=" .. tostring(#css))
     local write_call_ok, ok, write_err = pcall(writeUserCssSafely, path, css)
     if not write_call_ok then
