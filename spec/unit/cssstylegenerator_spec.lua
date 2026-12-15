@@ -17,6 +17,9 @@ describe("Font-based CSS generator", function()
                 ["font-size"] = "1em",
                 ["line-height"] = "1.9",
                 ["text-indent"] = "0",
+                ["padding-left"] = "0.5em",
+                ["padding-right"] = "0.5em",
+                ["text-align"] = "justify",
             },
         }))
 
@@ -24,6 +27,55 @@ describe("Font-based CSS generator", function()
         assert.is_true(css:find('font-family: "FC Hype [Non-commercial use]" !important;', 1, true) ~= nil)
         assert.is_true(css:find("font-weight: 700 !important;", 1, true) ~= nil)
         assert.is_true(css:find("text-indent: 0 !important;", 1, true) ~= nil)
+        assert.is_true(css:find("padding-left: 0.5em !important;", 1, true) ~= nil)
+        assert.is_true(css:find("padding-right: 0.5em !important;", 1, true) ~= nil)
+        assert.is_true(css:find("text-align: justify !important;", 1, true) ~= nil)
+    end)
+
+    it("keeps the zero indent and side padding controls exclusive to p.strong and p.em", function()
+        local generator = getGenerator()
+        local paragraph_group = generator.getGroup("paragraph")
+        local strong_em_group = generator.getGroup("strong_em_paragraphs")
+        assert.is_not_nil(strong_em_group)
+        local strong_em_properties = table.concat(strong_em_group.properties, ",")
+        assert.is_true(strong_em_properties:find("text%-indent") ~= nil)
+        assert.is_true(strong_em_properties:find("padding%-left") ~= nil)
+        assert.is_true(strong_em_properties:find("padding%-right") ~= nil)
+        assert.is_true(strong_em_properties:find("text%-align") ~= nil)
+        assert.is_nil(table.concat(paragraph_group.selectors, ","):find("p%.strong"))
+        assert.is_nil(table.concat(paragraph_group.selectors, ","):find("p%.em"))
+        assert.is_true(generator.validateProperty("padding-left", "0.5em"))
+        assert.is_true(generator.validateProperty("padding-right", "0.5em"))
+        assert.is_nil(generator.validateProperty("padding-left", "0.5"))
+    end)
+
+    it("reads and edits the special paragraph indent without changing ordinary or first paragraphs", function()
+        local generator = getGenerator()
+        local original = table.concat({
+            "p { text-indent: 2em; }",
+            "body p:first-of-type { text-indent: 0.5em; }",
+            "p.strong { text-indent: 0; }",
+            "p.em { text-indent: 0; }",
+        }, "\n")
+        local parsed = generator.parse(original)
+        assert.equals("2em", parsed.paragraph["text-indent"])
+        assert.equals("0", parsed.strong_em_paragraphs["text-indent"])
+
+        local updated = assert(generator.applyChanges(original, {
+            strong_em_paragraphs = {
+                ["text-indent"] = "0",
+                ["padding-left"] = "0.5em",
+                ["padding-right"] = "0.5em",
+                ["text-align"] = "justify",
+            },
+        }))
+        assert.is_true(updated:find("p { text-indent: 2em; }", 1, true) ~= nil)
+        assert.is_true(updated:find("body p:first-of-type { text-indent: 0.5em; }", 1, true) ~= nil)
+        assert.is_true(updated:find("p.strong { text-indent: 0 !important;", 1, true) ~= nil)
+        assert.is_true(updated:find("p.em { text-indent: 0 !important;", 1, true) ~= nil)
+        assert.is_true(updated:find("padding-left: 0.5em !important;", 1, true) ~= nil)
+        assert.is_true(updated:find("padding-right: 0.5em !important;", 1, true) ~= nil)
+        assert.is_true(updated:find("text-align: justify !important;", 1, true) ~= nil)
     end)
 
     it("groups strong with b and em with i while keeping bold and italic independent", function()
@@ -191,6 +243,64 @@ describe("Font-based CSS generator", function()
         assert.is_nil(generator.validateProperty("hyphens", "yes"))
     end)
 
+
+    it("keeps Nested Emphasis internal instead of exposing an unexplained editor group", function()
+        local generator = getGenerator()
+        local group = generator.getGroup("nested_emphasis")
+        assert.is_not_nil(group)
+        assert.is_true(group.hidden)
+    end)
+
+    it("protects nested typography in p.strong, p.em, Quotes and Bracketing", function()
+        local generator = getGenerator()
+        local css = assert(generator.build({
+            strong_em_paragraphs = {
+                ["font-family"] = "FC Hype",
+                ["font-size"] = "1.1em",
+                ["line-height"] = "1.8",
+            },
+            quotes = {
+                ["font-family"] = "Noto Sans Thai",
+                ["font-size"] = "1em",
+            },
+        }))
+
+        assert.is_true(css:find("p.strong *, p.em * {", 1, true) ~= nil)
+        assert.is_true(css:find("font-family: inherit !important;", 1, true) ~= nil)
+        assert.is_true(css:find("font-size: inherit !important;", 1, true) ~= nil)
+        assert.is_true(css:find("line-height: inherit !important;", 1, true) ~= nil)
+        assert.is_true(css:find("p.strong strong, p.strong b, p.em strong, p.em b {", 1, true) ~= nil)
+        assert.is_true(css:find("font-weight: bold !important;", 1, true) ~= nil)
+        assert.is_true(css:find("p.strong em, p.strong i, p.em em, p.em i {", 1, true) ~= nil)
+        assert.is_true(css:find("font-style: italic !important;", 1, true) ~= nil)
+        assert.is_true(css:find("blockquote *:not(#papa-koreader-text-scope-never-match)", 1, true) ~= nil)
+        assert.is_true(css:find("span.bracket-text *:not(#papa-koreader-text-scope-never-match)", 1, true) ~= nil)
+    end)
+
+    it("always protects nested em sizing even when only the global Italic Text group is configured", function()
+        local generator = getGenerator()
+        local css = assert(generator.build({
+            inline_em = {
+                ["font-size"] = "0.8em",
+            },
+        }))
+        assert.is_true(css:find("PAPA_KOREADER_TEXT_SCOPE_OVERRIDE_BEGIN", 1, true) ~= nil)
+        assert.is_true(css:find("p.strong *, p.em * {", 1, true) ~= nil)
+        assert.is_true(css:find("font-size: inherit !important;", 1, true) ~= nil)
+        assert.is_true(css:find("p.strong em, p.strong i, p.em em, p.em i {", 1, true) ~= nil)
+    end)
+
+    it("adds the paragraph text-scope compatibility block when editing legacy p.strong or p.em styles", function()
+        local generator = getGenerator()
+        local original = "p.strong, p.em { font-family: A; font-size: 1em; }"
+        local updated, err = generator.applyChanges(original, {
+            strong_em_paragraphs = { ["font-size"] = "1.1em" },
+        })
+        assert.is_nil(err)
+        assert.is_true(updated:find("PAPA_KOREADER_TEXT_SCOPE_OVERRIDE_BEGIN", 1, true) ~= nil)
+        assert.is_true(updated:find("p.strong *, p.em * {", 1, true) ~= nil)
+        assert.is_true(updated:find("p.strong strong, p.strong b, p.em strong, p.em b {", 1, true) ~= nil)
+    end)
 
     it("keeps nested Strong and Em text at the paragraph font size in both paragraph types", function()
         local generator = getGenerator()
@@ -439,7 +549,7 @@ describe("Font-based CSS generator", function()
         }, "\n"))
         assert.equals("Quote Font", parsed.quotes["font-family"])
         assert.equals("1.1em", parsed.quotes["font-size"])
-        assert.equals("#eeeeee", parsed.quotes["background-color"])
+        assert.equals("#eeeeee", parsed.blockquote_appearance["background-color"])
     end)
 
     it("preserves CSS variables and math expressions in Quotes", function()
@@ -517,6 +627,49 @@ describe("Font-based CSS generator", function()
         assert.is_nil(edited:find("font-family: Old Bracket;", 1, true))
         assert.is_nil(edited:find("font-size: 0.8em;", 1, true))
         assert.is_nil(edited:find("background-color: #dddddd;", 1, true))
+    end)
+
+    it("keeps Block Quotes layout controls separate from shared Bracketing typography", function()
+        local generator = getGenerator()
+        local original = table.concat({
+            "blockquote { margin: 10px 5px 12px 6px; background-color: #eeeeee; padding: 1em; max-width: 90%; }",
+            "span.bracket-text { display: inline; }",
+        }, "\n")
+        local parsed = generator.parse(original)
+
+        assert.equals("10px", parsed.blockquote_spacing["margin-top"])
+        assert.equals("12px", parsed.blockquote_spacing["margin-bottom"])
+        assert.equals("#eeeeee", parsed.blockquote_appearance["background-color"])
+        assert.equals("1em", parsed.blockquote_appearance["padding"])
+        assert.equals("90%", parsed.blockquote_appearance["max-width"])
+        assert.is_nil(parsed.quotes["background-color"])
+        assert.is_nil(parsed.bracket_text["margin-left"])
+        assert.is_nil(parsed.bracket_text["margin-right"])
+
+        local updated, err = generator.applyChanges(original, {
+            blockquote_spacing = {
+                ["margin-top"] = "1.2em",
+                ["margin-bottom"] = "1.4em",
+            },
+            blockquote_appearance = {
+                ["background-color"] = "#f8f8f8",
+                ["max-width"] = "80%",
+            },
+            quotes = {
+                ["font-family"] = "Shared Quote Font",
+                ["color"] = "#222222",
+            },
+        })
+        assert.is_nil(err)
+        assert.is_true(updated:find("margin-top: 1.2em !important;", 1, true) ~= nil)
+        assert.is_true(updated:find("margin-bottom: 1.4em !important;", 1, true) ~= nil)
+        assert.is_true(updated:find("background-color: #f8f8f8 !important;", 1, true) ~= nil)
+        assert.is_true(updated:find("max-width: 80% !important;", 1, true) ~= nil)
+        assert.is_true(updated:find("font-family: \"Shared Quote Font\" !important;", 1, true) ~= nil)
+        assert.is_true(updated:find("color: #222222 !important;", 1, true) ~= nil)
+        assert.is_true(updated:find("display: inline;", 1, true) ~= nil)
+        assert.is_nil(updated:find("margin-left:", 1, true))
+        assert.is_nil(updated:find("margin-right:", 1, true))
     end)
 
     it("includes centering compatibility rules in created and edited stylesheets", function()
