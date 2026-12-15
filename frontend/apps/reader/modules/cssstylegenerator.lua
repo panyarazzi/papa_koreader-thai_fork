@@ -29,6 +29,7 @@ Generator.textScopeOverride = table.concat({
     "    font-family: inherit !important;",
     "    font-size: inherit !important;",
     "    line-height: inherit !important;",
+    "    color: inherit !important;",
     "}",
     "",
     "blockquote em, blockquote i,",
