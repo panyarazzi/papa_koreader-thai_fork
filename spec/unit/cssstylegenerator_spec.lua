@@ -49,6 +49,35 @@ describe("Font-based CSS generator", function()
         assert.is_nil(generator.validateProperty("padding-left", "0.5"))
     end)
 
+    it("reads and edits the special paragraph indent without changing ordinary or first paragraphs", function()
+        local generator = getGenerator()
+        local original = table.concat({
+            "p { text-indent: 2em; }",
+            "body p:first-of-type { text-indent: 0.5em; }",
+            "p.strong { text-indent: 0; }",
+            "p.em { text-indent: 0; }",
+        }, "\n")
+        local parsed = generator.parse(original)
+        assert.equals("2em", parsed.paragraph["text-indent"])
+        assert.equals("0", parsed.strong_em_paragraphs["text-indent"])
+
+        local updated = assert(generator.applyChanges(original, {
+            strong_em_paragraphs = {
+                ["text-indent"] = "0",
+                ["padding-left"] = "0.5em",
+                ["padding-right"] = "0.5em",
+                ["text-align"] = "justify",
+            },
+        }))
+        assert.is_true(updated:find("p { text-indent: 2em; }", 1, true) ~= nil)
+        assert.is_true(updated:find("body p:first-of-type { text-indent: 0.5em; }", 1, true) ~= nil)
+        assert.is_true(updated:find("p.strong { text-indent: 0 !important;", 1, true) ~= nil)
+        assert.is_true(updated:find("p.em { text-indent: 0 !important;", 1, true) ~= nil)
+        assert.is_true(updated:find("padding-left: 0.5em !important;", 1, true) ~= nil)
+        assert.is_true(updated:find("padding-right: 0.5em !important;", 1, true) ~= nil)
+        assert.is_true(updated:find("text-align: justify !important;", 1, true) ~= nil)
+    end)
+
     it("groups strong with b and em with i while keeping bold and italic independent", function()
         local generator = getGenerator()
         local css = assert(generator.build({
