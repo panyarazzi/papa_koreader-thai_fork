@@ -294,11 +294,17 @@ Generator.groups = {
         id = "quotes",
         title = _("Quotes"),
         selectors = { "blockquote", "span.bracket-text" },
+        properties = { "font-family", "font-weight", "font-size", "line-height", "color" },
+    },
+    {
+        id = "blockquote_appearance",
+        title = _("Block Quotes — Appearance"),
+        hidden = true, -- shown inside the unified Quotes editor
+        selectors = { "blockquote" },
         properties = {
-            "font-family", "font-weight", "font-size", "line-height",
             "text-indent", "text-align", "text-align-last",
-            "background-color", "padding", "box-sizing",
-            "display", "box-shadow", "border", "border-radius",
+            "background-color", "padding", "box-sizing", "max-width",
+            "box-shadow", "border", "border-radius",
             "border-width", "border-style", "border-color",
         },
     },
@@ -328,7 +334,7 @@ end
 
 local function hasQuoteChanges(changes)
     local quote_group_ids = {
-        "quotes", "blockquote", "blockquote_paragraph",
+        "quotes", "blockquote", "blockquote_appearance", "blockquote_paragraph",
         "blockquote_strong_paragraph", "blockquote_em_paragraph",
         "blockquote_inline_strong", "blockquote_inline_em", "bracket_text",
         "blockquote_spacing",
@@ -765,9 +771,8 @@ function Generator.parse(css)
         end
     end
 
-    -- Older generated stylesheets stored quote typography in several groups.
-    -- When the container itself has no value, recover the best available legacy
-    -- value so the unified Quotes editor starts from the existing appearance.
+    -- Older generated stylesheets stored quote typography and block styling in
+    -- legacy groups. Recover those values into the unified editor model.
     local quote_values = parameters.quotes
     local fallback_groups = {
         ["font-family"] = { "blockquote_paragraph", "bracket_text" },
@@ -788,6 +793,19 @@ function Generator.parse(css)
                     break
                 end
             end
+        end
+    end
+    local appearance_group = parameters.blockquote_appearance
+    local appearance_properties = {
+        "text-indent", "text-align", "text-align-last",
+        "background-color", "padding", "box-sizing", "max-width",
+        "box-shadow", "border", "border-radius",
+        "border-width", "border-style", "border-color",
+    }
+    for _, property in ipairs(appearance_properties) do
+        if appearance_group[property] == nil then
+            appearance_group[property] = (parameters.blockquote and parameters.blockquote[property])
+                or (parameters.quotes and parameters.quotes[property])
         end
     end
     return parameters
@@ -859,7 +877,7 @@ function Generator.build(parameters, cleared)
         "blockquote_inline_strong", "blockquote_inline_em", "centered",
         "chapter_titles", "chapter_numbers", "images", "centered_images",
         "chapter_separators", "separator_images", "bracket_text", "quotes",
-        "blockquote_spacing",
+        "blockquote_appearance", "blockquote_spacing",
     }
     for _, group_id in ipairs(build_order) do
         local group = Generator.getGroup(group_id)
