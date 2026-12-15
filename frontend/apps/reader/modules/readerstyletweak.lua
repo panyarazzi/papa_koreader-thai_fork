@@ -1350,6 +1350,8 @@ function ReaderStyleTweak:onEditFontStyleGroup(group)
         ["margin-top"] = _("Space before"),
         ["margin-bottom"] = _("Space after"),
         ["margin"] = _("Outer spacing"),
+        ["margin-left"] = _("Space before (inline)"),
+        ["margin-right"] = _("Space after (inline)"),
         ["padding"] = _("Inner spacing"),
         ["padding-left"] = _("Left inner spacing"),
         ["padding-right"] = _("Right inner spacing"),
@@ -1375,7 +1377,9 @@ function ReaderStyleTweak:onEditFontStyleGroup(group)
         strong_em_paragraphs = "กลุ่มนี้ใช้กับย่อหน้าที่ EPUB กำหนด class เป็น p.strong หรือ p.em โดยตั้งค่าร่วมกันทั้งสองแบบ ไม่ใช่แท็กตัวหนา/ตัวเอียงที่อยู่ภายในย่อหน้า\n\nตัวอย่าง: <p class=\"em\">ข้อความหลัก <strong>ข้อความเน้น</strong></p>\n\nย่อหน้าทั้งย่อหน้าใช้ค่าจาก Bold / Italic Paragraphs ส่วน strong ที่ซ้อนอยู่ยังคงเป็นตัวหนา แต่ไม่เปลี่ยนแบบอักษรหรือขนาดตามการตั้งค่า Bold Text ทั่วไป",
         inline_strong = "ใช้กำหนดรูปแบบให้แท็ก <strong> และ <b> ที่อยู่ในเนื้อหาทั่วไป โดยไม่ใช่การตั้งค่าของย่อหน้า p.strong\n\nตัวอย่าง: ข้อความ <strong>เน้นตัวหนา</strong> หรือ <b>เน้นตัวหนา</b>\n\nถ้าแท็กเหล่านี้อยู่ภายใน p.strong, p.em หรือ Quotes ระบบจะรักษาแบบอักษรและขนาดตามขอบเขตของข้อความแม่ พร้อมคงความหมายตัวหนาไว้",
         inline_em = "ใช้กำหนดแบบอักษร ขนาด และน้ำหนักของแท็ก <em> และ <i> ในเนื้อหาทั่วไป โดยแยกจากการตั้งค่าของย่อหน้า p.em\n\nตัวอย่าง: ข้อความ <em>เน้นตัวเอียง</em> หรือ <i>เน้นตัวเอียง</i>\n\nหากแท็กอยู่ภายใน p.strong, p.em หรือ Quotes ระบบจะรักษาแบบอักษรและขนาดตามข้อความแม่ พร้อมคงลักษณะตัวเอียงไว้",
-        quotes = "ใช้กำหนดกรอบ Quotes ทั้ง blockquote และ span.bracket-text รวมถึงแบบอักษร ขนาด ระยะบรรทัด พื้นหลัง และระยะขอบ\n\nข้อความทุกระดับภายในกรอบจะยึดแบบอักษรและขนาดตาม Quotes ไม่ถูกการตั้งค่า Bold Text หรือ Italic Text จากภายนอกแทรกแซง ส่วน <strong>/<b> ยังคงตัวหนา และ <em>/<i> ยังคงตัวเอียง\n\nตัวอย่าง: <blockquote><p>ข้อความอ้างอิง <em>เน้นตัวเอียง</em></p></blockquote>",
+        quotes = "ใช้กำหนดรูปแบบร่วมกันของ Block Quotes และ Bracketing เช่น แบบอักษร ขนาด ระยะบรรทัด สีพื้นหลัง และกรอบ โดยไม่รวมระยะห่างซึ่งตั้งค่าแยกในแต่ละส่วน\n\nข้อความทุกระดับภายในกรอบจะยึดแบบอักษรและขนาดตาม Quotes ไม่ถูกการตั้งค่า Bold Text หรือ Italic Text จากภายนอกแทรกแซง ส่วน <strong>/<b> ยังคงตัวหนา และ <em>/<i> ยังคงตัวเอียง\n\nตัวอย่าง: <blockquote><p>ข้อความอ้างอิง <em>เน้นตัวเอียง</em></p></blockquote>",
+        blockquote_spacing = "กำหนดระยะห่างด้านบนและด้านล่างของกรอบ Block Quotes แยกจาก Bracketing โดยไม่เปลี่ยนระยะห่างของย่อหน้าปกติ",
+        bracketing_spacing = "กำหนดระยะห่างก่อนและหลังข้อความในวงเล็บเหลี่ยม [....] ตามแนวข้อความ โดยยังคงเป็น inline และไหลต่อเนื่องในบรรทัดเดิม ไม่เปลี่ยนเป็นกล่องหรือย่อหน้าใหม่",
     }
     if group_help[group.id] then
         table.insert(buttons, {{
