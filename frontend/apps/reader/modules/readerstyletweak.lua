@@ -1727,7 +1727,6 @@ function ReaderStyleTweak:onPromptSaveAsNewCss()
                 is_enter_default = true,
                 callback = function()
                     local filename = util.trim(dialog:getInputText() or "")
-                    filename = filename:gsub("^.*[/\\\\]", "")
                     if filename == "" then
                         UIManager:show(InfoMessage:new{ text = _("Enter a filename.") })
                         return
@@ -1760,7 +1759,7 @@ function ReaderStyleTweak:onPromptSaveAsNewCss()
     dialog:onShowKeyboard(true)
 end
 
-function ReaderStyleTweak:onSaveGeneratedFontStyle()
+function ReaderStyleTweak:onSaveGeneratedFontStyle(save_as_path)
     local Generator = require("apps/reader/modules/cssstylegenerator")
     StyleDiagnostics.log("save-begin", "editing=" .. tostring(self.font_style_path ~= nil))
     local cleared = {}
