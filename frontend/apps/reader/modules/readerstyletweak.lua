@@ -443,7 +443,11 @@ function ReaderStyleTweak:updateCssText(apply)
         logger.dbg("made no tweak css (Style tweaks disabled)")
     end
     if apply then
+        local apply_started = os.time()
+        StyleDiagnostics.log("apply-stylesheet-event-begin")
         self.ui:handleEvent(Event:new("ApplyStyleSheet"))
+        StyleDiagnostics.log("apply-stylesheet-event-end",
+            "elapsed_seconds=" .. tostring(os.time() - apply_started))
     end
 end
 
@@ -1236,7 +1240,11 @@ function ReaderStyleTweak:onRestoreOriginalUserCss(path, title, backup_path)
         return
     end
 
+    local refresh_started = os.time()
+    StyleDiagnostics.log("save-refresh-begin")
     local refresh_ok, refresh_err = pcall(function() self:refreshUserStyleTweaks() end)
+    StyleDiagnostics.log("save-refresh-duration",
+        "elapsed_seconds=" .. tostring(os.time() - refresh_started))
     if not refresh_ok then
         StyleDiagnostics.log("restore-refresh-failed", tostring(refresh_err))
         UIManager:show(InfoMessage:new{ text = T(_("Original CSS was restored, but the Style Tweaks list could not refresh: %1"), tostring(refresh_err)) })
@@ -1249,7 +1257,11 @@ function ReaderStyleTweak:onRestoreOriginalUserCss(path, title, backup_path)
         self.doc_tweaks = self.doc_tweaks or {}
         self.doc_tweaks[tweak_id] = true
         tweak.css = nil
-        local apply_ok, apply_err = pcall(function() self:updateCssText(true) end)
+        local apply_started = os.time()
+    StyleDiagnostics.log("save-apply-begin")
+    local apply_ok, apply_err = pcall(function() self:updateCssText(true) end)
+    StyleDiagnostics.log("save-apply-duration",
+        "elapsed_seconds=" .. tostring(os.time() - apply_started))
         if not apply_ok then
             StyleDiagnostics.log("restore-apply-failed", tostring(apply_err))
             UIManager:show(InfoMessage:new{ text = T(_("Original CSS was restored, but could not be applied: %1"), tostring(apply_err)) })
@@ -1996,9 +2008,17 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle(save_as_path)
             UIManager:show(Notification:new{ text = _("No changes to save.") })
             return
         end
+        local generation_started = os.time()
+        StyleDiagnostics.log("save-css-generation-begin", "operation=applyChanges")
         save_ok, css, err = pcall(Generator.applyChanges, self.font_style_original_css or "", changes)
+        StyleDiagnostics.log("save-css-generation-end",
+            "operation=applyChanges; elapsed_seconds=" .. tostring(os.time() - generation_started))
     else
+        local generation_started = os.time()
+        StyleDiagnostics.log("save-css-generation-begin", "operation=build")
         save_ok, css, err = pcall(Generator.build, self.font_style_parameters, cleared)
+        StyleDiagnostics.log("save-css-generation-end",
+            "operation=build; elapsed_seconds=" .. tostring(os.time() - generation_started))
     end
     if not save_ok then
         err, css = css, nil
@@ -2050,7 +2070,10 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle(save_as_path)
         return
     end
     StyleDiagnostics.log("save-before-write", tostring(path) .. "; bytes=" .. tostring(#css))
+    local write_started = os.time()
     local write_call_ok, ok, write_err = pcall(writeUserCssSafely, path, css)
+    StyleDiagnostics.log("save-write-duration",
+        "elapsed_seconds=" .. tostring(os.time() - write_started))
     if not write_call_ok then
         write_err, ok = ok, false
     end
