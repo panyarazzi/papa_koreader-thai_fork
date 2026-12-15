@@ -1603,12 +1603,13 @@ function ReaderStyleTweak:onEditFontStyleProperty(group, property)
         return
     end
     if property == "background-color" then
-        -- Neutral background shades centered on the existing #FAFAFA default.
-        -- Keep this picker scoped to the selector group currently being edited.
+        -- Provide clearly distinguishable grayscale values for e-ink screens.
+        -- The previous #F6..#FE range was too close to white to show a
+        -- reliable visible change on many grayscale displays.
+        -- Keep the picker scoped to the selector group currently being edited.
         local presets = {
-            "#FEFEFE", "#FDFDFD", "#FCFCFC", "#FBFBFB",
-            "#FAFAFA",
-            "#F9F9F9", "#F8F8F8", "#F7F7F7", "#F6F6F6",
+            "#F0F0F0", "#E8E8E8", "#E0E0E0", "#D8D8D8", "#D0D0D0",
+            "#C8C8C8", "#C0C0C0", "#B8B8B8", "#B0B0B0", "#A8A8A8", "#A0A0A0",
         }
         local normalized_current = current[property]
         if normalized_current then
@@ -1618,12 +1619,13 @@ function ReaderStyleTweak:onEditFontStyleProperty(group, property)
         for index, color in ipairs(presets) do
             local selected = color
             local shade_label
-            if index < 5 then
-                shade_label = T(_("Lighter %1"), 5 - index)
-            elseif index == 5 then
+            local midpoint = math.ceil(#presets / 2)
+            if index < midpoint then
+                shade_label = T(_("Lighter %1"), midpoint - index)
+            elseif index == midpoint then
                 shade_label = _("Default shade")
             else
-                shade_label = T(_("Darker %1"), index - 5)
+                shade_label = T(_("Darker %1"), index - midpoint)
             end
             table.insert(buttons, {{
                 text = shade_label .. "  " .. selected
