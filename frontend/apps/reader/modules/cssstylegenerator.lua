@@ -297,10 +297,22 @@ Generator.groups = {
         properties = {
             "font-family", "font-weight", "font-size", "line-height",
             "text-indent", "text-align", "text-align-last",
-            "background-color", "padding", "margin", "box-sizing",
+            "background-color", "padding", "box-sizing",
             "display", "box-shadow", "border", "border-radius",
             "border-width", "border-style", "border-color",
         },
+    },
+    {
+        id = "blockquote_spacing",
+        title = _("Block Quotes — Spacing"),
+        selectors = { "blockquote" },
+        properties = { "margin-top", "margin-bottom" },
+    },
+    {
+        id = "bracketing_spacing",
+        title = _("Bracketing — Spacing"),
+        selectors = { "span.bracket-text" },
+        properties = { "margin-left", "margin-right" },
     },
 }
 
@@ -324,6 +336,7 @@ local function hasQuoteChanges(changes)
         "quotes", "blockquote", "blockquote_paragraph",
         "blockquote_strong_paragraph", "blockquote_em_paragraph",
         "blockquote_inline_strong", "blockquote_inline_em", "bracket_text",
+        "blockquote_spacing", "bracketing_spacing",
     }
     for _, group_id in ipairs(quote_group_ids) do
         if changes and changes[group_id] then return true end
@@ -638,6 +651,32 @@ local function cssCollectParseRules(css, first, last, rules)
     return true
 end
 
+-- Expand a CSS margin shorthand into its four sides for the independent
+-- Block Quotes and Bracketing spacing controls.
+local function expandMarginShorthand(value)
+    local parts = {}
+    for part in value:gmatch("%S+") do
+        parts[#parts + 1] = part
+    end
+    if #parts < 1 or #parts > 4 then return nil end
+    local top, right, bottom, left
+    if #parts == 1 then
+        top, right, bottom, left = parts[1], parts[1], parts[1], parts[1]
+    elseif #parts == 2 then
+        top, bottom, right, left = parts[1], parts[1], parts[2], parts[2]
+    elseif #parts == 3 then
+        top, right, left, bottom = parts[1], parts[2], parts[2], parts[3]
+    else
+        top, right, bottom, left = parts[1], parts[2], parts[3], parts[4]
+    end
+    return {
+        ["margin-top"] = top,
+        ["margin-right"] = right,
+        ["margin-bottom"] = bottom,
+        ["margin-left"] = left,
+    }
+end
+
 -- Read the last declaration found for each supported selector/property.
 -- The source CSS is retained separately; Edit mode uses applyChanges() to patch it.
 function Generator.parse(css)
@@ -699,18 +738,30 @@ function Generator.parse(css)
                     end
                     for group_id in pairs(matched) do
                         local group = Generator.getGroup(group_id)
-                        for _, allowed in ipairs(group.properties) do
-                            if allowed == property then
-                                if group_id == "quotes" then
-                                    local previous_priority = quote_property_priorities[property] or 0
-                                    if quote_priority >= previous_priority then
-                                        parameters[group_id][property] = value
-                                        quote_property_priorities[property] = quote_priority
+                        local expanded_margin = property == "margin" and expandMarginShorthand(value) or nil
+                        if expanded_margin and (group_id == "blockquote_spacing" or group_id == "bracketing_spacing") then
+                            for side_property, side_value in pairs(expanded_margin) do
+                                for _, allowed in ipairs(group.properties) do
+                                    if allowed == side_property then
+                                        parameters[group_id][side_property] = side_value
+                                        break
                                     end
-                                else
-                                    parameters[group_id][property] = value
                                 end
-                                break
+                            end
+                        else
+                            for _, allowed in ipairs(group.properties) do
+                                if allowed == property then
+                                    if group_id == "quotes" then
+                                        local previous_priority = quote_property_priorities[property] or 0
+                                        if quote_priority >= previous_priority then
+                                            parameters[group_id][property] = value
+                                            quote_property_priorities[property] = quote_priority
+                                        end
+                                    else
+                                        parameters[group_id][property] = value
+                                    end
+                                    break
+                                end
                             end
                         end
                     end
@@ -813,6 +864,7 @@ function Generator.build(parameters, cleared)
         "blockquote_inline_strong", "blockquote_inline_em", "centered",
         "chapter_titles", "chapter_numbers", "images", "centered_images",
         "chapter_separators", "separator_images", "bracket_text", "quotes",
+        "blockquote_spacing", "bracketing_spacing",
     }
     for _, group_id in ipairs(build_order) do
         local group = Generator.getGroup(group_id)
@@ -1137,6 +1189,8 @@ local function cssFormatEditedValue(group, property, value, original_value)
     local formatted = cssQuoteEditedValue(property, value)
     local force_important = (group.id == "nested_emphasis" and property == "font-size")
         or group.id == "quotes"
+        or group.id == "blockquote_spacing"
+        or group.id == "bracketing_spacing"
     local keep_important = original_value and original_value:match("!important%s*$") ~= nil
     if (force_important or keep_important) and not formatted:match("!important%s*$") then
         formatted = formatted .. " !important"
