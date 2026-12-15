@@ -828,7 +828,11 @@ function Generator.needsQuoteSync(css)
         end
     end
     if has_quote_values and not has_scope then return true end
-    for _, property in ipairs(quote_group.properties) do
+    -- Only legacy typography properties were mirrored into both old
+    -- containers. Text color is a new shared property and must not trigger
+    -- a permanent legacy-sync request.
+    local legacy_shared_properties = { "font-family", "font-weight", "font-size", "line-height" }
+    for _, property in ipairs(legacy_shared_properties) do
         local canonical = quote_values[property]
         if canonical ~= nil then
             if blockquote_values[property] ~= canonical or bracket_values[property] ~= canonical then
