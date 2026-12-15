@@ -1346,6 +1346,7 @@ function ReaderStyleTweak:onEditFontStyleGroup(group)
         ["font-weight"] = _("Font weight"),
         ["font-size"] = _("Font size"),
         ["line-height"] = _("Line spacing"),
+        ["color"] = _("Text color"),
         ["text-indent"] = _("First-line indent"),
         ["margin-top"] = _("Space before"),
         ["margin-bottom"] = _("Space after"),
@@ -1405,23 +1406,26 @@ function ReaderStyleTweak:onEditFontStyleGroup(group)
         }})
     end
     if group.id == "quotes" then
-        local spacing_group = require("apps/reader/modules/cssstylegenerator").getGroup("blockquote_spacing")
-        if spacing_group then
-            table.insert(buttons, {{ text = "— Block Quotes —", enabled = false }})
-            local spacing_values = self.font_style_parameters[spacing_group.id] or {}
-            for _, spacing_property in ipairs(spacing_group.properties) do
-                local selected_property = spacing_property
-                local value = spacing_values[selected_property]
-                local label = (property_titles[selected_property] or selected_property)
-                    .. ": " .. (value and tostring(value) or translate("Not set"))
-                table.insert(buttons, {{
-                    text = label,
-                    align = "left",
-                    callback = StyleDiagnostics.guard("create-select-property:blockquote_spacing:" .. selected_property, function()
-                        UIManager:close(self.font_style_property_dialog)
-                        self:onEditFontStyleProperty(spacing_group, selected_property)
-                    end),
-                }})
+        local Generator = require("apps/reader/modules/cssstylegenerator")
+        table.insert(buttons, {{ text = "— Block Quotes —", enabled = false }})
+        for _, subsection_id in ipairs({ "blockquote_appearance", "blockquote_spacing" }) do
+            local subsection = Generator.getGroup(subsection_id)
+            if subsection then
+                local subsection_values = self.font_style_parameters[subsection.id] or {}
+                for _, subsection_property in ipairs(subsection.properties) do
+                    local selected_property = subsection_property
+                    local value = subsection_values[selected_property]
+                    local label = (property_titles[selected_property] or selected_property)
+                        .. ": " .. (value and tostring(value) or translate("Not set"))
+                    table.insert(buttons, {{
+                        text = label,
+                        align = "left",
+                        callback = StyleDiagnostics.guard("create-select-property:" .. subsection.id .. ":" .. selected_property, function()
+                            UIManager:close(self.font_style_property_dialog)
+                            self:onEditFontStyleProperty(subsection, selected_property)
+                        end),
+                    }})
+                end
             end
         end
     end
