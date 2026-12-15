@@ -1579,6 +1579,54 @@ function ReaderStyleTweak:onEditFontStyleProperty(group, property)
         UIManager:show(self.font_style_value_dialog)
         return
     end
+    local spacing_properties = {
+        ["margin-top"] = true,
+        ["margin-bottom"] = true,
+        ["margin-left"] = true,
+        ["margin-right"] = true,
+    }
+    if spacing_properties[property] then
+        local buttons = {}
+        for tenths = 0, 20 do
+            local selected = string.format("%.1fem", tenths / 10)
+            table.insert(buttons, {{
+                text = selected .. (current[property] == selected and "  ✓" or ""),
+                callback = function()
+                    UIManager:close(self.font_style_value_dialog)
+                    saveValue(selected)
+                end,
+            }})
+        end
+        table.insert(buttons, {{
+            text = _("Enter custom value"),
+            callback = function()
+                UIManager:close(self.font_style_value_dialog)
+                self:onEditFontStyleTextValue(group, property, current[property] or "")
+            end,
+        }})
+        table.insert(buttons, {{
+            text = _("Clear"),
+            callback = function()
+                UIManager:close(self.font_style_value_dialog)
+                saveValue("")
+            end,
+        }})
+        table.insert(buttons, {{
+            text = _("Back"),
+            callback = function()
+                UIManager:close(self.font_style_value_dialog)
+                self:onEditFontStyleGroup(group)
+            end,
+        }})
+        self.font_style_value_dialog = ButtonDialog:new{
+            title = T(_("Choose %1"), property),
+            buttons = buttons,
+            width = math.floor(Screen:getWidth() * 0.9),
+            shrink_unneeded_width = true,
+        }
+        UIManager:show(self.font_style_value_dialog)
+        return
+    end
     local dropdown_options = {
         ["text-align"] = { "left", "right", "center", "justify", "start", "end" },
         ["text-align-last"] = { "left", "right", "center", "justify", "start", "end" },
