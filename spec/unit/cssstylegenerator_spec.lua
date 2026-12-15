@@ -549,7 +549,7 @@ describe("Font-based CSS generator", function()
         }, "\n"))
         assert.equals("Quote Font", parsed.quotes["font-family"])
         assert.equals("1.1em", parsed.quotes["font-size"])
-        assert.equals("#eeeeee", parsed.quotes["background-color"])
+        assert.equals("#eeeeee", parsed.blockquote_appearance["background-color"])
     end)
 
     it("preserves CSS variables and math expressions in Quotes", function()
@@ -629,17 +629,20 @@ describe("Font-based CSS generator", function()
         assert.is_nil(edited:find("background-color: #dddddd;", 1, true))
     end)
 
-    it("keeps spacing controls limited to Block Quotes", function()
+    it("keeps Block Quotes layout controls separate from shared Bracketing typography", function()
         local generator = getGenerator()
         local original = table.concat({
-            "blockquote { margin: 10px 5px 12px 6px; }",
+            "blockquote { margin: 10px 5px 12px 6px; background-color: #eeeeee; padding: 1em; max-width: 90%; }",
             "span.bracket-text { display: inline; }",
         }, "\n")
         local parsed = generator.parse(original)
 
         assert.equals("10px", parsed.blockquote_spacing["margin-top"])
         assert.equals("12px", parsed.blockquote_spacing["margin-bottom"])
-        assert.is_nil(parsed.quotes.margin)
+        assert.equals("#eeeeee", parsed.blockquote_appearance["background-color"])
+        assert.equals("1em", parsed.blockquote_appearance["padding"])
+        assert.equals("90%", parsed.blockquote_appearance["max-width"])
+        assert.is_nil(parsed.quotes["background-color"])
         assert.is_nil(parsed.bracket_text["margin-left"])
         assert.is_nil(parsed.bracket_text["margin-right"])
 
@@ -648,10 +651,22 @@ describe("Font-based CSS generator", function()
                 ["margin-top"] = "1.2em",
                 ["margin-bottom"] = "1.4em",
             },
+            blockquote_appearance = {
+                ["background-color"] = "#f8f8f8",
+                ["max-width"] = "80%",
+            },
+            quotes = {
+                ["font-family"] = "Shared Quote Font",
+                ["color"] = "#222222",
+            },
         })
         assert.is_nil(err)
         assert.is_true(updated:find("margin-top: 1.2em !important;", 1, true) ~= nil)
         assert.is_true(updated:find("margin-bottom: 1.4em !important;", 1, true) ~= nil)
+        assert.is_true(updated:find("background-color: #f8f8f8 !important;", 1, true) ~= nil)
+        assert.is_true(updated:find("max-width: 80% !important;", 1, true) ~= nil)
+        assert.is_true(updated:find("font-family: \"Shared Quote Font\" !important;", 1, true) ~= nil)
+        assert.is_true(updated:find("color: #222222 !important;", 1, true) ~= nil)
         assert.is_true(updated:find("display: inline;", 1, true) ~= nil)
         assert.is_nil(updated:find("margin-left:", 1, true))
         assert.is_nil(updated:find("margin-right:", 1, true))
