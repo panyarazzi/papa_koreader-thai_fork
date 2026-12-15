@@ -1309,11 +1309,11 @@ function Generator.applyChanges(original_css, changes)
                 local selector_set = cssGroupSelectorSet(group)
                 local candidates, represented = {}, {}
                 -- Inline emphasis selectors may overlap legacy rules such as
-                -- "strong, em" and "em, i". Always append a dedicated override
-                -- for the selected inline group, after all source declarations.
-                -- This keeps Bold and Italic independent and guarantees the
-                -- edited em/i values are present in the saved source stylesheet.
-                local append_inline_group = group.id == "inline_strong" or group.id == "inline_em"
+                -- "strong, em" and "em, i". Patch an existing group-only rule
+                -- when available. If the source rule is shared with another
+                -- group, append one narrowly-scoped rule; subsequent edits
+                -- will find and update that rule instead of appending again.
+                local append_inline_group = false
                 local important_properties = {}
                 for rule_index, rule in ipairs(rules) do
                     local selectors = cssSplitSelectors(rule.selectors)
