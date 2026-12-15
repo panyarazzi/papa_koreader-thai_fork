@@ -305,7 +305,7 @@ local function appendBlockquoteLayoutOverride(css)
         '[class~="blockquote"] p:not(.strong):not(.em):not(.center),',
         '[class~="quote"] p:not(.strong):not(.em):not(.center),',
         "blockquote div:not(.center), .blockquote div:not(.center),",
-        ".quote div:not(.center), [class~=" + '"blockquote"' + "] div:not(.center),",
+        '.quote div:not(.center), [class~="blockquote"] div:not(.center),',
         '[class~="quote"] div:not(.center) {',
         "    text-indent: " .. indent .. " !important;",
         "    text-align: " .. alignment .. " !important;",
