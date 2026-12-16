@@ -81,9 +81,9 @@ describe("Font-based CSS generator", function()
     it("keeps strong, b, em and i selectors independently editable", function()
         local generator = getGenerator()
         local css = assert(generator.build({
-            inline_boldold = { ["font-family"] = "Noto Sans Thai", ["font-weight"] = "700" },
+            inline_bold = { ["font-family"] = "Noto Sans Thai", ["font-weight"] = "700" },
             inline_bold = { ["font-family"] = "Sarabun", ["font-weight"] = "500" },
-            inline_italictalic = { ["font-family"] = "FC Hype [Non-commercial use]", ["font-weight"] = "300" },
+            inline_italic = { ["font-family"] = "FC Hype [Non-commercial use]", ["font-weight"] = "300" },
             inline_italic = { ["font-family"] = "DB Sathorn X", ["font-weight"] = "400" },
         }))
 
@@ -93,9 +93,9 @@ describe("Font-based CSS generator", function()
         assert.is_true(css:find("i {", 1, true) ~= nil)
         assert.is_nil(css:find("strong,\nb {", 1, true))
         assert.is_nil(css:find("em,\ni {", 1, true))
-        assert.is_true(css:find("/* BEGIN PAPA_GENERATOR_GROUP:inline_boldold */", 1, true) ~= nil)
         assert.is_true(css:find("/* BEGIN PAPA_GENERATOR_GROUP:inline_bold */", 1, true) ~= nil)
-        assert.is_true(css:find("/* BEGIN PAPA_GENERATOR_GROUP:inline_italictalic */", 1, true) ~= nil)
+        assert.is_true(css:find("/* BEGIN PAPA_GENERATOR_GROUP:inline_bold */", 1, true) ~= nil)
+        assert.is_true(css:find("/* BEGIN PAPA_GENERATOR_GROUP:inline_italic */", 1, true) ~= nil)
         assert.is_true(css:find("/* BEGIN PAPA_GENERATOR_GROUP:inline_italic */", 1, true) ~= nil)
         assert.is_true(css:find("Preserve original EPUB italic styling. Do not force font-style.", 1, true) ~= nil)
         assert.is_nil(css:find("font-style:", 1, true))
@@ -111,12 +111,8 @@ describe("Font-based CSS generator", function()
         }, "\n"))
 
         assert.equals("1.1em", parsed.strong_em_paragraphs["font-size"])
-        assert.equals("A", parsed.inline_boldold["font-family"])
-        assert.equals("700", parsed.inline_boldold["font-weight"])
         assert.equals("A", parsed.inline_bold["font-family"])
         assert.equals("700", parsed.inline_bold["font-weight"])
-        assert.equals("B", parsed.inline_italictalic["font-family"])
-        assert.equals("300", parsed.inline_italictalic["font-weight"])
         assert.equals("B", parsed.inline_italic["font-family"])
         assert.equals("300", parsed.inline_italic["font-weight"])
     end)
@@ -131,7 +127,7 @@ describe("Font-based CSS generator", function()
                 ["line-height"] = "1.7",
                 ["text-indent"] = "2em",
             },
-            inline_italictalic = {
+            inline_italic = {
                 ["font-family"] = "FC Hype [Non-commercial use]",
                 ["font-weight"] = "300",
                 ["font-size"] = "1.05em",
@@ -146,10 +142,10 @@ describe("Font-based CSS generator", function()
         assert.equals("1.1em !important", restored.paragraph["font-size"])
         assert.equals("1.7 !important", restored.paragraph["line-height"])
         assert.equals("2em !important", restored.paragraph["text-indent"])
-        assert.equals("FC Hype [Non-commercial use]", restored.inline_italictalic["font-family"])
-        assert.equals("300 !important", restored.inline_italictalic["font-weight"])
-        assert.equals("1.05em !important", restored.inline_italictalic["font-size"])
-        assert.equals("1.8 !important", restored.inline_italictalic["line-height"])
+        assert.equals("FC Hype [Non-commercial use]", restored.inline_italic["font-family"])
+        assert.equals("300 !important", restored.inline_italic["font-weight"])
+        assert.equals("1.05em !important", restored.inline_italic["font-size"])
+        assert.equals("1.8 !important", restored.inline_italic["line-height"])
     end)
 
     it("reads supported declarations inside nested at-rules", function()
@@ -292,7 +288,7 @@ describe("Font-based CSS generator", function()
     it("always protects nested em sizing even when only the global Italic Text group is configured", function()
         local generator = getGenerator()
         local css = assert(generator.build({
-            inline_italictalic = {
+            inline_italic = {
                 ["font-size"] = "0.8em",
             },
         }))
@@ -331,7 +327,7 @@ describe("Font-based CSS generator", function()
         local generator = getGenerator()
         local original = "strong, em { font-size: 0.8em; color: red; }"
         local updated, err = generator.applyChanges(original, {
-            inline_boldold = { ["font-size"] = "1.1em" },
+            inline_bold = { ["font-size"] = "1.1em" },
         })
 
         assert.is_nil(err)
@@ -353,7 +349,7 @@ describe("Font-based CSS generator", function()
             "}",
         }, "\n")
         local updated, err = generator.applyChanges(original, {
-            inline_italictalic = {
+            inline_italic = {
                 ["font-family"] = "DB Wittayu X",
                 ["font-weight"] = "500",
                 ["font-size"] = "1.25rem",
@@ -377,8 +373,8 @@ describe("Font-based CSS generator", function()
         local generator = getGenerator()
         local original = "strong, em { font-size: 0.8em; color: red; }"
         local updated, err = generator.applyChanges(original, {
-            inline_boldold = { ["font-size"] = "1.1em" },
-            inline_italictalic = { ["font-size"] = "1.2em" },
+            inline_bold = { ["font-size"] = "1.1em" },
+            inline_italic = { ["font-size"] = "1.2em" },
         })
 
         assert.is_nil(err)
@@ -508,7 +504,7 @@ describe("Font-based CSS generator", function()
                 ["box-shadow"] = "2px 2px 8px #ccc",
                 ["border"] = "1px solid #cccccc",
             },
-            inline_italictalic = { ["font-family"] = "Noto Sans Thai", ["font-weight"] = "400" },
+            inline_italic = { ["font-family"] = "Noto Sans Thai", ["font-weight"] = "400" },
         }))
         assert.is_true(generator.getGroup("blockquote").hidden)
         assert.is_true(generator.getGroup("bracket_text").hidden)
@@ -879,7 +875,7 @@ describe("Font-based CSS generator", function()
         local generator = getGenerator()
         local original = 'strong { font-family: "FC Hype [Non-commercial use]"; font-weight: 400; }'
         local updated, edit_err = generator.applyChanges(original, {
-            inline_boldold = { ["font-weight"] = "700" },
+            inline_bold = { ["font-weight"] = "700" },
         })
         assert.is_nil(edit_err)
         assert.is_true(updated:find('font-family: "FC Hype [Non-commercial use]";', 1, true) ~= nil)
