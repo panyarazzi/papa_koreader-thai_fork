@@ -82,59 +82,96 @@ Generator.textScopeOverride = table.concat({
     Generator.TEXT_SCOPE_OVERRIDE_END,
 }, "\n")
 
-Generator.centeringOverride = table.concat({
-    Generator.CENTERING_OVERRIDE_BEGIN,
-    "/* Center common EPUB image, banner, separator and text containers. */",
-    ".img-container, .img_container, .image-container, .image_container,",
-    ".image, .illustration, .figure, figure, .cover, .banner,",
-    ".chapter-banner, .chapter_banner, .chapter-image, .chapter_image,",
-    ".separator, .divider, .chapter-separator, .chapter_separator,",
-    ".scene-break, .scene_break,",
-    ".center, p.center, div.center, center,",
-    'p[align="center"], div[align="center"], td[align="center"],',
-    'p[style*="text-align: center"], div[style*="text-align: center"],',
-    'p[style*="text-align:center"], div[style*="text-align:center"] {',
-    "    display: block !important;",
-    "    width: 100% !important;",
-    "    text-align: center !important;",
-    "    text-align-last: center !important;",
-    "    text-indent: 0 !important;",
-    "}",
-    "",
-    "/* Center images regardless of the EPUB's wrapper/class naming. */",
-    -- Image sizing and positioning belong to the Images and Centered Images
-    -- editor groups. Do not impose !important values here: they would mask
-    -- the user's Display, Maximum width, Height and margin controls.
-    "img, svg, image {",
-    "    float: none !important;",
-    "    width: auto !important;",
-    "}",
-    "",
-    "/* Explicit chapter-banner and separator image fallbacks. */",
-    ".img-container img, .img_container img,",
-    ".image-container img, .image_container img,",
-    ".image img, .illustration img, figure img,",
-    ".cover img, .banner img,",
-    ".chapter-banner img, .chapter_banner img,",
-    ".chapter-image img, .chapter_image img,",
-    ".separator img, .divider img,",
-    ".chapter-separator img, .chapter_separator img,",
-    ".scene-break img, .scene_break img,",
-    ".center img, p.center img, div.center img, center img,",
-    'img.chapter-img, img[align="center"] {',
-    "    float: none !important;",
-    "}",
-    "",
-    "/* Keep inline separator glyphs centered inside their wrapper. */",
-    ".center strong, p.center strong, div.center strong {",
-    "    display: inline-block !important;",
-    "    text-align: center !important;",
-    "    text-indent: 0 !important;",
-    "}",
-    Generator.CENTERING_OVERRIDE_END,
-}, "\n")
+local function buildCenteringOverride(parameters)
+    local images = parameters and parameters.images or {}
+    local centered_images = parameters and parameters.centered_images or {}
+    local function isConfigured(property)
+        local image_value = images[property]
+        local centered_value = centered_images[property]
+        return (image_value ~= nil and image_value ~= "")
+            or (centered_value ~= nil and centered_value ~= "")
+    end
+    -- If either margin side is explicitly configured, leave both sides to
+    -- the editor. Otherwise the compatibility fallback centers the image.
+    local margins_configured = isConfigured("margin-left") or isConfigured("margin-right")
+    local lines = {
+        Generator.CENTERING_OVERRIDE_BEGIN,
+        "/* Center common EPUB image, banner, separator and text containers. */",
+        ".img-container, .img_container, .image-container, .image_container,",
+        ".image, .illustration, .figure, figure, .cover, .banner,",
+        ".chapter-banner, .chapter_banner, .chapter-image, .chapter_image,",
+        ".separator, .divider, .chapter-separator, .chapter_separator,",
+        ".scene-break, .scene_break,",
+        ".center, p.center, div.center, center,",
+        'p[align="center"], div[align="center"], td[align="center"],',
+        'p[style*="text-align: center"], div[style*="text-align: center"],',
+        'p[style*="text-align:center"], div[style*="text-align:center"] {',
+        "    display: block !important;",
+        "    width: 100% !important;",
+        "    text-align: center !important;",
+        "    text-align-last: center !important;",
+        "    text-indent: 0 !important;",
+        "}",
+        "",
+        "/* Image defaults apply only when the editor has no explicit value. */",
+        "img, svg, image {",
+        "    float: none !important;",
+        "    width: auto !important;",
+    }
+    local defaults = {
+        ["display"] = "block",
+        ["max-width"] = "85%",
+        ["height"] = "auto",
+    }
+    if not margins_configured then
+        defaults["margin-left"] = "auto"
+        defaults["margin-right"] = "auto"
+    end
+    for _, property in ipairs({ "display", "max-width", "height", "margin-left", "margin-right" }) do
+        local value = defaults[property]
+        if value and not isConfigured(property) then
+            lines[#lines + 1] = "    " .. property .. ": " .. value .. " !important;"
+        end
+    end
+    lines[#lines + 1] = "}"
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = "/* Explicit chapter-banner and separator image fallbacks. */"
+    lines[#lines + 1] = ".img-container img, .img_container img,"
+    lines[#lines + 1] = ".image-container img, .image_container img,"
+    lines[#lines + 1] = ".image img, .illustration img, figure img,"
+    lines[#lines + 1] = ".cover img, .banner img,"
+    lines[#lines + 1] = ".chapter-banner img, .chapter_banner img,"
+    lines[#lines + 1] = ".chapter-image img, .chapter_image img,"
+    lines[#lines + 1] = ".separator img, .divider img,"
+    lines[#lines + 1] = ".chapter-separator img, .chapter_separator img,"
+    lines[#lines + 1] = ".scene-break img, .scene_break img,"
+    lines[#lines + 1] = ".center img, p.center img, div.center img, center img,"
+    lines[#lines + 1] = 'img.chapter-img, img[align="center"] {'
+    lines[#lines + 1] = "    float: none !important;"
+    if not isConfigured("display") then
+        lines[#lines + 1] = "    display: block !important;"
+    end
+    if not margins_configured then
+        lines[#lines + 1] = "    margin-left: auto !important;"
+        lines[#lines + 1] = "    margin-right: auto !important;"
+    end
+    lines[#lines + 1] = "}"
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = "/* Keep inline separator glyphs centered inside their wrapper. */"
+    lines[#lines + 1] = ".center strong, p.center strong, div.center strong {"
+    lines[#lines + 1] = "    display: inline-block !important;"
+    lines[#lines + 1] = "    text-align: center !important;"
+    lines[#lines + 1] = "    text-indent: 0 !important;"
+    lines[#lines + 1] = "}"
+    lines[#lines + 1] = Generator.CENTERING_OVERRIDE_END
+    return table.concat(lines, "\n")
+end
+
+Generator.centeringOverride = buildCenteringOverride()
 
 -- Remove every complete block owned by this generator. Older saves may
+-- already contain repeated copies; normalize those copies without touching
+-- user-authored CSS outside the explicit marker boundaries. Older saves may
 -- already contain repeated copies; normalize those copies without touching
 -- user-authored CSS outside the explicit marker boundaries.
 local function stripMarkedBlocks(css, begin_marker, end_marker, error_message)
@@ -170,14 +207,14 @@ local function stripTextScopeOverride(css)
     )
 end
 
-local function appendCenteringOverride(css, include_text_scope)
+local function appendCenteringOverride(css, include_text_scope, parameters)
     local clean, err = stripCenteringOverride(css)
     if not clean then return nil, err end
     clean, err = stripTextScopeOverride(clean)
     if not clean then return nil, err end
     clean = clean:gsub("%s+$", "")
     if clean ~= "" then clean = clean .. "\n\n" end
-    clean = clean .. Generator.centeringOverride .. "\n"
+    clean = clean .. buildCenteringOverride(parameters) .. "\n"
     -- Add inheritance protection only when an editor typography scope is set.
     if include_text_scope then
         clean = clean .. "\n" .. Generator.textScopeOverride .. "\n"
@@ -1184,7 +1221,7 @@ function Generator.build(parameters, cleared)
             lines[#lines + 1] = ""
         end
     end
-    local css, err = appendCenteringOverride(table.concat(lines, "\n"), true)
+    local css, err = appendCenteringOverride(table.concat(lines, "\n"), true, parameters)
     if not css then return nil, err end
     css, err = appendBlockquoteLayoutOverride(css)
     if not css then return nil, err end
@@ -1516,7 +1553,7 @@ function Generator.applyChanges(original_css, changes, on_stage)
     if type(changes) ~= "table" then
         local parsed = Generator.parse(original_css)
         local keep_text_scope = hasTextScopeParameters(parsed)
-        local css, append_err = appendCenteringOverride(original_css, keep_text_scope)
+        local css, append_err = appendCenteringOverride(original_css, keep_text_scope, parsed)
         if not css then return nil, append_err end
         stage("append-quote-layout-begin")
     css, append_err = appendBlockquoteLayoutOverride(css, parsed)
@@ -1732,7 +1769,7 @@ function Generator.applyChanges(original_css, changes, on_stage)
     stage("parse-patched-end")
     local keep_text_scope = hasTextScopeParameters(parsed) or hasQuoteChanges(changes)
     stage("append-centering-begin")
-    local css, append_err = appendCenteringOverride(result, keep_text_scope)
+    local css, append_err = appendCenteringOverride(result, keep_text_scope, parsed)
     stage("append-centering-end")
     if not css then return nil, append_err end
     css, append_err = appendBlockquoteLayoutOverride(css, parsed)
