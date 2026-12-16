@@ -873,7 +873,7 @@ function ReaderStyleTweak:refreshUserStyleTweaks()
         end
     end
 
-    for _, entry in ipairs(files) do
+    for file_index, entry in ipairs(files) do
         -- Match the existing Style Tweaks convention: the CSS basename is
         -- the tweak ID, including for files in nested folders.
         local id = entry.title:match("([^/]+)$")
