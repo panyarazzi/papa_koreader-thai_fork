@@ -786,6 +786,8 @@ describe("Font-based CSS generator", function()
         assert.is_true(css:find("p.strong span.bracket-text, p.em span.bracket-text,", 1, true) ~= nil)
         assert.is_true(css:find("p.strong span.bracket-text *, p.em span.bracket-text * {", 1, true) ~= nil)
         assert.is_true(css:find("font-size: inherit !important;", 1, true) ~= nil)
+        assert.is_true(css:find("p.em span.bracket-text, p.em span.bracket-text * {", 1, true) ~= nil)
+        assert.is_true(css:find("font-style: inherit !important;", 1, true) ~= nil)
     end)
 
 end)
