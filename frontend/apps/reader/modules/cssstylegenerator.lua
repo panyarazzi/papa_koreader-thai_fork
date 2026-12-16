@@ -1283,6 +1283,10 @@ local function cssFindMatchingBrace(css, open_pos, limit)
             elseif char == quote then
                 quote = nil
             end
+            -- Always advance while inside a quoted string. Without this,
+            -- any quote in a selector or at-rule prelude traps the scanner
+            -- on the same character forever.
+            i = i + 1
         elseif next_two == "/*" then
             local comment_end = css:find("*/", i + 2, true)
             if not comment_end then return nil end
