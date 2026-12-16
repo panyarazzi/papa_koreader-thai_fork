@@ -78,24 +78,18 @@ describe("Font-based CSS generator", function()
         assert.is_true(updated:find("text-align: justify !important;", 1, true) ~= nil)
     end)
 
-    it("keeps strong, b, em and i selectors independently editable", function()
+    it("keeps bold and italic inline selectors paired in separate groups", function()
         local generator = getGenerator()
         local css = assert(generator.build({
-            inline_bold = { ["font-family"] = "Noto Sans Thai", ["font-weight"] = "700" },
             inline_bold = { ["font-family"] = "Sarabun", ["font-weight"] = "500" },
-            inline_italic = { ["font-family"] = "FC Hype [Non-commercial use]", ["font-weight"] = "300" },
             inline_italic = { ["font-family"] = "DB Sathorn X", ["font-weight"] = "400" },
         }))
 
-        assert.is_true(css:find("strong {", 1, true) ~= nil)
-        assert.is_true(css:find("b {", 1, true) ~= nil)
-        assert.is_true(css:find("em {", 1, true) ~= nil)
-        assert.is_true(css:find("i {", 1, true) ~= nil)
-        assert.is_nil(css:find("strong,\nb {", 1, true))
-        assert.is_nil(css:find("em,\ni {", 1, true))
+        assert.is_true(css:find("strong,\\nb {", 1, true) ~= nil)
+        assert.is_true(css:find("em,\\ni {", 1, true) ~= nil)
+        assert.is_true(css:find('font-family: "Sarabun" !important;', 1, true) ~= nil)
+        assert.is_true(css:find('font-family: "DB Sathorn X" !important;', 1, true) ~= nil)
         assert.is_true(css:find("/* BEGIN PAPA_GENERATOR_GROUP:inline_bold */", 1, true) ~= nil)
-        assert.is_true(css:find("/* BEGIN PAPA_GENERATOR_GROUP:inline_bold */", 1, true) ~= nil)
-        assert.is_true(css:find("/* BEGIN PAPA_GENERATOR_GROUP:inline_italic */", 1, true) ~= nil)
         assert.is_true(css:find("/* BEGIN PAPA_GENERATOR_GROUP:inline_italic */", 1, true) ~= nil)
         assert.is_true(css:find("Preserve original EPUB italic styling. Do not force font-style.", 1, true) ~= nil)
         assert.is_nil(css:find("font-style:", 1, true))
