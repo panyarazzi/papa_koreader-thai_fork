@@ -140,7 +140,7 @@ Generator.centeringOverride = table.concat({
     "    text-indent: 0 !important;",
     "}",
     Generator.CENTERING_OVERRIDE_END,
-}, "\\n")
+}, "\n")
 
 -- Serialize the editor's image values after the compatibility defaults. This
 -- single marked block gives explicit Images/Centered Images settings the final
@@ -162,7 +162,7 @@ local function buildImageSettingsOverride(parameters)
             end
         end
         if #declarations > 0 then
-            lines[#lines + 1] = table.concat(group.selectors, ",\\n") .. " {"
+            lines[#lines + 1] = table.concat(group.selectors, ",\n") .. " {"
             for _, declaration in ipairs(declarations) do
                 lines[#lines + 1] = declaration
             end
@@ -170,7 +170,7 @@ local function buildImageSettingsOverride(parameters)
         end
     end
     lines[#lines + 1] = Generator.IMAGE_SETTINGS_OVERRIDE_END
-    return table.concat(lines, "\\n")
+    return table.concat(lines, "\n")
 end
 
 -- Remove every complete block owned by this generator. Older saves may
