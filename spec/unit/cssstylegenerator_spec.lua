@@ -766,4 +766,28 @@ describe("Font-based CSS generator", function()
         assert.is_true(css:find("i {", 1, true) ~= nil)
     end)
 
+e
+
+    it("scans quoted attribute selectors without stalling when editing", function()
+        local generator = getGenerator()
+        local original = 'p[data-note="quoted text"] { color: red; }'
+        local updated, edit_err = generator.applyChanges(original, {
+            strong_em_paragraphs = { ["font-size"] = "1em" },
+        })
+        assert.is_nil(edit_err)
+        assert.is_true(updated:find('p[data-note="quoted text"] {', 1, true) ~= nil)
+        assert.is_true(updated:find("font-size: 1em !important;", 1, true) ~= nil)
+    end)
+
+    it("keeps bracket text nested in p.em at the special paragraph's font size", function()
+        local generator = getGenerator()
+        local css = assert(generator.build({
+            strong_em_paragraphs = { ["font-size"] = "1em" },
+            quotes = { ["font-size"] = "2em" },
+        }))
+        assert.is_true(css:find("p.strong span.bracket-text, p.em span.bracket-text,", 1, true) ~= nil)
+        assert.is_true(css:find("p.strong span.bracket-text *, p.em span.bracket-text * {", 1, true) ~= nil)
+        assert.is_true(css:find("font-size: inherit !important;", 1, true) ~= nil)
+    end)
+
 end)
