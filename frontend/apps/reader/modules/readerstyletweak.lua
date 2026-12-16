@@ -2002,7 +2002,9 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle(save_as_path)
         end
         local generation_started = os.time()
         StyleDiagnostics.log("save-css-generation-begin", "operation=applyChanges")
-        save_ok, css, err = pcall(Generator.applyChanges, self.font_style_original_css or "", changes)
+        save_ok, css, err = pcall(Generator.applyChanges, self.font_style_original_css or "", changes, function(stage, detail)
+            StyleDiagnostics.log("save-css-stage-" .. tostring(stage), tostring(detail or ""))
+        end)
         StyleDiagnostics.log("save-css-generation-end",
             "operation=applyChanges; elapsed_seconds=" .. tostring(os.time() - generation_started))
     else
