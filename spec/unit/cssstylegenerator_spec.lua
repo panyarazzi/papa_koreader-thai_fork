@@ -729,8 +729,11 @@ describe("Font-based CSS generator", function()
         assert.equals("2em", reopened.centered_images["margin-right"])
 
         -- Compatibility CSS must not force the properties owned by the editor.
-        local override = edited:match(generator.CENTERING_OVERRIDE_BEGIN .. "(.-)" .. generator.CENTERING_OVERRIDE_END)
-        assert.is_not_nil(override)
+        local override_start = edited:find(generator.CENTERING_OVERRIDE_BEGIN, 1, true)
+        local override_end = edited:find(generator.CENTERING_OVERRIDE_END, override_start, true)
+        assert.is_not_nil(override_start)
+        assert.is_not_nil(override_end)
+        local override = edited:sub(override_start, override_end + #generator.CENTERING_OVERRIDE_END - 1)
         assert.is_nil(override:find("display: block !important;", 1, true))
         assert.is_nil(override:find("max-width: 85% !important;", 1, true))
         assert.is_nil(override:find("height: auto !important;", 1, true))
