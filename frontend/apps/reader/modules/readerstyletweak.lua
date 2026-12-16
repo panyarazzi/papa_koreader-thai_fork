@@ -1397,7 +1397,7 @@ function ReaderStyleTweak:onEditFontStyleGroup(group)
         local value = current[property]
         local property_label = property_titles[property] or property
         if property == "text-indent" and group.id == "strong_em_paragraphs" then
-            property_label = _("Paragraph indentation")
+            property_label = translate("Paragraph indentation")
         end
         local label = property_label .. ": " .. (value and tostring(value) or translate("Not set"))
         local selected_property = property
