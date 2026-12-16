@@ -728,22 +728,26 @@ describe("Font-based CSS generator", function()
         assert.equals("1em", reopened.centered_images["margin-left"])
         assert.equals("2em", reopened.centered_images["margin-right"])
 
-        -- Compatibility CSS must not force properties owned by image groups.
+        -- The compatibility block supplies centering defaults; the separate
+        -- editor-owned block comes after it and therefore wins the cascade.
         local override_start = edited:find(generator.CENTERING_OVERRIDE_BEGIN, 1, true)
         local override_end = edited:find(generator.CENTERING_OVERRIDE_END, override_start, true)
+        local settings_start = edited:find(generator.IMAGE_SETTINGS_OVERRIDE_BEGIN, 1, true)
+        local settings_end = edited:find(generator.IMAGE_SETTINGS_OVERRIDE_END, settings_start, true)
         assert.is_not_nil(override_start)
         assert.is_not_nil(override_end)
+        assert.is_not_nil(settings_start)
+        assert.is_not_nil(settings_end)
+        assert.is_true(settings_start > override_end)
         local override = edited:sub(override_start, override_end + #generator.CENTERING_OVERRIDE_END - 1)
-        local image_rule_start = override:find("img, svg, image {", 1, true)
-        local image_rule_end = override:find("}", image_rule_start, true)
-        assert.is_not_nil(image_rule_start)
-        assert.is_not_nil(image_rule_end)
-        local image_rule = override:sub(image_rule_start, image_rule_end)
-        assert.is_nil(image_rule:find("display:", 1, true))
-        assert.is_nil(image_rule:find("max-width:", 1, true))
-        assert.is_nil(image_rule:find("height:", 1, true))
-        assert.is_nil(image_rule:find("margin-left:", 1, true))
-        assert.is_nil(image_rule:find("margin-right:", 1, true))
+        assert.is_true(override:find("margin-left: auto !important;", 1, true) ~= nil)
+        assert.is_true(override:find("margin-right: auto !important;", 1, true) ~= nil)
+        local settings = edited:sub(settings_start, settings_end + #generator.IMAGE_SETTINGS_OVERRIDE_END - 1)
+        assert.is_true(settings:find("display: inline !important;", 1, true) ~= nil)
+        assert.is_true(settings:find("max-width: 70% !important;", 1, true) ~= nil)
+        assert.is_true(settings:find("height: 40% !important;", 1, true) ~= nil)
+        assert.is_true(settings:find("margin-left: 1em !important;", 1, true) ~= nil)
+        assert.is_true(settings:find("margin-right: 2em !important;", 1, true) ~= nil)
 
         -- A second edit must start from the saved values, then persist the
         -- new values again. This catches regressions where reopening Edit
@@ -774,6 +778,25 @@ describe("Font-based CSS generator", function()
 
         local _, marker_count = edited:gsub("PAPA_KOREADER_CENTERING_OVERRIDE_BEGIN", "")
         assert.equals(1, marker_count)
+        local _, settings_marker_count = second_edit:gsub("PAPA_KOREADER_IMAGE_SETTINGS_OVERRIDE_BEGIN", "")
+        assert.equals(1, settings_marker_count)
+
+        -- Existing publisher margins must not defeat the default centering.
+        -- Only a value explicitly changed in the editor is written after the
+        -- compatibility block.
+        local publisher_css = ".chapter-banner img { display: block; margin-left: 0; margin-right: 0; }"
+        local publisher_edit = assert(generator.applyChanges(publisher_css, {
+            centered_images = { ["display"] = "inline" },
+        }))
+        local publisher_reopened = generator.parse(publisher_edit)
+        assert.equals("inline", publisher_reopened.centered_images["display"])
+        assert.is_nil(publisher_reopened.centered_images["margin-left"])
+        assert.is_nil(publisher_reopened.centered_images["margin-right"])
+        local publisher_override_start = publisher_edit:find(generator.CENTERING_OVERRIDE_BEGIN, 1, true)
+        local publisher_override_end = publisher_edit:find(generator.CENTERING_OVERRIDE_END, publisher_override_start, true)
+        local publisher_override = publisher_edit:sub(publisher_override_start, publisher_override_end)
+        assert.is_true(publisher_override:find("margin-left: auto !important;", 1, true) ~= nil)
+        assert.is_true(publisher_override:find("margin-right: auto !important;", 1, true) ~= nil)
     end)
 
 
