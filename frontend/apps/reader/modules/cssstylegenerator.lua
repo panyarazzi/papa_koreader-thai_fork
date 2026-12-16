@@ -46,6 +46,12 @@ Generator.textScopeOverride = table.concat({
     "    color: inherit !important;",
     "}",
     "",
+    -- Bracketing inside p.em must inherit the paragraph's italic state.
+    -- Keep this scoped to p.em so p.strong remains unaffected.
+    "p.em span.bracket-text, p.em span.bracket-text * {",
+    "    font-style: inherit !important;",
+    "}",
+    "",
     "blockquote em, blockquote i,",
     ".blockquote em, .blockquote i,",
     ".quote em, .quote i,",
