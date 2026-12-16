@@ -90,7 +90,7 @@ Generator.centeringOverride = table.concat({
     ".separator, .divider, .chapter-separator, .chapter_separator,",
     ".scene-break, .scene_break,",
     ".center, p.center, div.center, center, div.flex-center,",
-    ".p_img, .img-container, .center-line, .chapter-img, .endvol-img, .endbook-img, .volimg,",
+    ".p_img, .img-container,",
     'p[align="center"], div[align="center"], td[align="center"],',
     'p[style*="text-align: center"], div[style*="text-align: center"],',
     'p[style*="text-align:center"], div[style*="text-align:center"] {',
@@ -135,7 +135,7 @@ Generator.centeringOverride = table.concat({
 -- cascade position and is replaced, never accumulated, on every save.
 local function buildImageSettingsOverride(parameters)
     local lines = { Generator.IMAGE_SETTINGS_OVERRIDE_BEGIN }
-    for _, group_id in ipairs({ "images" }) do
+    for _, group_id in ipairs({ "images", "centered", "flex_center", "image_containers" }) do
         local group = Generator.getGroup(group_id)
         local values = parameters and parameters[group_id] or {}
         local declarations = {}
@@ -411,6 +411,7 @@ Generator.groups = {
     },
     {
         id = "topic_headings",
+        optional = true,
         title = _("Topic Headings"),
         selectors = { "h1.topic", "h1.sub-topic", "h2.topic", "h2.sub-topic", "h2.sub-topic .title" },
         properties = {
@@ -421,96 +422,112 @@ Generator.groups = {
     },
     {
         id = "first_paragraph",
+        optional = true,
         title = _("First Paragraph"),
         selectors = { "body p:first-of-type" },
         properties = { "text-indent" },
     },
     {
         id = "quote_paragraphs",
+        optional = true,
         title = _("Quote Paragraphs"),
         selectors = { "blockquote p", ".blockquote p", ".quote p", '[class~="blockquote"] p', '[class~="quote"] p' },
-        properties = { "font-family", "font-weight", "font-style", "text-indent", "margin-top", "margin-bottom" },
+        properties = { "font-style", "text-indent", "margin-top", "margin-bottom" },
     },
     {
         id = "bold_class",
+        optional = true,
         title = _("Bold Class"),
         selectors = { ".bold" },
         properties = { "font-family", "font-weight", "font-style" },
     },
     {
         id = "small_text",
+        optional = true,
         title = _("Small Text"),
         selectors = { ".small", "small" },
         properties = { "font-weight", "font-style", "font-size" },
     },
     {
         id = "center_line",
+        optional = true,
         title = _("Center Line"),
         selectors = { ".center-line" },
         properties = { "display", "box-sizing", "font-family", "width", "margin", "text-align", "color" },
     },
     {
         id = "image_containers",
+        optional = true,
         title = _("Image Containers"),
         selectors = { ".p_img", ".img-container" },
         properties = { "text-align", "text-indent", "margin-top", "margin-bottom", "width" },
     },
     {
         id = "chapter_banner",
+        optional = true,
         title = _("Chapter Banner Image"),
         selectors = { ".chapter-img" },
         properties = { "width", "max-height" },
     },
     {
         id = "ending_images",
+        optional = true,
         title = _("Ending Images"),
         selectors = { ".endvol-img", ".endbook-img" },
         properties = { "max-width", "height" },
     },
     {
         id = "volume_cover",
+        optional = true,
         title = _("Volume Cover Image"),
         selectors = { ".volimg" },
         properties = { "max-width", "max-height", "margin", "object-fit" },
     },
     {
         id = "sequence_blocks",
+        optional = true,
         title = _("Sequence Blocks"),
         selectors = { "div.sequence" },
         properties = { "display", "text-indent", "margin" },
     },
     {
         id = "footnote_reference",
+        optional = true,
         title = _("Footnote Reference"),
         selectors = { ".footnote-ref" },
         properties = { "font-weight", "font-size", "vertical-align", "text-decoration", "padding-left" },
     },
     {
         id = "footnotes_container",
+        optional = true,
         title = _("Footnotes Container"),
         selectors = { ".footnotes", 'section[epub|type~="footnotes"]' },
         properties = { "font-size", "margin-top", "border-top", "padding-top" },
     },
     {
         id = "footnotes_heading",
+        optional = true,
         title = _("Footnotes Heading"),
         selectors = { ".footnotes h2", 'section[epub|type~="footnotes"] h2' },
         properties = { "font-family", "font-weight", "text-align", "text-indent" },
     },
     {
         id = "footnotes_list",
+        optional = true,
         title = _("Footnotes List"),
         selectors = { ".footnotes ol", 'section[epub|type~="footnotes"] ol' },
         properties = { "padding-left" },
     },
     {
         id = "footnotes_item",
+        optional = true,
         title = _("Individual Footnote"),
         selectors = { ".footnotes li", 'section[epub|type~="footnotes"] li' },
         properties = { "margin-bottom" },
     },
     {
         id = "back_link",
+        optional = true,
         title = _("Back Link"),
         selectors = { ".back-link" },
         properties = { "text-decoration", "white-space" },
@@ -602,14 +619,21 @@ Generator.groups = {
     {
         id = "centered",
         title = _("Centered Text"),
-        selectors = { ".center", "p.center", "div.center", "center", "div.flex-center" },
+        selectors = { ".center", "p.center", "div.center", "center" },
         properties = { "display", "box-sizing", "width", "text-align", "text-align-last", "text-indent", "margin-bottom", "margin-left", "margin-right" },
     },
     {
         id = "images",
         title = _("Images — Maximum Width"),
         selectors = { "img" },
-        properties = { "max-width" },
+        properties = { "max-width", "height", "display", "margin-left", "margin-right" },
+    },
+    {
+        id = "flex_center",
+        optional = true,
+        title = _("Flex Center Divider"),
+        selectors = { "div.flex-center" },
+        properties = { "display", "width", "text-align", "text-indent", "margin-left", "margin-right" },
     },
     {
         id = "centered_images",
@@ -1040,13 +1064,13 @@ local function readImageSettingsOverride(css)
     if not cssCollectParseRules(clean, 1, #clean, rules) then
         return nil, "invalid"
     end
-    local result = { images = {}, centered_images = {} }
+    local result = { images = {}, centered = {}, flex_center = {}, image_containers = {}, centered_images = {} }
     for _, rule in ipairs(rules) do
         local selector_set = {}
         for _, selector in ipairs(cssSplitSelectors(rule.selectors)) do
             selector_set[selector] = true
         end
-        for _, group_id in ipairs({ "images", "centered_images" }) do
+        for _, group_id in ipairs({ "images", "centered", "flex_center", "image_containers", "centered_images" }) do
             local group = Generator.getGroup(group_id)
             local matches = false
             for _, selector in ipairs(group.selectors) do
@@ -1291,8 +1315,9 @@ function Generator.parse(css)
         -- Once the editor-owned image settings block exists, its values are
         -- authoritative. Unset properties deliberately fall back to the
         -- centering compatibility defaults, not stale publisher declarations.
-        parameters.images = image_settings.images
-        parameters.centered_images = image_settings.centered_images
+        for _, group_id in ipairs({ "images", "centered", "flex_center", "image_containers", "centered_images" }) do
+            parameters[group_id] = image_settings[group_id]
+        end
     end
     return parameters
 end
@@ -1365,7 +1390,7 @@ function Generator.build(parameters, cleared)
         "quote_paragraphs", "bold_class", "small_text", "center_line", "image_containers",
         "chapter_banner", "ending_images", "volume_cover", "sequence_blocks",
         "footnote_reference", "footnotes_container", "footnotes_heading", "footnotes_list", "footnotes_item", "back_link",
-        "inline_bold", "inline_italic", "nested_emphasis", "blockquote", "blockquote_paragraph",
+        "flex_center", "inline_bold", "inline_italic", "nested_emphasis", "blockquote", "blockquote_paragraph",
         "blockquote_strong_paragraph", "blockquote_em_paragraph",
         "blockquote_inline_strong", "blockquote_inline_em", "centered",
         "chapter_titles", "chapter_numbers", "images", "centered_images",
@@ -1516,6 +1541,21 @@ function Generator.read(css)
     if not rebuilt then return nil, err end
     rebuilt, err = stripCenteringOverride(rebuilt)
     if not rebuilt then return nil, err end
+    -- Newly introduced selector groups remain optional when reading older v4 files.
+    for _, group in ipairs(Generator.groups) do
+        if group.optional then
+            local begin_marker = "/* BEGIN PAPA_GENERATOR_GROUP:" .. group.id .. " */"
+            if not css:find(begin_marker, 1, true) then
+                local label = "/* PAPA_GENERATOR_GROUP_LABEL:" .. group.id .. " */"
+                local first = rebuilt:find(label, 1, true)
+                local ending = rebuilt:find("/* END PAPA_GENERATOR_GROUP:" .. group.id .. " */", first or 1, true)
+                if first and ending then
+                    local after = rebuilt:find("\n\n", ending, true)
+                    if after then rebuilt = rebuilt:sub(1, first - 1) .. rebuilt:sub(after + 2) end
+                end
+            end
+        end
+    end
     local original = css:gsub("%s+$", "")
     local expected = rebuilt:gsub("%s+$", "")
     if original ~= expected then
