@@ -209,6 +209,96 @@ local function stripImageSettingsOverride(css)
     )
 end
 
+local function readImageSettingsOverride(css)
+    local first = css:find(Generator.IMAGE_SETTINGS_OVERRIDE_BEGIN, 1, true)
+    local last = css:find(Generator.IMAGE_SETTINGS_OVERRIDE_END, 1, true)
+    if not first and not last then return nil end
+    if not first or not last or last < first then return nil, "incomplete" end
+    local block = css:sub(first, last + #Generator.IMAGE_SETTINGS_OVERRIDE_END - 1)
+    local clean = block:gsub("/%*.-%*/", function(comment)
+        return comment:gsub("[^\\n]", " ")
+    end)
+    local rules = {}
+    if not cssCollectParseRules(clean, 1, #clean, rules) then
+        return nil, "invalid"
+    end
+    local result = { images = {}, centered_images = {} }
+    for _, rule in ipairs(rules) do
+        local selector_set = {}
+        for _, selector in ipairs(cssSplitSelectors(rule.selectors)) do
+            selector_set[selector] = true
+        end
+        for _, group_id in ipairs({ "images", "centered_images" }) do
+            local group = Generator.getGroup(group_id)
+            local matches = false
+            for _, selector in ipairs(group.selectors) do
+                if selector_set[selector] then
+                    matches = true
+                    break
+                end
+            end
+            if matches then
+                for declaration in rule.body:gmatch("([^;]+)") do
+                    local property, value = declaration:match("^%s*([%w%-]+)%s*:%s*(.-)%s*$")
+                    if property then
+                        property = property:lower()
+                        value = value:gsub("%s*!important%s*$", "")
+                        for _, allowed in ipairs(group.properties) do
+                            if allowed == property and value ~= "" then
+                                result[group_id][property] = value
+                                break
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return result
+end
+
+local function copyImageSettings(target, source)
+    for _, group_id in ipairs({ "images", "centered_images" }) do
+        target[group_id] = target[group_id] or {}
+        for property, value in pairs(source and source[group_id] or {}) do
+            target[group_id][property] = value
+        end
+    end
+end
+
+local function imageSettingsForSave(original_css, parsed, changes)
+    local result = { images = {}, centered_images = {} }
+    local stored = readImageSettingsOverride(original_css)
+    if stored then
+        copyImageSettings(result, stored)
+    elseif Generator.isGenerated(original_css) then
+        -- Migrate values from older generator files, whose image controls were
+        -- stored only in the ordinary selector groups.
+        copyImageSettings(result, parsed)
+    else
+        -- For arbitrary publisher CSS, keep explicit sizing/display values,
+        -- but let the compatibility defaults center images unless the user
+        -- changes a margin in the editor.
+        for _, group_id in ipairs({ "images", "centered_images" }) do
+            for property, value in pairs(parsed[group_id] or {}) do
+                if property ~= "margin-left" and property ~= "margin-right" then
+                    result[group_id][property] = value
+                end
+            end
+        end
+    end
+    for _, group_id in ipairs({ "images", "centered_images" }) do
+        for property, value in pairs(changes and changes[group_id] or {}) do
+            if value == false or value == nil or value == "" then
+                result[group_id][property] = nil
+            else
+                result[group_id][property] = value
+            end
+        end
+    end
+    return result
+end
+
 local function stripTextScopeOverride(css)
     return stripMarkedBlocks(
         css,
