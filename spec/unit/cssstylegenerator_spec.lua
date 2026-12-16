@@ -896,4 +896,88 @@ describe("Font-based CSS generator", function()
         assert.is_nil(css:find("p.strong {\n    font-style: italic", 1, true))
     end)
 
+
+    it("covers the selectors used by the Rev.107 Normal CSS template", function()
+        local generator = getGenerator()
+        local required = {
+            "h1.topic", "h1.sub-topic", "h2.topic", "h2.sub-topic", "h2.sub-topic .title",
+            "body p:first-of-type", "blockquote p", ".bold", ".small", "small",
+            ".center-line", ".center", "p.center", "div.center", "center", "div.flex-center",
+            ".p_img", ".img-container", "img", ".chapter-img", ".endvol-img", ".endbook-img",
+            ".volimg", "hr", "div.sequence", ".footnote-ref", ".footnotes",
+            'section[epub|type~="footnotes"]', ".footnotes h2", ".footnotes ol",
+            ".footnotes li", ".back-link",
+        }
+        local all_selectors = {}
+        for _, group in ipairs(generator.groups) do
+            for _, selector in ipairs(group.selectors) do
+                all_selectors[selector] = true
+            end
+        end
+        for _, selector in ipairs(required) do
+            assert.is_true(all_selectors[selector], "Missing Normal CSS selector: " .. selector)
+        end
+    end)
+
+    it("parses and round-trips Normal CSS selector groups including flex-center", function()
+        local generator = getGenerator()
+        local normal_css = table.concat({
+            "h1.topic { font-size: 1.7em; }",
+            "body p:first-of-type { text-indent: 0.5em; }",
+            "blockquote p { text-indent: 2em; margin-top: 5pt; }",
+            ".bold { font-weight: bold; }",
+            ".center-line { width: 40px; }",
+            "div.flex-center { text-align: center; text-indent: 0; }",
+            ".p_img { width: 100%; }",
+            "img { max-width: 100%; height: auto; }",
+            "div.sequence { margin: 1em 0; }",
+            ".footnote-ref { font-size: 0.7em; }",
+            ".footnotes li { margin-bottom: 0.8em; }",
+            ".back-link { white-space: nowrap; }",
+        }, "\\n")
+        local parsed = generator.parse(normal_css)
+        assert.equals("1.7em", parsed.topic_headings["font-size"])
+        assert.equals("0.5em", parsed.first_paragraph["text-indent"])
+        assert.equals("2em", parsed.quote_paragraphs["text-indent"])
+        assert.equals("bold", parsed.bold_class["font-weight"])
+        assert.equals("40px", parsed.center_line["width"])
+        assert.equals("center", parsed.flex_center["text-align"])
+        assert.equals("100%", parsed.image_containers.width)
+        assert.equals("100%", parsed.images["max-width"])
+        assert.equals("auto", parsed.images.height)
+        assert.equals("1em 0", parsed.sequence_blocks.margin)
+        assert.equals("0.7em", parsed.footnote_reference["font-size"])
+        assert.equals("0.8em", parsed.footnotes_item["margin-bottom"])
+        assert.equals("nowrap", parsed.back_link["white-space"])
+
+        local generated = assert(generator.build({
+            flex_center = { ["text-align"] = "center", ["text-indent"] = "0", width = "100%" },
+            images = { ["max-width"] = "100%", height = "auto" },
+        }))
+        assert.is_true(generated:find("PAPA_KOREADER_CENTERING_OVERRIDE_BEGIN", 1, true) ~= nil)
+        assert.is_true(generated:find("PAPA_KOREADER_IMAGE_SETTINGS_OVERRIDE_BEGIN", 1, true) ~= nil)
+        local restored = assert(generator.read(generated))
+        assert.equals("center", restored.flex_center["text-align"])
+        assert.equals("100%", restored.images["max-width"])
+        assert.equals("auto", restored.images.height)
+    end)
+
+    it("continues to read older generated stylesheets without the newly added selector groups", function()
+        local generator = getGenerator()
+        local css = assert(generator.build({ paragraph = { ["font-size"] = "1.2em" } }))
+        for _, group in ipairs(generator.groups) do
+            if group.optional then
+                local label = "/* PAPA_GENERATOR_GROUP_LABEL:" .. group.id .. " */"
+                local first = css:find(label, 1, true)
+                local ending = css:find("/* END PAPA_GENERATOR_GROUP:" .. group.id .. " */", first or 1, true)
+                if first and ending then
+                    local after = css:find("\\n\\n", ending, true)
+                    if after then css = css:sub(1, first - 1) .. css:sub(after + 2) end
+                end
+            end
+        end
+        local restored = assert(generator.read(css))
+        assert.equals("1.2em !important", restored.paragraph["font-size"])
+    end)
+
 end)
