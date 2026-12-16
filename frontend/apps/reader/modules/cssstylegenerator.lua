@@ -36,6 +36,16 @@ Generator.textScopeOverride = table.concat({
     "    color: inherit !important;",
     "}",
     "",
+    -- A bracket span nested in p.em/p.strong must follow the paragraph's
+    -- typography, not the shared Quotes/Bracketing font-size setting.
+    "p.strong span.bracket-text, p.em span.bracket-text,",
+    "p.strong span.bracket-text *, p.em span.bracket-text * {",
+    "    font-family: inherit !important;",
+    "    font-size: inherit !important;",
+    "    line-height: inherit !important;",
+    "    color: inherit !important;",
+    "}",
+    "",
     "blockquote em, blockquote i,",
     ".blockquote em, .blockquote i,",
     ".quote em, .quote i,",
@@ -1318,6 +1328,9 @@ local function cssScanRules(css, first, last, rules)
             elseif char == quote then
                 quote = nil
             end
+            -- Advance on every character inside quoted selector/prelude text.
+            -- Without this increment, quoted attribute selectors trap the scan.
+            i = i + 1
         elseif next_two == "/*" then
             local comment_end = css:find("*/", i + 2, true)
             if not comment_end then return nil, "Unterminated CSS comment." end
