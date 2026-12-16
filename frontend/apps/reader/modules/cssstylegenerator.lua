@@ -200,6 +200,15 @@ local function stripCenteringOverride(css)
     )
 end
 
+local function stripImageSettingsOverride(css)
+    return stripMarkedBlocks(
+        css,
+        Generator.IMAGE_SETTINGS_OVERRIDE_BEGIN,
+        Generator.IMAGE_SETTINGS_OVERRIDE_END,
+        _("The stylesheet contains an incomplete image settings block.")
+    )
+end
+
 local function stripTextScopeOverride(css)
     return stripMarkedBlocks(
         css,
@@ -214,9 +223,12 @@ local function appendCenteringOverride(css, include_text_scope, parameters)
     if not clean then return nil, err end
     clean, err = stripTextScopeOverride(clean)
     if not clean then return nil, err end
+    clean, err = stripImageSettingsOverride(clean)
+    if not clean then return nil, err end
     clean = clean:gsub("%s+$", "")
     if clean ~= "" then clean = clean .. "\n\n" end
-    clean = clean .. buildCenteringOverride(parameters) .. "\n"
+    clean = clean .. Generator.centeringOverride .. "\n\n"
+    clean = clean .. buildImageSettingsOverride(parameters) .. "\n"
     -- Add inheritance protection only when an editor typography scope is set.
     if include_text_scope then
         clean = clean .. "\n" .. Generator.textScopeOverride .. "\n"
