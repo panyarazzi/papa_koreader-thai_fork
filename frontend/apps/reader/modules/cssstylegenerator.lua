@@ -1075,9 +1075,7 @@ function Generator.parse(css)
     -- the values the user selected in the Images/Centered Images groups.
     local without_centering_override = stripCenteringOverride(css)
     if not without_centering_override then return parameters end
-    local without_image_settings = stripImageSettingsOverride(without_centering_override)
-    if not without_image_settings then return parameters end
-    css = without_image_settings
+    css = without_centering_override
 
     local clean = css:gsub("/%*.-%*/", function(comment)
         return comment:gsub("[^\n]", " ")
@@ -1648,6 +1646,7 @@ function Generator.applyChanges(original_css, changes, on_stage)
         end
     end
     stage("entered", "bytes=" .. tostring(type(original_css) == "string" and #original_css or -1))
+    local source_css = original_css
     if type(original_css) ~= "string" then
         return nil, _("The original stylesheet is not readable.")
     end
@@ -1676,7 +1675,7 @@ function Generator.applyChanges(original_css, changes, on_stage)
     if type(changes) ~= "table" then
         local parsed = Generator.parse(original_css)
         local keep_text_scope = hasTextScopeParameters(parsed)
-        local image_settings = imageSettingsForSave(original_css, parsed, nil)
+        local image_settings = imageSettingsForSave(source_css, parsed, nil)
         local css, append_err = appendCenteringOverride(original_css, keep_text_scope, image_settings)
         if not css then return nil, append_err end
         stage("append-quote-layout-begin")
@@ -1715,7 +1714,7 @@ function Generator.applyChanges(original_css, changes, on_stage)
     if not has_changes then
         local parsed = Generator.parse(original_css)
         local keep_text_scope = hasTextScopeParameters(parsed) or hasQuoteChanges(changes)
-        local image_settings = imageSettingsForSave(original_css, parsed, changes)
+        local image_settings = imageSettingsForSave(source_css, parsed, changes)
         local css, append_err = appendCenteringOverride(original_css, keep_text_scope, image_settings)
         if not css then return nil, append_err end
         css, append_err = appendBlockquoteLayoutOverride(css, parsed)
