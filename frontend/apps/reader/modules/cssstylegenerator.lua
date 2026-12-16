@@ -1589,7 +1589,7 @@ function Generator.applyChanges(original_css, changes, on_stage)
     if not has_changes then
         local parsed = Generator.parse(original_css)
         local keep_text_scope = hasTextScopeParameters(parsed) or hasQuoteChanges(changes)
-        local css, append_err = appendCenteringOverride(original_css, keep_text_scope)
+        local css, append_err = appendCenteringOverride(original_css, keep_text_scope, parsed)
         if not css then return nil, append_err end
         css, append_err = appendBlockquoteLayoutOverride(css, parsed)
         if not css then return nil, append_err end
