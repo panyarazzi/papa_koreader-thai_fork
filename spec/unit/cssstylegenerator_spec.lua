@@ -871,6 +871,17 @@ describe("Font-based CSS generator", function()
         assert.is_true(updated:find("font-size: 1em !important;", 1, true) ~= nil)
     end)
 
+    it("matches rule braces after quoted font-family values when editing bold styles", function()
+        local generator = getGenerator()
+        local original = 'strong { font-family: "FC Hype [Non-commercial use]"; font-weight: 400; }'
+        local updated, edit_err = generator.applyChanges(original, {
+            inline_strong = { ["font-weight"] = "700" },
+        })
+        assert.is_nil(edit_err)
+        assert.is_true(updated:find('font-family: "FC Hype [Non-commercial use]";', 1, true) ~= nil)
+        assert.is_true(updated:find("font-weight: 700 !important;", 1, true) ~= nil)
+    end)
+
     it("keeps bracket text nested in p.em at the special paragraph's font size", function()
         local generator = getGenerator()
         local css = assert(generator.build({
