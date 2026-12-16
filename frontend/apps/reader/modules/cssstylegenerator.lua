@@ -48,8 +48,9 @@ Generator.textScopeOverride = table.concat({
     "",
     -- Bracketing inside p.em must inherit the paragraph's italic state.
     -- Keep this scoped to p.em so p.strong remains unaffected.
-    "p.em span.bracket-text, p.em span.bracket-text * {",
-    "    font-style: inherit !important;",
+    -- p.em is an italic paragraph; set the state on the parent so all descendants inherit it.
+    "p.em {",
+    "    font-style: italic !important;",
     "}",
     "",
     "blockquote em, blockquote i,",
@@ -1074,7 +1075,9 @@ function Generator.parse(css)
     -- the values the user selected in the Images/Centered Images groups.
     local without_centering_override = stripCenteringOverride(css)
     if not without_centering_override then return parameters end
-    css = without_centering_override
+    local without_image_settings = stripImageSettingsOverride(without_centering_override)
+    if not without_image_settings then return parameters end
+    css = without_image_settings
 
     local clean = css:gsub("/%*.-%*/", function(comment)
         return comment:gsub("[^\n]", " ")
@@ -1656,6 +1659,10 @@ function Generator.applyChanges(original_css, changes, on_stage)
     clean_css, clean_err = stripTextScopeOverride(clean_css)
     stage("strip-text-scope-end")
     if not clean_css then return nil, clean_err end
+    stage("strip-image-settings-begin")
+    clean_css, clean_err = stripImageSettingsOverride(clean_css)
+    stage("strip-image-settings-end")
+    if not clean_css then return nil, clean_err end
     stage("strip-quote-layout-begin")
     clean_css, clean_err = stripMarkedBlocks(
         clean_css,
@@ -1669,7 +1676,8 @@ function Generator.applyChanges(original_css, changes, on_stage)
     if type(changes) ~= "table" then
         local parsed = Generator.parse(original_css)
         local keep_text_scope = hasTextScopeParameters(parsed)
-        local css, append_err = appendCenteringOverride(original_css, keep_text_scope, parsed)
+        local image_settings = imageSettingsForSave(original_css, parsed, nil)
+        local css, append_err = appendCenteringOverride(original_css, keep_text_scope, image_settings)
         if not css then return nil, append_err end
         stage("append-quote-layout-begin")
     css, append_err = appendBlockquoteLayoutOverride(css, parsed)
