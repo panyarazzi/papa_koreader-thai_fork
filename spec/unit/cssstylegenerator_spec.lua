@@ -745,6 +745,33 @@ describe("Font-based CSS generator", function()
         assert.is_nil(image_rule:find("margin-left:", 1, true))
         assert.is_nil(image_rule:find("margin-right:", 1, true))
 
+        -- A second edit must start from the saved values, then persist the
+        -- new values again. This catches regressions where reopening Edit
+        -- silently restores the original/default values.
+        local second_edit = assert(generator.applyChanges(edited, {
+            centered_images = {
+                ["display"] = "inline-block",
+                ["max-width"] = "60%",
+                ["height"] = "35%",
+                ["margin-left"] = "3em",
+                ["margin-right"] = "4em",
+            },
+        }))
+        local reopened_again = generator.parse(second_edit)
+        assert.equals("inline-block", reopened_again.centered_images["display"])
+        assert.equals("60%", reopened_again.centered_images["max-width"])
+        assert.equals("35%", reopened_again.centered_images["height"])
+        assert.equals("3em", reopened_again.centered_images["margin-left"])
+        assert.equals("4em", reopened_again.centered_images["margin-right"])
+
+        local defaults = assert(generator.build({}))
+        local default_start = defaults:find(generator.CENTERING_OVERRIDE_BEGIN, 1, true)
+        local default_end = defaults:find(generator.CENTERING_OVERRIDE_END, default_start, true)
+        local default_block = defaults:sub(default_start, default_end)
+        assert.is_true(default_block:find("display: block !important;", 1, true) ~= nil)
+        assert.is_true(default_block:find("margin-left: auto !important;", 1, true) ~= nil)
+        assert.is_true(default_block:find("margin-right: auto !important;", 1, true) ~= nil)
+
         local _, marker_count = edited:gsub("PAPA_KOREADER_CENTERING_OVERRIDE_BEGIN", "")
         assert.equals(1, marker_count)
     end)
