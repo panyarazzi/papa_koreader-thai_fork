@@ -705,6 +705,42 @@ describe("Font-based CSS generator", function()
         assert.equals(1, marker_count)
     end)
 
+    it("persists image display and sizing values without compatibility overrides masking them", function()
+        local generator = getGenerator()
+        local original = ".chapter-banner img { display: block; max-width: 85%; height: auto; margin-left: auto; margin-right: auto; }"
+        local edited, edit_err = generator.applyChanges(original, {
+            centered_images = {
+                ["display"] = "inline",
+                ["max-width"] = "70%",
+                ["height"] = "40%",
+                ["margin-left"] = "1em",
+                ["margin-right"] = "2em",
+            },
+        })
+        assert.is_nil(edit_err)
+
+        -- Reopening Edit must recover the selected values, not the generated
+        -- compatibility block that is appended to the stylesheet.
+        local reopened = generator.parse(edited)
+        assert.equals("inline", reopened.centered_images["display"])
+        assert.equals("70%", reopened.centered_images["max-width"])
+        assert.equals("40%", reopened.centered_images["height"])
+        assert.equals("1em", reopened.centered_images["margin-left"])
+        assert.equals("2em", reopened.centered_images["margin-right"])
+
+        -- Compatibility CSS must not force the properties owned by the editor.
+        local override = edited:match(generator.CENTERING_OVERRIDE_BEGIN .. "(.-)" .. generator.CENTERING_OVERRIDE_END)
+        assert.is_not_nil(override)
+        assert.is_nil(override:find("display: block !important;", 1, true))
+        assert.is_nil(override:find("max-width: 85% !important;", 1, true))
+        assert.is_nil(override:find("height: auto !important;", 1, true))
+        assert.is_nil(override:find("margin-left: auto !important;", 1, true))
+        assert.is_nil(override:find("margin-right: auto !important;", 1, true))
+
+        local _, marker_count = edited:gsub("PAPA_KOREADER_CENTERING_OVERRIDE_BEGIN", "")
+        assert.equals(1, marker_count)
+    end)
+
 
     it("applies the clean Block Quotes layout and first-line indentation template", function()
         local generator = getGenerator()
