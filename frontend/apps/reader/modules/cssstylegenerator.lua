@@ -412,30 +412,18 @@ Generator.groups = {
         id = "strong_em_paragraphs",
         title = _("Bold / Italic Paragraphs"),
         selectors = { "p.strong", "p.em" },
-        properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "padding-left", "padding-right", "text-align" },
+        properties = { "font-family", "font-weight", "font-size", "line-height", "text-indent", "margin-top", "margin-bottom", "padding-left", "padding-right", "text-align" },
     },
     {
-        id = "inline_strong",
-        title = _("Bold Text (strong)"),
-        selectors = { "strong" },
+        id = "inline_bold",
+        title = _("Bold Text (strong / b)"),
+        selectors = { "strong", "b" },
         properties = { "font-family", "font-weight", "font-size", "line-height" },
     },
     {
-        id = "inline_b",
-        title = _("Bold Tag (b)"),
-        selectors = { "b" },
-        properties = { "font-family", "font-weight", "font-size", "line-height" },
-    },
-    {
-        id = "inline_em",
-        title = _("Italic Text (em)"),
-        selectors = { "em" },
-        properties = { "font-family", "font-weight", "font-size", "line-height" },
-    },
-    {
-        id = "inline_i",
-        title = _("Italic Tag (i)"),
-        selectors = { "i" },
+        id = "inline_italic",
+        title = _("Italic Text (em / i)"),
+        selectors = { "em", "i" },
         properties = { "font-family", "font-weight", "font-size", "line-height" },
     },
     {
@@ -1267,7 +1255,7 @@ function Generator.build(parameters, cleared)
     local build_groups = {}
     local build_order = {
         "strong_em_paragraphs", "body", "headings", "paragraph",
-        "inline_strong", "inline_b", "inline_em", "inline_i", "nested_emphasis", "blockquote", "blockquote_paragraph",
+        "inline_bold", "inline_italic", "nested_emphasis", "blockquote", "blockquote_paragraph",
         "blockquote_strong_paragraph", "blockquote_em_paragraph",
         "blockquote_inline_strong", "blockquote_inline_em", "centered",
         "chapter_titles", "chapter_numbers", "images", "centered_images",
@@ -1313,7 +1301,7 @@ function Generator.build(parameters, cleared)
         end
         do
             lines[#lines + 1] = "/* PAPA_GENERATOR_GROUP_LABEL:" .. group.id .. " */"
-            if group.id == "inline_em" or group.id == "inline_i" or group.id == "blockquote_inline_em" then
+            if group.id == "inline_italic" or group.id == "blockquote_inline_em" then
                 lines[#lines + 1] = "/* Preserve original EPUB italic styling. Do not force font-style. */"
             end
             lines[#lines + 1] = "/* BEGIN PAPA_GENERATOR_GROUP:" .. group.id .. " */"
