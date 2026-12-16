@@ -107,31 +107,14 @@ Generator.centeringOverride = table.concat({
     "p.em span.bracket-text, p.em span.bracket-text * {",
     "    font-style: inherit !important;",
     "}",
-    "",
-    "/* Default image sizing and centering. Explicit editor values follow this block. */",
-    "img, svg, image {",
-    "    display: block !important;",
-    "    max-width: 85% !important;",
-    "    height: auto !important;",
-    "    margin-left: auto !important;",
-    "    margin-right: auto !important;",
-    "    float: none !important;",
-    "    width: auto !important;",
+    "p.em, p.em > *, p.em span.bracket-text, p.em span.bracket-text * {",
+    "    font-style: italic !important;",
     "}",
     "",
-    "/* Explicit chapter-banner and separator image fallbacks. */",
-    ".img-container img, .img_container img,",
-    ".image-container img, .image_container img,",
-    ".image img, .illustration img, figure img,",
-    ".cover img, .banner img,",
-    ".chapter-banner img, .chapter_banner img,",
-    ".chapter-image img, .chapter_image img,",
-    ".separator img, .divider img,",
-    ".chapter-separator img, .chapter_separator img,",
-    ".scene-break img, .scene_break img,",
-    ".center img, p.center img, div.center img, center img,",
-    'img.chapter-img, img[align="center"] {',
+    "/* Global horizontal centering for every content image. KOReader retains vertical image handling. */",
+    "img {",
     "    display: block !important;",
+    "    max-width: 85% !important;",
     "    margin-left: auto !important;",
     "    margin-right: auto !important;",
     "    float: none !important;",
@@ -151,7 +134,7 @@ Generator.centeringOverride = table.concat({
 -- cascade position and is replaced, never accumulated, on every save.
 local function buildImageSettingsOverride(parameters)
     local lines = { Generator.IMAGE_SETTINGS_OVERRIDE_BEGIN }
-    for _, group_id in ipairs({ "images", "centered_images" }) do
+    for _, group_id in ipairs({ "images" }) do
         local group = Generator.getGroup(group_id)
         local values = parameters and parameters[group_id] or {}
         local declarations = {}
@@ -529,14 +512,15 @@ Generator.groups = {
     },
     {
         id = "images",
-        title = _("Images and Illustrations"),
-        selectors = { "img", "svg" },
-        properties = { "display", "max-width", "height", "margin-left", "margin-right" },
+        title = _("Images — Maximum Width"),
+        selectors = { "img" },
+        properties = { "max-width" },
     },
     {
         id = "centered_images",
-        title = _("Centered Images and Chapter Banners"),
-        selectors = { ".center img", "p.center img", "div.center img", "center img", ".chapter-banner img", ".chapter_banner img", ".chapter-image img", ".chapter_image img", ".banner img" },
+        title = _("Legacy Centered Images Settings"),
+        hidden = true, -- legacy parser only; global img centering is now fixed
+        selectors = { ".center img", "p.center img", "div.center img", "center img", ".chapter-banner img", ".chapter_banner img", ".chapter-image img", ".chapter_image img", ".banner img", "img.chapter-img" },
         properties = { "display", "max-width", "height", "margin-left", "margin-right" },
     },
     {
@@ -997,11 +981,15 @@ local function readImageSettingsOverride(css)
 end
 
 local function copyImageSettings(target, source)
-    for _, group_id in ipairs({ "images", "centered_images" }) do
-        target[group_id] = target[group_id] or {}
-        for property, value in pairs(source and source[group_id] or {}) do
-            target[group_id][property] = value
-        end
+    target.images = target.images or {}
+    -- Preserve the old maximum-width value, but stop carrying legacy vertical,
+    -- display and margin controls into the new global horizontal-centering model.
+    local legacy_width = source and source.centered_images and source.centered_images["max-width"]
+    local global_width = source and source.images and source.images["max-width"]
+    if global_width and global_width ~= "" then
+        target.images["max-width"] = global_width
+    elseif legacy_width and legacy_width ~= "" then
+        target.images["max-width"] = legacy_width
     end
 end
 
@@ -1019,20 +1007,17 @@ local function imageSettingsForSave(original_css, parsed, changes)
         -- but let the compatibility defaults center images unless the user
         -- changes a margin in the editor.
         for _, group_id in ipairs({ "images", "centered_images" }) do
-            for property, value in pairs(parsed[group_id] or {}) do
-                if property ~= "margin-left" and property ~= "margin-right" then
-                    result[group_id][property] = value
-                end
+            local value = parsed[group_id] and parsed[group_id]["max-width"]
+            if value and value ~= "" and result.images["max-width"] == nil then
+                result.images["max-width"] = value
             end
         end
     end
-    for _, group_id in ipairs({ "images", "centered_images" }) do
-        for property, value in pairs(changes and changes[group_id] or {}) do
-            if value == false or value == nil or value == "" then
-                result[group_id][property] = nil
-            else
-                result[group_id][property] = value
-            end
+    for property, value in pairs(changes and changes.images or {}) do
+        if value == false or value == nil or value == "" then
+            result.images[property] = nil
+        else
+            result.images[property] = value
         end
     end
     return result
