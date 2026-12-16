@@ -717,16 +717,8 @@ You can enable individual tweaks on this book with a tap, or view more details a
     -- Re-scan user CSS whenever this submenu is opened. The CSS Editor can
     -- create files after ReaderStyleTweak:init(), so the initial menu table
     -- may otherwise remain stale until the Reader is restarted.
-    self.user_tweaks_menu_item.sub_item_table_func = function()
-        -- Never let a filesystem/index refresh crash the Reader menu.
-        local ok, err = pcall(function()
-            self:refreshUserStyleTweaks()
-        end)
-        if not ok then
-            StyleDiagnostics.log("user-style-menu-refresh-failed", tostring(err))
-        end
-        return self.user_tweaks_sub_item_table
-    end
+    -- The menu widget reads sub_item_table directly; it does not support
+    -- sub_item_table_func. Refresh the backing table after a successful save.
 
     -- Font-based generator for creating and editing user Style Tweaks.
     table.insert(self.tweaks_table, {
@@ -887,9 +879,9 @@ function ReaderStyleTweak:refreshUserStyleTweaks()
         local id = entry.title:match("([^/]+)$")
         if not known[id] then
                 local item = {
-                    title = id:gsub("%.css$", ""):gsub("_", " "),
+                    title = id:sub(-4):lower() == ".css" and id:sub(1, -5):gsub("_", " ") or id:gsub("_", " "),
                     id = id,
-                    description = T(_("User style tweak at %1"), BD.filepath(entry.path)),
+                    description = _("User style tweak") .. ": " .. entry.path,
                     priority = 10,
                     css_path = entry.path,
                 }
