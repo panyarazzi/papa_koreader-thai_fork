@@ -766,8 +766,6 @@ describe("Font-based CSS generator", function()
         assert.is_true(css:find("i {", 1, true) ~= nil)
     end)
 
-e
-
     it("scans quoted attribute selectors without stalling when editing", function()
         local generator = getGenerator()
         local original = 'p[data-note="quoted text"] { color: red; }'
