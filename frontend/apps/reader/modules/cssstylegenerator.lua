@@ -1200,6 +1200,16 @@ function Generator.parse(css)
                 or (parameters.quotes and parameters.quotes[property])
         end
     end
+    local image_settings, image_settings_error = readImageSettingsOverride(css)
+    if image_settings_error then
+        return parameters
+    elseif image_settings then
+        -- Once the editor-owned image settings block exists, its values are
+        -- authoritative. Unset properties deliberately fall back to the
+        -- centering compatibility defaults, not stale publisher declarations.
+        parameters.images = image_settings.images
+        parameters.centered_images = image_settings.centered_images
+    end
     return parameters
 end
 
@@ -1697,7 +1707,8 @@ function Generator.applyChanges(original_css, changes, on_stage)
     if not has_changes then
         local parsed = Generator.parse(original_css)
         local keep_text_scope = hasTextScopeParameters(parsed) or hasQuoteChanges(changes)
-        local css, append_err = appendCenteringOverride(original_css, keep_text_scope, parsed)
+        local image_settings = imageSettingsForSave(original_css, parsed, changes)
+        local css, append_err = appendCenteringOverride(original_css, keep_text_scope, image_settings)
         if not css then return nil, append_err end
         css, append_err = appendBlockquoteLayoutOverride(css, parsed)
         if not css then return nil, append_err end
@@ -1874,8 +1885,9 @@ function Generator.applyChanges(original_css, changes, on_stage)
     local parsed = Generator.parse(result)
     stage("parse-patched-end")
     local keep_text_scope = hasTextScopeParameters(parsed) or hasQuoteChanges(changes)
+    local image_settings = imageSettingsForSave(original_css, parsed, changes)
     stage("append-centering-begin")
-    local css, append_err = appendCenteringOverride(result, keep_text_scope, parsed)
+    local css, append_err = appendCenteringOverride(result, keep_text_scope, image_settings)
     stage("append-centering-end")
     if not css then return nil, append_err end
     css, append_err = appendBlockquoteLayoutOverride(css, parsed)
