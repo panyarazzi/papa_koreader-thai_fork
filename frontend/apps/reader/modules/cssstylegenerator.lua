@@ -101,6 +101,16 @@ Generator.centeringOverride = table.concat({
     "    text-indent: 0 !important;",
     "}",
     "",
+    "/* Keep the Normal template's compact chapter center line centered. */",
+    ".center-line {",
+    "    display: block !important;",
+    "    box-sizing: border-box !important;",
+    "    width: 40px !important;",
+    "    margin: 2em auto !important;",
+    "    text-align: center !important;",
+    "    text-indent: 0 !important;",
+    "}",
+    "",
     "/* p.em is a semantic italic paragraph; descendants inherit this state. */",
     "p.em {",
     "    font-style: italic !important;",
@@ -135,7 +145,7 @@ Generator.centeringOverride = table.concat({
 -- cascade position and is replaced, never accumulated, on every save.
 local function buildImageSettingsOverride(parameters)
     local lines = { Generator.IMAGE_SETTINGS_OVERRIDE_BEGIN }
-    for _, group_id in ipairs({ "images", "centered", "flex_center", "image_containers" }) do
+    for _, group_id in ipairs({ "images", "centered", "flex_center", "center_line", "image_containers" }) do
         local group = Generator.getGroup(group_id)
         local values = parameters and parameters[group_id] or {}
         local declarations = {}
@@ -1064,13 +1074,13 @@ local function readImageSettingsOverride(css)
     if not cssCollectParseRules(clean, 1, #clean, rules) then
         return nil, "invalid"
     end
-    local result = { images = {}, centered = {}, flex_center = {}, image_containers = {}, centered_images = {} }
+    local result = { images = {}, centered = {}, flex_center = {}, center_line = {}, image_containers = {}, centered_images = {} }
     for _, rule in ipairs(rules) do
         local selector_set = {}
         for _, selector in ipairs(cssSplitSelectors(rule.selectors)) do
             selector_set[selector] = true
         end
-        for _, group_id in ipairs({ "images", "centered", "flex_center", "image_containers", "centered_images" }) do
+        for _, group_id in ipairs({ "images", "centered", "flex_center", "center_line", "image_containers", "centered_images" }) do
             local group = Generator.getGroup(group_id)
             local matches = false
             for _, selector in ipairs(group.selectors) do
@@ -1315,7 +1325,7 @@ function Generator.parse(css)
         -- Once the editor-owned image settings block exists, its values are
         -- authoritative. Unset properties deliberately fall back to the
         -- centering compatibility defaults, not stale publisher declarations.
-        for _, group_id in ipairs({ "images", "centered", "flex_center", "image_containers", "centered_images" }) do
+        for _, group_id in ipairs({ "images", "centered", "flex_center", "center_line", "image_containers", "centered_images" }) do
             parameters[group_id] = image_settings[group_id]
         end
     end
