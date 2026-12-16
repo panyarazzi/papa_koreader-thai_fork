@@ -48,11 +48,6 @@ Generator.textScopeOverride = table.concat({
     "",
     -- Bracketing inside p.em must inherit the paragraph's italic state.
     -- Keep this scoped to p.em so p.strong remains unaffected.
-    -- p.em is an italic paragraph; set the state on the parent so all descendants inherit it.
-    "p.em {",
-    "    font-style: italic !important;",
-    "}",
-    "",
     "blockquote em, blockquote i,",
     ".blockquote em, .blockquote i,",
     ".quote em, .quote i,",
@@ -103,6 +98,11 @@ Generator.centeringOverride = table.concat({
     "    text-align: center !important;",
     "    text-align-last: center !important;",
     "    text-indent: 0 !important;",
+    "}",
+    "",
+    "/* p.em is a semantic italic paragraph; descendants inherit this state. */",
+    "p.em {",
+    "    font-style: italic !important;",
     "}",
     "",
     "/* Default image sizing and centering. Explicit editor values follow this block. */",
