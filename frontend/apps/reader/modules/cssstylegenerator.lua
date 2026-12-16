@@ -1460,14 +1460,25 @@ local function cssFormatEditedValue(group, property, value, original_value)
     return formatted
 end
 
-function Generator.applyChanges(original_css, changes)
+function Generator.applyChanges(original_css, changes, on_stage)
+    local function stage(name, detail)
+        if type(on_stage) == "function" then
+            pcall(on_stage, name, detail)
+        end
+    end
+    stage("entered", "bytes=" .. tostring(type(original_css) == "string" and #original_css or -1))
     if type(original_css) ~= "string" then
         return nil, _("The original stylesheet is not readable.")
     end
+    stage("strip-centering-begin")
     local clean_css, clean_err = stripCenteringOverride(original_css)
+    stage("strip-centering-end")
     if not clean_css then return nil, clean_err end
+    stage("strip-text-scope-begin")
     clean_css, clean_err = stripTextScopeOverride(clean_css)
+    stage("strip-text-scope-end")
     if not clean_css then return nil, clean_err end
+    stage("strip-quote-layout-begin")
     clean_css, clean_err = stripMarkedBlocks(
         clean_css,
         Generator.BLOCKQUOTE_LAYOUT_OVERRIDE_BEGIN,
@@ -1475,21 +1486,28 @@ function Generator.applyChanges(original_css, changes)
         _("The stylesheet contains an incomplete Block Quotes layout block.")
     )
     if not clean_css then return nil, clean_err end
+    stage("strip-quote-layout-end", "bytes=" .. tostring(#clean_css))
     original_css = clean_css
     if type(changes) ~= "table" then
         local parsed = Generator.parse(original_css)
         local keep_text_scope = hasTextScopeParameters(parsed)
         local css, append_err = appendCenteringOverride(original_css, keep_text_scope)
         if not css then return nil, append_err end
-        css, append_err = appendBlockquoteLayoutOverride(css, parsed)
+        stage("append-quote-layout-begin")
+    css, append_err = appendBlockquoteLayoutOverride(css, parsed)
+    stage("append-quote-layout-end")
         if not css then return nil, append_err end
-        css, append_err = appendParagraphAfterBlockquoteSpacing(css, parsed.paragraph and parsed.paragraph["margin-top"])
+        stage("append-paragraph-spacing-begin")
+    css, append_err = appendParagraphAfterBlockquoteSpacing(css, parsed.paragraph and parsed.paragraph["margin-top"])
+    stage("append-paragraph-spacing-end")
         if not css then return nil, append_err end
         return finalizeQuoteBackground(css, nil, false, parsed)
     end
 
     local rules = {}
+    stage("scan-rules-begin", "bytes=" .. tostring(#original_css))
     local scanned, scan_err = cssScanRules(original_css, 1, #original_css, rules)
+    stage("scan-rules-end", "ok=" .. tostring(scanned) .. "; rules=" .. tostring(#rules))
     if not scanned then
         return nil, _(scan_err or "Could not safely scan the original CSS.")
     end
@@ -1527,6 +1545,7 @@ function Generator.applyChanges(original_css, changes)
 
     for group_index, group in ipairs(Generator.groups) do
         local group_changes = changes[group.id]
+        if group_changes then stage("group-begin", group.id) end
         if group_changes then
             local selected_properties = {}
             for selected_property_index, property in ipairs(group.properties) do
@@ -1664,8 +1683,10 @@ function Generator.applyChanges(original_css, changes)
                 end
             end
         end
+        if group_changes then stage("group-end", group.id) end
     end
 
+    stage("patches-ready", "patches=" .. tostring(#patches) .. "; appended=" .. tostring(#appended))
     table.sort(patches, function(a, b)
         if a.start_pos == b.start_pos then return a.end_pos > b.end_pos end
         return a.start_pos > b.start_pos
@@ -1681,9 +1702,13 @@ function Generator.applyChanges(original_css, changes)
     -- Parse the patched source once. All compatibility overrides below are
     -- derived from this same parameter snapshot, avoiding repeated full scans
     -- of the stylesheet on the UI thread.
+    stage("parse-patched-begin", "bytes=" .. tostring(#result))
     local parsed = Generator.parse(result)
+    stage("parse-patched-end")
     local keep_text_scope = hasTextScopeParameters(parsed) or hasQuoteChanges(changes)
+    stage("append-centering-begin")
     local css, append_err = appendCenteringOverride(result, keep_text_scope)
+    stage("append-centering-end")
     if not css then return nil, append_err end
     css, append_err = appendBlockquoteLayoutOverride(css, parsed)
     if not css then return nil, append_err end
