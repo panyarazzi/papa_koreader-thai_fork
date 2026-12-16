@@ -171,8 +171,6 @@ Generator.centeringOverride = buildCenteringOverride()
 
 -- Remove every complete block owned by this generator. Older saves may
 -- already contain repeated copies; normalize those copies without touching
--- user-authored CSS outside the explicit marker boundaries. Older saves may
--- already contain repeated copies; normalize those copies without touching
 -- user-authored CSS outside the explicit marker boundaries.
 local function stripMarkedBlocks(css, begin_marker, end_marker, error_message)
     while true do
