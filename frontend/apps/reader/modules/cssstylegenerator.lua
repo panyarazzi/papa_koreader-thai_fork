@@ -102,14 +102,12 @@ Generator.centeringOverride = table.concat({
     "}",
     "",
     "/* Center images regardless of the EPUB's wrapper/class naming. */",
+    -- Image sizing and positioning belong to the Images and Centered Images
+    -- editor groups. Do not impose !important values here: they would mask
+    -- the user's Display, Maximum width, Height and margin controls.
     "img, svg, image {",
-    "    display: block !important;",
     "    float: none !important;",
-    "    max-width: 85% !important;",
     "    width: auto !important;",
-    "    height: auto !important;",
-    "    margin-left: auto !important;",
-    "    margin-right: auto !important;",
     "}",
     "",
     "/* Explicit chapter-banner and separator image fallbacks. */",
@@ -124,10 +122,7 @@ Generator.centeringOverride = table.concat({
     ".scene-break img, .scene_break img,",
     ".center img, p.center img, div.center img, center img,",
     'img.chapter-img, img[align="center"] {',
-    "    display: block !important;",
     "    float: none !important;",
-    "    margin-left: auto !important;",
-    "    margin-right: auto !important;",
     "}",
     "",
     "/* Keep inline separator glyphs centered inside their wrapper. */",
@@ -930,6 +925,13 @@ function Generator.parse(css)
         parameters[group.id] = {}
     end
     if type(css) ~= "string" then return parameters end
+
+    -- Compatibility CSS is generated output, not an editor setting. Strip it
+    -- before parsing so its trailing !important declarations cannot replace
+    -- the values the user selected in the Images/Centered Images groups.
+    local without_centering_override = stripCenteringOverride(css)
+    if not without_centering_override then return parameters end
+    css = without_centering_override
 
     local clean = css:gsub("/%*.-%*/", function(comment)
         return comment:gsub("[^\n]", " ")
