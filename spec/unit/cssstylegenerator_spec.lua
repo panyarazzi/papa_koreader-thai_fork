@@ -494,6 +494,8 @@ describe("Font-based CSS generator", function()
                 ["font-weight"] = "400",
                 ["font-size"] = "1.2em",
                 ["line-height"] = "1.6",
+            },
+            blockquote_appearance = {
                 ["background-color"] = "#eeeeee",
                 ["padding"] = "0.5em",
                 ["box-shadow"] = "2px 2px 8px #ccc",
@@ -605,8 +607,6 @@ describe("Font-based CSS generator", function()
             quotes = {
                 ["font-family"] = "Sarabun",
                 ["font-size"] = "1.25em",
-                ["background-color"] = "#eeeeee",
-                ["box-shadow"] = "2px 2px 8px #ccc",
                 ["font-weight"] = false,
                 ["line-height"] = false,
                 ["text-indent"] = false,
@@ -625,12 +625,9 @@ describe("Font-based CSS generator", function()
         }))
         assert.is_true(edited:find('font-family: "Sarabun" !important;', 1, true) ~= nil)
         assert.is_true(edited:find("font-size: 1.25em !important;", 1, true) ~= nil)
-        assert.is_true(edited:find("background-color: #eeeeee !important;", 1, true) ~= nil)
         assert.is_true(edited:find("span.bracket-text", 1, true) ~= nil)
-        assert.is_true(edited:find("box-shadow: 2px 2px 8px #ccc !important;", 1, true) ~= nil)
         assert.is_nil(edited:find("font-family: Old Bracket;", 1, true))
         assert.is_nil(edited:find("font-size: 0.8em;", 1, true))
-        assert.is_nil(edited:find("background-color: #dddddd;", 1, true))
     end)
 
     it("keeps Block Quotes layout controls separate from shared Bracketing typography", function()
