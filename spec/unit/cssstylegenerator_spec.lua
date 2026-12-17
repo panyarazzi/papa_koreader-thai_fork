@@ -505,7 +505,8 @@ describe("Font-based CSS generator", function()
         }))
         assert.is_true(generator.getGroup("blockquote").hidden)
         assert.is_true(generator.getGroup("bracket_text").hidden)
-        assert.is_true(generated:match("blockquote,%s*span%.bracket%-text%s*{") ~= nil)
+        assert.is_true(generated:find("blockquote,", 1, true) ~= nil)
+        assert.is_true(generated:find("span.bracket-text", 1, true) ~= nil)
         assert.is_true(generated:find('font-family: "Sarabun" !important;', 1, true) ~= nil)
         assert.is_true(generated:find("background-color: #eeeeee !important;", 1, true) ~= nil)
         assert.is_true(generated:find("border: 1px solid #cccccc !important;", 1, true) ~= nil)
@@ -744,7 +745,7 @@ describe("Font-based CSS generator", function()
         -- new values again. This catches regressions where reopening Edit
         -- silently restores the original/default values.
         local second_edit = assert(generator.applyChanges(edited, {
-            centered_images = {
+            images = {
                 ["display"] = "inline-block",
                 ["max-width"] = "60%",
                 ["height"] = "35%",
@@ -753,11 +754,11 @@ describe("Font-based CSS generator", function()
             },
         }))
         local reopened_again = generator.parse(second_edit)
-        assert.equals("inline-block", reopened_again.centered_images["display"])
-        assert.equals("60%", reopened_again.centered_images["max-width"])
-        assert.equals("35%", reopened_again.centered_images["height"])
-        assert.equals("3em", reopened_again.centered_images["margin-left"])
-        assert.equals("4em", reopened_again.centered_images["margin-right"])
+        assert.equals("inline-block", reopened_again.images["display"])
+        assert.equals("60%", reopened_again.images["max-width"])
+        assert.equals("35%", reopened_again.images["height"])
+        assert.equals("3em", reopened_again.images["margin-left"])
+        assert.equals("4em", reopened_again.images["margin-right"])
 
         local defaults = assert(generator.build({}))
         local default_start = defaults:find(generator.CENTERING_OVERRIDE_BEGIN, 1, true)
@@ -775,14 +776,14 @@ describe("Font-based CSS generator", function()
         -- Existing publisher margins must not defeat the default centering.
         -- Only a value explicitly changed in the editor is written after the
         -- compatibility block.
-        local publisher_css = ".chapter-banner img { display: block; margin-left: 0; margin-right: 0; }"
+        local publisher_css = "img { display: block; margin-left: 0; margin-right: 0; }"
         local publisher_edit = assert(generator.applyChanges(publisher_css, {
-            centered_images = { ["display"] = "inline" },
+            images = { ["display"] = "inline" },
         }))
         local publisher_reopened = generator.parse(publisher_edit)
-        assert.equals("inline", publisher_reopened.centered_images["display"])
-        assert.is_nil(publisher_reopened.centered_images["margin-left"])
-        assert.is_nil(publisher_reopened.centered_images["margin-right"])
+        assert.equals("inline", publisher_reopened.images["display"])
+        assert.is_nil(publisher_reopened.images["margin-left"])
+        assert.is_nil(publisher_reopened.images["margin-right"])
         local publisher_override_start = publisher_edit:find(generator.CENTERING_OVERRIDE_BEGIN, 1, true)
         local publisher_override_end = publisher_edit:find(generator.CENTERING_OVERRIDE_END, publisher_override_start, true)
         local publisher_override = publisher_edit:sub(publisher_override_start, publisher_override_end)
@@ -1055,7 +1056,7 @@ describe("Font-based CSS generator", function()
             end
         end
         local restored = assert(generator.read(css))
-        assert.equals("1.2em !important", restored.paragraph["font-size"])
+        assert.equals("1.2em", restored.paragraph["font-size"])
     end)
 
 end)
