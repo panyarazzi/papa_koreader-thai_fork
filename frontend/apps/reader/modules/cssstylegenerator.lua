@@ -700,7 +700,7 @@ Generator.groups = {
 }
 
 local function hasTextScopeParameters(parameters)
-    local group_ids = { "strong_em_paragraphs", "quotes" }
+    local group_ids = { "strong_em_paragraphs", "quotes", "inline_italic" }
     for _, group_id in ipairs(group_ids) do
         local group = Generator.getGroup(group_id)
         local values = parameters and parameters[group_id]
@@ -1566,6 +1566,8 @@ function Generator.read(css)
         return nil, _("This stylesheet was not created by the Font-based CSS Generator.")
     end
     local clean_css, clean_err = stripCenteringOverride(css)
+    if not clean_css then return nil, clean_err end
+    clean_css, clean_err = stripTextScopeOverride(clean_css)
     if not clean_css then return nil, clean_err end
     css = clean_css
     local parameters = {}
