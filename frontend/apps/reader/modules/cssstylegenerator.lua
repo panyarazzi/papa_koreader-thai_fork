@@ -123,7 +123,7 @@ Generator.centeringOverride = table.concat({
     "}",
     "",
     "/* Global horizontal centering for every content image. KOReader retains vertical image handling. */",
-    "img {",
+    "img, svg, image {",
     "    display: block !important;",
     "    max-width: 85% !important;",
     "    margin-left: auto !important;",
@@ -1097,7 +1097,7 @@ local function readImageSettingsOverride(css)
     if not first or not last or last < first then return nil, "incomplete" end
     local block = css:sub(first, last + #Generator.IMAGE_SETTINGS_OVERRIDE_END - 1)
     local clean = block:gsub("/%*.-%*/", function(comment)
-        return comment:gsub("[^\\n]", " ")
+        return comment:gsub("[^\n]", " ")
     end)
     local rules = {}
     if not cssCollectParseRules(clean, 1, #clean, rules) then
@@ -1540,7 +1540,7 @@ function Generator.build(parameters, cleared)
             lines[#lines + 1] = ""
         end
     end
-    local css, err = appendCenteringOverride(table.concat(lines, "\n"), true, parameters)
+    local css, err = appendCenteringOverride(table.concat(lines, "\n"), hasTextScopeParameters(parameters), parameters)
     if not css then return nil, err end
     css, err = appendBlockquoteLayoutOverride(css)
     if not css then return nil, err end
@@ -1843,6 +1843,12 @@ local function cssFormatEditedValue(group, property, value, original_value)
         or group.id == "quotes"
         or group.id == "blockquote_appearance"
         or group.id == "blockquote_spacing"
+        -- Bold/italic paragraph controls must override EPUB declarations.
+        or group.id == "strong_em_paragraphs"
+        -- Inline emphasis font family and weight are the user's explicit choice;
+        -- keep font-size/line-height importance inherited from the source rule.
+        or ((group.id == "inline_bold" or group.id == "inline_italic")
+            and (property == "font-family" or property == "font-weight"))
         -- Banner separator and centered layout spacing must resist publisher CSS.
         or ((group.id == "flex_center" or group.id == "center_line") and (property == "margin-top" or property == "margin-bottom"))
         -- Paragraph Space Before/After must resist publisher declarations.
