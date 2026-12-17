@@ -1614,10 +1614,10 @@ function Generator.read(css)
                     if not allowed_property then
                         return nil, _("The generated stylesheet contains an unsupported declaration.")
                     end
-                    -- The font picker needs a plain family name, but all
-                    -- other editor values must retain their exact override flag.
+                    -- Generator-owned declarations are emitted with !important.
+                    -- Return clean editable values; build() restores the override flag.
+                    value = value:gsub("%s*!important%s*$", "")
                     if property == "font-family" then
-                        value = value:gsub("%s*!important%s*$", "")
                         value = unquoteFamily(value)
                     end
                     parameters[group.id][property] = value
