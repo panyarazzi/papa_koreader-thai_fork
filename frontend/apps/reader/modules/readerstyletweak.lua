@@ -1302,7 +1302,7 @@ function ReaderStyleTweak:onShowFontStyleGroups()
         inline_bold = "ตัวหนาภายในย่อหน้า", inline_italic = "ตัวเอียงภายในย่อหน้า",
         chapter_titles = "ชื่อบท", chapter_numbers = "เลขบทและป้ายกำกับบท",
         centered = "ข้อความและย่อหน้าที่จัดกึ่งกลาง", images = "ขนาดและการจัดวางรูปภาพ",
-        flex_center = "เส้นคั่นกึ่งกลางระหว่าง Block Quotes (|)", chapter_separators = "เส้นคั่นบทและคั่นฉาก",
+        flex_center = "เส้น | ใต้แบนเนอร์", chapter_separators = "เส้นคั่นบทและคั่นฉาก",
         separator_images = "รูปภาพที่ใช้คั่นบท / คั่นฉาก",
         quotes = "รูปแบบตัวอักษรในคำพูดและวงเล็บ",
     }
