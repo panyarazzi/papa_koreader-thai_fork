@@ -1634,6 +1634,8 @@ function Generator.read(css)
     if not rebuilt then return nil, err end
     rebuilt, err = stripCenteringOverride(rebuilt)
     if not rebuilt then return nil, err end
+    rebuilt, err = stripTextScopeOverride(rebuilt)
+    if not rebuilt then return nil, err end
     -- Newly introduced selector groups remain optional when reading older v4 files.
     for _, group in ipairs(Generator.groups) do
         if group.optional then
