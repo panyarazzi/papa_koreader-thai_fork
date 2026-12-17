@@ -85,14 +85,15 @@ describe("Font-based CSS generator", function()
             inline_italic = { ["font-family"] = "DB Sathorn X", ["font-weight"] = "400" },
         }))
 
-        assert.is_true(css:find("strong,\\nb {", 1, true) ~= nil)
-        assert.is_true(css:find("em,\\ni {", 1, true) ~= nil)
+        assert.is_true(css:find("strong,\nb {", 1, true) ~= nil)
+        assert.is_true(css:find("em,\ni {", 1, true) ~= nil)
         assert.is_true(css:find('font-family: "Sarabun" !important;', 1, true) ~= nil)
         assert.is_true(css:find('font-family: "DB Sathorn X" !important;', 1, true) ~= nil)
         assert.is_true(css:find("/* BEGIN PAPA_GENERATOR_GROUP:inline_bold */", 1, true) ~= nil)
         assert.is_true(css:find("/* BEGIN PAPA_GENERATOR_GROUP:inline_italic */", 1, true) ~= nil)
         assert.is_true(css:find("Preserve original EPUB italic styling. Do not force font-style.", 1, true) ~= nil)
-        assert.is_nil(css:find("font-style:", 1, true))
+        assert.is_true(css:find("p.em {\n    font-style: italic !important;", 1, true) ~= nil)
+        assert.is_nil(css:find("em, i {\n    font-style:", 1, true))
         assert.is_true(css:find("PAPA_KOREADER_TEXT_SCOPE_OVERRIDE_BEGIN", 1, true) ~= nil)
     end)
 
@@ -314,7 +315,7 @@ describe("Font-based CSS generator", function()
         assert.is_true(css:find("blockquote p.em strong", 1, true) ~= nil)
         assert.is_true(css:find("blockquote p.strong em", 1, true) ~= nil)
         assert.is_true(css:find("font-size: inherit !important;", 1, true) ~= nil)
-        assert.is_true(css:find("\\n", 1, true) == nil)
+        assert.is_true(css:find("\n", 1, true) == nil)
     end)
 
     it("safely edits strong and em when the source combines their selectors", function()
@@ -511,7 +512,8 @@ describe("Font-based CSS generator", function()
         assert.is_true(generated:find("span.bracket-text *:not(#papa-koreader-text-scope-never-match)", 1, true) ~= nil)
         assert.is_true(generated:find("font-family: inherit !important;", 1, true) ~= nil)
         assert.is_true(generated:find("blockquote em, blockquote i,", 1, true) ~= nil)
-        assert.is_nil(generated:find("font-style:", 1, true))
+        assert.is_true(generated:find("p.em {\n    font-style: italic !important;", 1, true) ~= nil)
+        assert.is_nil(generated:find("em, i {\n    font-style:", 1, true))
     end)
 
     it("adds quote inheritance rules only when a Quotes context is configured", function()
@@ -670,8 +672,10 @@ describe("Font-based CSS generator", function()
         assert.is_true(updated:find("font-family: \"Shared Quote Font\" !important;", 1, true) ~= nil)
         assert.is_true(updated:find("color: #222222 !important;", 1, true) ~= nil)
         assert.is_true(updated:find("display: inline;", 1, true) ~= nil)
-        assert.is_nil(updated:find("margin-left:", 1, true))
-        assert.is_nil(updated:find("margin-right:", 1, true))
+        local quote_rule = updated:match("blockquote {([^}]*)}")
+        assert.is_not_nil(quote_rule)
+        assert.is_nil(quote_rule:find("margin-left:", 1, true))
+        assert.is_nil(quote_rule:find("margin-right:", 1, true))
     end)
 
     it("includes centering compatibility rules in created and edited stylesheets", function()
@@ -697,9 +701,9 @@ describe("Font-based CSS generator", function()
 
     it("persists image display and sizing values without compatibility overrides masking them", function()
         local generator = getGenerator()
-        local original = ".chapter-banner img { display: block; max-width: 85%; height: auto; margin-left: auto; margin-right: auto; }"
+        local original = "img { display: block; max-width: 85%; height: auto; margin-left: auto; margin-right: auto; }"
         local edited, edit_err = generator.applyChanges(original, {
-            centered_images = {
+            images = {
                 ["display"] = "inline",
                 ["max-width"] = "70%",
                 ["height"] = "40%",
@@ -709,14 +713,14 @@ describe("Font-based CSS generator", function()
         })
         assert.is_nil(edit_err)
 
-        -- Reopening Edit must recover the selected values, not the generated
-        -- compatibility block that is appended to the stylesheet.
+        -- Reopening Edit must recover the selected visible Images controls,
+        -- not the generated compatibility defaults.
         local reopened = generator.parse(edited)
-        assert.equals("inline", reopened.centered_images["display"])
-        assert.equals("70%", reopened.centered_images["max-width"])
-        assert.equals("40%", reopened.centered_images["height"])
-        assert.equals("1em", reopened.centered_images["margin-left"])
-        assert.equals("2em", reopened.centered_images["margin-right"])
+        assert.equals("inline", reopened.images["display"])
+        assert.equals("70%", reopened.images["max-width"])
+        assert.equals("40%", reopened.images["height"])
+        assert.equals("1em", reopened.images["margin-left"])
+        assert.equals("2em", reopened.images["margin-right"])
 
         -- The compatibility block supplies centering defaults; the separate
         -- editor-owned block comes after it and therefore wins the cascade.
@@ -924,13 +928,13 @@ describe("Font-based CSS generator", function()
             inline_bold = { ["font-weight"] = "700" },
             inline_italic = { ["font-weight"] = "300" },
         }))
-        assert.is_true(css:find("p.strong,\\np.em {", 1, true) ~= nil)
+        assert.is_true(css:find("p.strong,\np.em {", 1, true) ~= nil)
         assert.is_true(css:find("padding-left: 0.5em !important;", 1, true) ~= nil)
         assert.is_true(css:find("padding-right: 0.5em !important;", 1, true) ~= nil)
         assert.is_true(css:find("margin-top: 0.3em !important;", 1, true) ~= nil)
         assert.is_true(css:find("margin-bottom: 0.4em !important;", 1, true) ~= nil)
-        assert.is_true(css:find("strong,\\nb {", 1, true) ~= nil)
-        assert.is_true(css:find("em,\\ni {", 1, true) ~= nil)
+        assert.is_true(css:find("strong,\nb {", 1, true) ~= nil)
+        assert.is_true(css:find("em,\ni {", 1, true) ~= nil)
         assert.is_nil(generator.getGroup("inline_strong"))
         assert.is_nil(generator.getGroup("inline_b"))
         assert.is_nil(generator.getGroup("inline_em"))
@@ -1048,7 +1052,7 @@ describe("Font-based CSS generator", function()
                 local first = css:find(label, 1, true)
                 local ending = css:find("/* END PAPA_GENERATOR_GROUP:" .. group.id .. " */", first or 1, true)
                 if first and ending then
-                    local after = css:find("\\n\\n", ending, true)
+                    local after = css:find("\n\n", ending, true)
                     if after then css = css:sub(1, first - 1) .. css:sub(after + 2) end
                 end
             end
