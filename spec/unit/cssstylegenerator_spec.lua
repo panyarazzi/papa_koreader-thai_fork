@@ -823,7 +823,10 @@ describe("Font-based CSS generator", function()
                 ["margin-left"] = "1em",
                 ["margin-right"] = "2em",
             },
-            flex_center = { ["margin-top"] = "3em", ["margin-bottom"] = "4em" },
+            flex_center = {
+                ["margin-top"] = "3em", ["margin-bottom"] = "4em",
+                ["padding-top"] = "0.7em", ["padding-bottom"] = "0.8em",
+            },
             center_line = { ["margin-top"] = "5em", ["margin-bottom"] = "6em" },
             centered = { ["margin-top"] = "0.7em", ["margin-bottom"] = "0.9em" },
             image_containers = { ["margin-top"] = "1.1em", ["margin-bottom"] = "1.2em" },
@@ -831,6 +834,8 @@ describe("Font-based CSS generator", function()
         local reopened = generator.parse(edited)
         assert.equals("3em", reopened.flex_center["margin-top"])
         assert.equals("4em", reopened.flex_center["margin-bottom"])
+        assert.equals("0.7em", reopened.flex_center["padding-top"])
+        assert.equals("0.8em", reopened.flex_center["padding-bottom"])
         assert.equals("5em", reopened.center_line["margin-top"])
         assert.equals("6em", reopened.center_line["margin-bottom"])
         assert.equals("0.7em", reopened.centered["margin-top"])
@@ -860,6 +865,8 @@ describe("Font-based CSS generator", function()
         assert.is_true(settings:find("div.flex-center", 1, true) ~= nil)
         assert.is_true(settings:find("margin-top: 7em !important;", 1, true) ~= nil)
         assert.is_true(settings:find("margin-bottom: 8em !important;", 1, true) ~= nil)
+        assert.is_true(settings:find("padding-top: 0.7em !important;", 1, true) ~= nil)
+        assert.is_true(settings:find("padding-bottom: 0.8em !important;", 1, true) ~= nil)
     end)
 
     it("migrates missing centered layout values from older partial settings blocks", function()
