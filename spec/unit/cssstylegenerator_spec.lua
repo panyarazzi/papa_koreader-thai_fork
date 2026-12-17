@@ -797,7 +797,7 @@ describe("Font-based CSS generator", function()
             ".center-line { margin-top: 2em; margin-bottom: 2em; }",
             ".center { margin-top: 0.5em; margin-bottom: 0.5em; }",
             ".p_img { margin-top: 0.8em; margin-bottom: 0.8em; }",
-        }, "\\n")
+        }, "\n")
         local unchanged_save = assert(generator.applyChanges(original, {}))
         local unchanged_reopened = generator.parse(unchanged_save)
         assert.equals("1em", unchanged_reopened.flex_center["margin-top"])
@@ -830,7 +830,7 @@ describe("Font-based CSS generator", function()
         local settings_start = second_edit:find(generator.IMAGE_SETTINGS_OVERRIDE_BEGIN, 1, true)
         local settings_end = second_edit:find(generator.IMAGE_SETTINGS_OVERRIDE_END, settings_start, true)
         local settings = second_edit:sub(settings_start, settings_end)
-        assert.is_true(settings:find("div.flex%-center", 1) ~= nil)
+        assert.is_true(settings:find("div.flex-center", 1, true) ~= nil)
         assert.is_true(settings:find("margin-top: 7em !important;", 1, true) ~= nil)
         assert.is_true(settings:find("margin-bottom: 8em !important;", 1, true) ~= nil)
     end)
