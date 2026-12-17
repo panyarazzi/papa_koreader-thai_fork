@@ -644,7 +644,10 @@ Generator.groups = {
         title = _("Flex Center Divider"),
         -- Match by class so XHTML tag-name capitalization cannot prevent styling.
         selectors = { ".flex-center", "div.flex-center" },
-        properties = { "display", "width", "text-align", "text-indent", "margin-top", "margin-bottom", "margin-left", "margin-right", "padding-top", "padding-bottom" },
+        -- Use padding for the visible before/after spacing: unlike vertical margins,
+        -- it cannot collapse through the banner's wrapper and reliably expands the
+        -- flex-center box around its separator glyph.
+        properties = { "padding-top", "padding-bottom", "display", "width", "text-align", "text-indent", "margin-top", "margin-bottom", "margin-left", "margin-right" },
     },
     {
         id = "centered_images",
