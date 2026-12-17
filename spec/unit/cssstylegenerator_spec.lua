@@ -806,6 +806,13 @@ describe("Font-based CSS generator", function()
         assert.equals("2em", unchanged_reopened.center_line["margin-bottom"])
 
         local edited = assert(generator.applyChanges(original, {
+            images = {
+                ["display"] = "inline-block",
+                ["max-width"] = "72%",
+                ["height"] = "45%",
+                ["margin-left"] = "1em",
+                ["margin-right"] = "2em",
+            },
             flex_center = { ["margin-top"] = "3em", ["margin-bottom"] = "4em" },
             center_line = { ["margin-top"] = "5em", ["margin-bottom"] = "6em" },
             centered = { ["margin-top"] = "0.7em", ["margin-bottom"] = "0.9em" },
@@ -820,6 +827,11 @@ describe("Font-based CSS generator", function()
         assert.equals("0.9em", reopened.centered["margin-bottom"])
         assert.equals("1.1em", reopened.image_containers["margin-top"])
         assert.equals("1.2em", reopened.image_containers["margin-bottom"])
+        assert.equals("inline-block", reopened.images["display"])
+        assert.equals("72%", reopened.images["max-width"])
+        assert.equals("45%", reopened.images["height"])
+        assert.equals("1em", reopened.images["margin-left"])
+        assert.equals("2em", reopened.images["margin-right"])
 
         local second_edit = assert(generator.applyChanges(edited, {
             flex_center = { ["margin-top"] = "7em", ["margin-bottom"] = "8em" },
@@ -827,6 +839,11 @@ describe("Font-based CSS generator", function()
         local reopened_again = generator.parse(second_edit)
         assert.equals("7em", reopened_again.flex_center["margin-top"])
         assert.equals("8em", reopened_again.flex_center["margin-bottom"])
+        assert.equals("inline-block", reopened_again.images["display"])
+        assert.equals("72%", reopened_again.images["max-width"])
+        assert.equals("45%", reopened_again.images["height"])
+        assert.equals("1em", reopened_again.images["margin-left"])
+        assert.equals("2em", reopened_again.images["margin-right"])
         local settings_start = second_edit:find(generator.IMAGE_SETTINGS_OVERRIDE_BEGIN, 1, true)
         local settings_end = second_edit:find(generator.IMAGE_SETTINGS_OVERRIDE_END, settings_start, true)
         local settings = second_edit:sub(settings_start, settings_end)
