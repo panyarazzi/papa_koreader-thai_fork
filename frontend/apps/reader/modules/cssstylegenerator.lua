@@ -410,7 +410,7 @@ Generator.groups = {
         id = "headings",
         title = _("Headings"),
         selectors = { "h1", "h2", "h3", "h4", "h5", "h6" },
-        properties = { "font-family", "font-weight", "font-size", "line-height", "text-align", "text-align-last" },
+        properties = { "font-family", "font-weight", "font-size", "line-height", "margin-top", "margin-bottom", "text-align", "text-align-last" },
     },
     {
         id = "paragraph",
@@ -463,7 +463,7 @@ Generator.groups = {
         optional = true,
         title = _("Center Line"),
         selectors = { ".center-line" },
-        properties = { "display", "box-sizing", "font-family", "width", "margin", "text-align", "color" },
+        properties = { "display", "box-sizing", "font-family", "width", "margin", "margin-top", "margin-bottom", "text-align", "color" },
     },
     {
         id = "image_containers",
@@ -477,14 +477,14 @@ Generator.groups = {
         optional = true,
         title = _("Chapter Banner Image"),
         selectors = { ".chapter-img" },
-        properties = { "width", "max-height" },
+        properties = { "width", "max-height", "margin-top", "margin-bottom" },
     },
     {
         id = "ending_images",
         optional = true,
         title = _("Ending Images"),
         selectors = { ".endvol-img", ".endbook-img" },
-        properties = { "max-width", "height" },
+        properties = { "max-width", "height", "margin-top", "margin-bottom" },
     },
     {
         id = "volume_cover",
@@ -630,7 +630,7 @@ Generator.groups = {
         id = "centered",
         title = _("Centered Text"),
         selectors = { ".center", "p.center", "div.center", "center" },
-        properties = { "display", "box-sizing", "width", "text-align", "text-align-last", "text-indent", "margin-bottom", "margin-left", "margin-right" },
+        properties = { "display", "box-sizing", "width", "text-align", "text-align-last", "text-indent", "margin-top", "margin-bottom", "margin-left", "margin-right" },
     },
     {
         id = "images",
@@ -643,26 +643,26 @@ Generator.groups = {
         optional = true,
         title = _("Flex Center Divider"),
         selectors = { "div.flex-center" },
-        properties = { "display", "width", "text-align", "text-indent", "margin-left", "margin-right" },
+        properties = { "display", "width", "text-align", "text-indent", "margin-top", "margin-bottom", "margin-left", "margin-right", "padding-top", "padding-bottom" },
     },
     {
         id = "centered_images",
         title = _("Legacy Centered Images Settings"),
         hidden = true, -- legacy parser only; global img centering is now fixed
         selectors = { ".center img", "p.center img", "div.center img", "center img", ".chapter-banner img", ".chapter_banner img", ".chapter-image img", ".chapter_image img", ".banner img", "img.chapter-img" },
-        properties = { "display", "max-width", "height", "margin-left", "margin-right" },
+        properties = { "display", "max-width", "height", "margin-top", "margin-bottom", "margin-left", "margin-right" },
     },
     {
         id = "chapter_separators",
         title = _("Chapter Separators and Scene Breaks"),
         selectors = { "hr", ".separator", ".divider", ".chapter-separator", ".chapter_separator", ".scene-break", ".scene_break" },
-        properties = { "display", "text-align", "text-align-last", "margin", "margin-top", "margin-bottom", "max-width", "border-top", "border-bottom" },
+        properties = { "display", "text-align", "text-align-last", "margin", "margin-top", "margin-bottom", "padding-top", "padding-bottom", "max-width", "border-top", "border-bottom" },
     },
     {
         id = "separator_images",
         title = _("Image Chapter Separators"),
         selectors = { ".separator img", ".divider img", ".chapter-separator img", ".chapter_separator img", ".scene-break img", ".scene_break img" },
-        properties = { "display", "max-width", "height", "margin-left", "margin-right" },
+        properties = { "display", "max-width", "height", "margin-top", "margin-bottom", "margin-left", "margin-right" },
     },
     {
         id = "bracket_text",
@@ -1035,11 +1035,39 @@ end
 
 -- Expand a CSS margin shorthand into its four sides for the independent
 -- Block Quotes and Bracketing spacing controls.
-local function expandMarginShorthand(value)
+local function expandBoxShorthand(value, property_name)
+    -- Split on top-level whitespace only, preserving functions such as
+    -- calc(100% - 2em) and quoted values as one token.
     local parts = {}
-    for part in value:gmatch("%S+") do
-        parts[#parts + 1] = part
+    local start_pos, depth, quote, escaped = nil, 0, nil, false
+    for i = 1, #value do
+        local char = value:sub(i, i)
+        if quote then
+            if escaped then
+                escaped = false
+            elseif char == "\\" then
+                escaped = true
+            elseif char == quote then
+                quote = nil
+            end
+        elseif char == "'" or char == '"' then
+            quote = char
+            start_pos = start_pos or i
+        elseif char == "(" then
+            depth = depth + 1
+            start_pos = start_pos or i
+        elseif char == ")" then
+            depth = math.max(0, depth - 1)
+        elseif char:match("%s") and depth == 0 then
+            if start_pos then
+                parts[#parts + 1] = value:sub(start_pos, i - 1)
+                start_pos = nil
+            end
+        else
+            start_pos = start_pos or i
+        end
     end
+    if start_pos then parts[#parts + 1] = value:sub(start_pos) end
     if #parts < 1 or #parts > 4 then return nil end
     local top, right, bottom, left
     if #parts == 1 then
@@ -1052,10 +1080,10 @@ local function expandMarginShorthand(value)
         top, right, bottom, left = parts[1], parts[2], parts[3], parts[4]
     end
     return {
-        ["margin-top"] = top,
-        ["margin-right"] = right,
-        ["margin-bottom"] = bottom,
-        ["margin-left"] = left,
+        [property_name .. "-top"] = top,
+        [property_name .. "-right"] = right,
+        [property_name .. "-bottom"] = bottom,
+        [property_name .. "-left"] = left,
     }
 end
 
@@ -1249,29 +1277,31 @@ function Generator.parse(css)
                     end
                     for group_id in pairs(matched) do
                         local group = Generator.getGroup(group_id)
-                        local expanded_margin = property == "margin" and expandMarginShorthand(value) or nil
-                        if expanded_margin and group_id == "blockquote_spacing" then
-                            for side_property, side_value in pairs(expanded_margin) do
+                        local expanded_sides
+                        if property == "margin" or property == "padding" then
+                            expanded_sides = expandBoxShorthand(value, property)
+                        end
+                        for _, allowed in ipairs(group.properties) do
+                            if allowed == property then
+                                if group_id == "quotes" then
+                                    local previous_priority = quote_property_priorities[property] or 0
+                                    if quote_priority >= previous_priority then
+                                        parameters[group_id][property] = value
+                                        quote_property_priorities[property] = quote_priority
+                                    end
+                                else
+                                    parameters[group_id][property] = value
+                                end
+                                break
+                            end
+                        end
+                        if expanded_sides then
+                            for side_property, side_value in pairs(expanded_sides) do
                                 for _, allowed in ipairs(group.properties) do
                                     if allowed == side_property then
                                         parameters[group_id][side_property] = side_value
                                         break
                                     end
-                                end
-                            end
-                        else
-                            for _, allowed in ipairs(group.properties) do
-                                if allowed == property then
-                                    if group_id == "quotes" then
-                                        local previous_priority = quote_property_priorities[property] or 0
-                                        if quote_priority >= previous_priority then
-                                            parameters[group_id][property] = value
-                                            quote_property_priorities[property] = quote_priority
-                                        end
-                                    else
-                                        parameters[group_id][property] = value
-                                    end
-                                    break
                                 end
                             end
                         end
