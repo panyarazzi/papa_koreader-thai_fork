@@ -277,7 +277,7 @@ describe("Font-based CSS generator", function()
         assert.is_true(css:find("p.strong em, p.strong i, p.em em, p.em i {", 1, true) ~= nil)
         -- p.em retains its semantic italic state, but the generic em/i group
         -- must not force font-style on EPUB emphasis.
-        assert.is_true(css:find("p.em {", 1, true) ~= nil)
+        assert.is_true(css:find("p.em, p.em > *, p.em span.bracket-text, p.em span.bracket-text * {", 1, true) ~= nil)
         local inline_italic_rule = assert(css:match("em,%s*i%s*{(.-)}"))
         assert.is_nil(inline_italic_rule:find("font-style:", 1, true))
         assert.is_true(css:find("blockquote *:not(#papa-koreader-text-scope-never-match)", 1, true) ~= nil)
