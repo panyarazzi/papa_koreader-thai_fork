@@ -790,6 +790,44 @@ describe("Font-based CSS generator", function()
     end)
 
 
+    it("persists flex-center and other centered layout spacing after repeated edits", function()
+        local generator = getGenerator()
+        local original = table.concat({
+            "div.flex-center { display: block; margin-top: 1em; margin-bottom: 1em; padding-top: 0.2em; padding-bottom: 0.2em; }",
+            ".center-line { margin-top: 2em; margin-bottom: 2em; }",
+            ".center { margin-top: 0.5em; margin-bottom: 0.5em; }",
+            ".p_img { margin-top: 0.8em; margin-bottom: 0.8em; }",
+        }, "\\n")
+        local edited = assert(generator.applyChanges(original, {
+            flex_center = { ["margin-top"] = "3em", ["margin-bottom"] = "4em" },
+            center_line = { ["margin-top"] = "5em", ["margin-bottom"] = "6em" },
+            centered = { ["margin-top"] = "0.7em", ["margin-bottom"] = "0.9em" },
+            image_containers = { ["margin-top"] = "1.1em", ["margin-bottom"] = "1.2em" },
+        }))
+        local reopened = generator.parse(edited)
+        assert.equals("3em", reopened.flex_center["margin-top"])
+        assert.equals("4em", reopened.flex_center["margin-bottom"])
+        assert.equals("5em", reopened.center_line["margin-top"])
+        assert.equals("6em", reopened.center_line["margin-bottom"])
+        assert.equals("0.7em", reopened.centered["margin-top"])
+        assert.equals("0.9em", reopened.centered["margin-bottom"])
+        assert.equals("1.1em", reopened.image_containers["margin-top"])
+        assert.equals("1.2em", reopened.image_containers["margin-bottom"])
+
+        local second_edit = assert(generator.applyChanges(edited, {
+            flex_center = { ["margin-top"] = "7em", ["margin-bottom"] = "8em" },
+        }))
+        local reopened_again = generator.parse(second_edit)
+        assert.equals("7em", reopened_again.flex_center["margin-top"])
+        assert.equals("8em", reopened_again.flex_center["margin-bottom"])
+        local settings_start = second_edit:find(generator.IMAGE_SETTINGS_OVERRIDE_BEGIN, 1, true)
+        local settings_end = second_edit:find(generator.IMAGE_SETTINGS_OVERRIDE_END, settings_start, true)
+        local settings = second_edit:sub(settings_start, settings_end)
+        assert.is_true(settings:find("div.flex%-center", 1) ~= nil)
+        assert.is_true(settings:find("margin-top: 7em !important;", 1, true) ~= nil)
+        assert.is_true(settings:find("margin-bottom: 8em !important;", 1, true) ~= nil)
+    end)
+
     it("applies the clean Block Quotes layout and first-line indentation template", function()
         local generator = getGenerator()
         local css = assert(generator.build({
