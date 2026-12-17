@@ -1142,21 +1142,32 @@ local IMAGE_SETTINGS_GROUPS = {
     "images", "centered", "flex_center", "center_line", "image_containers",
 }
 
-local function copyImageSettings(target, source)
+local function copyImageSettings(target, source, preserve_all_image_properties)
     target.images = target.images or {}
-    -- Preserve the old maximum-width value, but stop carrying legacy vertical,
-    -- display and margin controls from centered_images into global image centering.
-    local legacy_width = source and source.centered_images and source.centered_images["max-width"]
-    local global_width = source and source.images and source.images["max-width"]
-    if global_width and global_width ~= "" then
-        target.images["max-width"] = global_width
-    elseif legacy_width and legacy_width ~= "" then
-        target.images["max-width"] = legacy_width
+    local image_group = Generator.getGroup("images")
+    if preserve_all_image_properties then
+        for _, property in ipairs(image_group.properties) do
+            local value = source and source.images and source.images[property]
+            if value ~= nil and value ~= "" then
+                target.images[property] = value
+            end
+        end
+    else
+        -- For publisher CSS without an editor-owned settings block, retain only
+        -- the explicit width before applying the global horizontal-centering
+        -- defaults. User changes are merged below and take final precedence.
+        local legacy_width = source and source.centered_images and source.centered_images["max-width"]
+        local global_width = source and source.images and source.images["max-width"]
+        if global_width and global_width ~= "" then
+            target.images["max-width"] = global_width
+        elseif legacy_width and legacy_width ~= "" then
+            target.images["max-width"] = legacy_width
+        end
     end
 
     -- These controls are serialized after the compatibility centering rules.
     -- Preserve every property when reopening/saving, not only image max-width:
-    -- otherwise flex-center and center-line margins can be masked or lost.
+    -- otherwise centered layout settings can be masked or lost.
     for _, group_id in ipairs({ "centered", "flex_center", "center_line", "image_containers" }) do
         local group = Generator.getGroup(group_id)
         target[group_id] = target[group_id] or {}
@@ -1173,16 +1184,16 @@ local function imageSettingsForSave(original_css, parsed, changes)
     local result = { images = {}, centered = {}, flex_center = {}, center_line = {}, image_containers = {}, centered_images = {} }
     local stored = readImageSettingsOverride(original_css)
     if stored then
-        copyImageSettings(result, stored)
+        copyImageSettings(result, stored, true)
     elseif Generator.isGenerated(original_css) then
         -- Migrate values from older generator files, whose image controls were
         -- stored only in the ordinary selector groups.
-        copyImageSettings(result, parsed)
+        copyImageSettings(result, parsed, true)
     else
         -- Preserve editor-managed layout values already present in publisher CSS.
         -- Compatibility rules (notably .center-line) are appended later and
         -- must not silently replace the values the Edit screen just loaded.
-        copyImageSettings(result, parsed)
+        copyImageSettings(result, parsed, false)
     end
     for _, group_id in ipairs(IMAGE_SETTINGS_GROUPS) do
         result[group_id] = result[group_id] or {}
