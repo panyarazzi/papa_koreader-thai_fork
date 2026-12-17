@@ -29,6 +29,7 @@ pull_request: &PR [
 
 push: [
   android-arm64,
+  emu-clang,
 ]
 
 # }}}
