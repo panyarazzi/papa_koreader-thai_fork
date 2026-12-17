@@ -1416,7 +1416,7 @@ function ReaderStyleTweak:onEditFontStyleGroup(group)
         paragraph = "ใช้กำหนดรูปแบบและระยะห่างของย่อหน้าธรรมดา ค่า Space Before จะใช้กับย่อหน้าทั่วไป และเมื่อย่อหน้าอยู่ถัดจาก Block Quotes โดยตรง ระบบจะแสดงระยะนี้ด้วย padding-top เพื่อป้องกันการยุบรวมของ margin จนระยะที่ตั้งไว้ไม่ปรากฏ ส่วน Space After ใช้กับย่อหน้าก่อนองค์ประกอบถัดไป การตั้งค่านี้ไม่เปลี่ยนระยะห่างภายในกรอบ Block Quotes",
         centered = "ใช้กับ .center, p.center, div.center และแท็ก center สำหรับข้อความหรือย่อหน้าที่จัดกึ่งกลาง ปรับระยะก่อนและหลังได้ด้วย Margin Top / Margin Bottom โดยไม่เปลี่ยนการตั้งค่าของรูปภาพ",
         center_line = "ใช้กับ .center-line ซึ่งเป็นข้อความหรือสัญลักษณ์สั้นกึ่งกลางหน้า ปรับ Margin Top และ Margin Bottom แยกกันได้ ค่า margin แบบเดิมใน CSS จะถูกอ่านแยกเป็นด้านบนและด้านล่างให้ด้วย",
-        flex_center = "ใช้กับเส้น | ใต้แบนเนอร์ ซึ่งใช้โครงสร้าง div.flex-center ครอบ strong ที่บรรจุเครื่องหมาย | ปรับระยะด้านบน (Before) และด้านล่าง (After) ของกรอบ flex-center ได้โดยตรง ไม่เปลี่ยนรูปแบบ strong ในข้อความทั่วไป",
+        flex_center = "ใช้กับเส้น | ใต้แบนเนอร์ ซึ่งใช้โครงสร้าง div.flex-center ครอบ strong ที่บรรจุเครื่องหมาย | ให้ปรับพื้นที่ว่างก่อนเส้นด้วย Padding Top และหลังเส้นด้วย Padding Bottom เพื่อเพิ่มพื้นที่ภายในกรอบโดยไม่เกิดปัญหา margin ยุบรวม ไม่เปลี่ยนรูปแบบ strong ในข้อความทั่วไป",
         chapter_banner = "ใช้กับรูปภาพแบนเนอร์ใต้ชื่อบท (.chapter-img) ปรับระยะด้านบนและด้านล่างของตัวแบนเนอร์ได้โดยตรง ส่วนระยะของกรอบรูปภาพโดยรอบยังปรับแยกได้ใน Image Containers",
         chapter_separators = "ใช้กับ hr และเส้นคั่นบทหรือคั่นฉาก ปรับระยะก่อน–หลังด้วย Margin Top / Margin Bottom และพื้นที่ภายในด้วย Padding Top / Padding Bottom ได้แยกกัน",
         strong_em_paragraphs = "กลุ่มนี้ใช้กับย่อหน้าที่ EPUB กำหนด class เป็น p.strong หรือ p.em โดยตั้งค่าร่วมกันทั้งสองแบบ ไม่ใช่แท็กตัวหนา/ตัวเอียงที่อยู่ภายในย่อหน้า\n\nตัวอย่าง: <p class=\"em\">ข้อความหลัก <strong>ข้อความเน้น</strong></p>\n\nย่อหน้าทั้งย่อหน้าใช้ค่าจาก Bold / Italic Paragraphs ส่วน strong ที่ซ้อนอยู่ยังคงเป็นตัวหนา แต่ไม่เปลี่ยนแบบอักษรหรือขนาดตามการตั้งค่า Bold Text ทั่วไป",
@@ -1437,6 +1437,11 @@ function ReaderStyleTweak:onEditFontStyleGroup(group)
     for _, property in ipairs(group.properties) do
         local value = current[property]
         local property_label = property_titles[property] or property
+        if group.id == "flex_center" and property == "padding-top" then
+            property_label = "พื้นที่ว่างก่อนเส้น (Padding Top)"
+        elseif group.id == "flex_center" and property == "padding-bottom" then
+            property_label = "พื้นที่ว่างหลังเส้น (Padding Bottom)"
+        end
         if property == "text-indent" and group.id == "strong_em_paragraphs" then
             property_label = translate("Paragraph indentation")
         end
