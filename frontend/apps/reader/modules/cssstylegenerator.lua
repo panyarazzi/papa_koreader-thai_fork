@@ -1137,10 +1137,14 @@ local function readImageSettingsOverride(css)
     return result
 end
 
+local IMAGE_SETTINGS_GROUPS = {
+    "images", "centered", "flex_center", "center_line", "image_containers",
+}
+
 local function copyImageSettings(target, source)
     target.images = target.images or {}
     -- Preserve the old maximum-width value, but stop carrying legacy vertical,
-    -- display and margin controls into the new global horizontal-centering model.
+    -- display and margin controls from centered_images into global image centering.
     local legacy_width = source and source.centered_images and source.centered_images["max-width"]
     local global_width = source and source.images and source.images["max-width"]
     if global_width and global_width ~= "" then
@@ -1148,10 +1152,24 @@ local function copyImageSettings(target, source)
     elseif legacy_width and legacy_width ~= "" then
         target.images["max-width"] = legacy_width
     end
+
+    -- These controls are serialized after the compatibility centering rules.
+    -- Preserve every property when reopening/saving, not only image max-width:
+    -- otherwise flex-center and center-line margins can be masked or lost.
+    for _, group_id in ipairs({ "centered", "flex_center", "center_line", "image_containers" }) do
+        local group = Generator.getGroup(group_id)
+        target[group_id] = target[group_id] or {}
+        for _, property in ipairs(group.properties) do
+            local value = source and source[group_id] and source[group_id][property]
+            if value ~= nil and value ~= "" then
+                target[group_id][property] = value
+            end
+        end
+    end
 end
 
 local function imageSettingsForSave(original_css, parsed, changes)
-    local result = { images = {}, centered_images = {} }
+    local result = { images = {}, centered = {}, flex_center = {}, center_line = {}, image_containers = {}, centered_images = {} }
     local stored = readImageSettingsOverride(original_css)
     if stored then
         copyImageSettings(result, stored)
@@ -1160,9 +1178,8 @@ local function imageSettingsForSave(original_css, parsed, changes)
         -- stored only in the ordinary selector groups.
         copyImageSettings(result, parsed)
     else
-        -- For arbitrary publisher CSS, keep explicit sizing/display values,
-        -- but let the compatibility defaults center images unless the user
-        -- changes a margin in the editor.
+        -- For arbitrary publisher CSS, keep explicit sizing values, but let the
+        -- compatibility defaults center images unless the user changes them.
         for _, group_id in ipairs({ "images", "centered_images" }) do
             local value = parsed[group_id] and parsed[group_id]["max-width"]
             if value and value ~= "" and result.images["max-width"] == nil then
@@ -1170,11 +1187,14 @@ local function imageSettingsForSave(original_css, parsed, changes)
             end
         end
     end
-    for property, value in pairs(changes and changes.images or {}) do
-        if value == false or value == nil or value == "" then
-            result.images[property] = nil
-        else
-            result.images[property] = value
+    for _, group_id in ipairs(IMAGE_SETTINGS_GROUPS) do
+        result[group_id] = result[group_id] or {}
+        for property, value in pairs(changes and changes[group_id] or {}) do
+            if value == false or value == nil or value == "" then
+                result[group_id][property] = nil
+            else
+                result[group_id][property] = value
+            end
         end
     end
     return result
@@ -1792,6 +1812,8 @@ local function cssFormatEditedValue(group, property, value, original_value)
         or group.id == "quotes"
         or group.id == "blockquote_appearance"
         or group.id == "blockquote_spacing"
+        -- Banner separator and centered layout spacing must resist publisher CSS.
+        or ((group.id == "flex_center" or group.id == "center_line") and (property == "margin-top" or property == "margin-bottom"))
         -- Paragraph Space Before/After must resist publisher declarations.
         -- In edit mode these properties are often newly inserted into a rule
         -- that had no previous margin declaration, so inheriting the source
