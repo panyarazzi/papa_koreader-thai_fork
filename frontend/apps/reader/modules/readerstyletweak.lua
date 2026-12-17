@@ -1309,10 +1309,9 @@ function ReaderStyleTweak:onShowFontStyleGroups()
     local categories = {
         { title = "เนื้อหาและตัวอักษร", ids = { "body" } },
         { title = "หัวข้อและชื่อบท", ids = { "headings", "topic_headings", "chapter_titles", "chapter_numbers" } },
-        { title = "ย่อหน้าและการจัดวางข้อความ", ids = { "paragraph", "first_paragraph", "sequence_blocks" } },
-        { title = "การจัดวางกึ่งกลาง (Center)", ids = { "centered", "center_line", "flex_center" } },
+        { title = "ย่อหน้าและการจัดวางข้อความ", ids = { "paragraph", "first_paragraph", "sequence_blocks", "centered", "center_line" } },
         { title = "ข้อความตัวหนาและตัวเอียง", ids = { "strong_em_paragraphs", "inline_bold", "inline_italic", "bold_class", "small_text" } },
-        { title = "คำพูดและข้อความในวงเล็บ", ids = { "quotes", "quote_paragraphs" } },
+        { title = "คำพูดและข้อความในวงเล็บ", ids = { "quotes", "quote_paragraphs", "flex_center" } },
         { title = "รูปภาพและเส้นคั่น", ids = { "images", "image_containers", "chapter_banner", "ending_images", "volume_cover", "chapter_separators", "separator_images" } },
         { title = "เชิงอรรถและลิงก์อ้างอิง", ids = { "footnote_reference", "footnotes_container", "footnotes_heading", "footnotes_list", "footnotes_item", "back_link" } },
     }
