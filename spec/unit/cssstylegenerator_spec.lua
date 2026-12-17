@@ -798,6 +798,13 @@ describe("Font-based CSS generator", function()
             ".center { margin-top: 0.5em; margin-bottom: 0.5em; }",
             ".p_img { margin-top: 0.8em; margin-bottom: 0.8em; }",
         }, "\\n")
+        local unchanged_save = assert(generator.applyChanges(original, {}))
+        local unchanged_reopened = generator.parse(unchanged_save)
+        assert.equals("1em", unchanged_reopened.flex_center["margin-top"])
+        assert.equals("1em", unchanged_reopened.flex_center["margin-bottom"])
+        assert.equals("2em", unchanged_reopened.center_line["margin-top"])
+        assert.equals("2em", unchanged_reopened.center_line["margin-bottom"])
+
         local edited = assert(generator.applyChanges(original, {
             flex_center = { ["margin-top"] = "3em", ["margin-bottom"] = "4em" },
             center_line = { ["margin-top"] = "5em", ["margin-bottom"] = "6em" },
