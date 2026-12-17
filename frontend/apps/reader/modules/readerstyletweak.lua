@@ -1288,12 +1288,12 @@ function ReaderStyleTweak:onShowFontStyleGroups()
     local Generator = require("apps/reader/modules/cssstylegenerator")
     local buttons = {}
     local group_labels = {
-        body = "เนื้อหาทั่วไป", headings = "หัวข้อ", topic_headings = "หัวข้อย่อยในเนื้อหา",
+        body = "เนื้อหาทั่วไป", headings = "หัวข้อ H1–H6", topic_headings = "หัวข้อแบบ Banner และหัวข้อย่อย",
         paragraph = "ย่อหน้าทั่วไป", first_paragraph = "ย่อหน้าแรกของบท",
         quote_paragraphs = "ย่อหน้าภายในกรอบคำพูด", bold_class = "ข้อความที่กำหนดเป็นตัวหนา",
         small_text = "ข้อความขนาดเล็ก", center_line = "ข้อความสั้นกึ่งกลางหน้า",
-        image_containers = "ตำแหน่งและระยะรอบรูปภาพ", chapter_banner = "รูปภาพแบนเนอร์ประจำบท",
-        ending_images = "รูปภาพท้ายเล่ม / ท้ายตอน", volume_cover = "ภาพปกประจำเล่ม",
+        image_containers = "ตำแหน่งและระยะรอบรูปภาพ", chapter_banner = "แบนเนอร์ใต้ชื่อบท",
+        ending_images = "แบนเนอร์ท้ายเล่ม / ท้ายตอน", volume_cover = "ภาพปกประจำเล่ม",
         sequence_blocks = "กลุ่มข้อความหรือลำดับเหตุการณ์",
         footnote_reference = "ตัวเลขอ้างอิงเชิงอรรถ", footnotes_container = "พื้นที่แสดงเชิงอรรถ",
         footnotes_heading = "หัวข้อเชิงอรรถ", footnotes_list = "ระยะเยื้องรายการเชิงอรรถ",
@@ -1301,18 +1301,19 @@ function ReaderStyleTweak:onShowFontStyleGroups()
         strong_em_paragraphs = "ย่อหน้าทั้งย่อหน้าที่เป็นตัวหนา / ตัวเอียง",
         inline_bold = "ตัวหนาภายในย่อหน้า", inline_italic = "ตัวเอียงภายในย่อหน้า",
         chapter_titles = "ชื่อบท", chapter_numbers = "เลขบทและป้ายกำกับบท",
-        centered = "ข้อความที่จัดกึ่งกลาง", images = "ขนาดและการจัดวางรูปภาพ",
-        flex_center = "เส้นหรือองค์ประกอบกึ่งกลาง", chapter_separators = "เส้นคั่นบทและคั่นฉาก",
+        centered = "ข้อความและย่อหน้าที่จัดกึ่งกลาง", images = "ขนาดและการจัดวางรูปภาพ",
+        flex_center = "เส้นคั่นกึ่งกลางระหว่าง Block Quotes (|)", chapter_separators = "เส้นคั่นบทและคั่นฉาก",
         separator_images = "รูปภาพที่ใช้คั่นบท / คั่นฉาก",
         quotes = "รูปแบบตัวอักษรในคำพูดและวงเล็บ",
     }
     local categories = {
         { title = "เนื้อหาและตัวอักษร", ids = { "body" } },
         { title = "หัวข้อและชื่อบท", ids = { "headings", "topic_headings", "chapter_titles", "chapter_numbers" } },
-        { title = "ย่อหน้าและการจัดวางข้อความ", ids = { "paragraph", "first_paragraph", "centered", "center_line", "sequence_blocks" } },
+        { title = "ย่อหน้าและการจัดวางข้อความ", ids = { "paragraph", "first_paragraph", "sequence_blocks" } },
+        { title = "การจัดวางกึ่งกลาง (Center)", ids = { "centered", "center_line", "flex_center" } },
         { title = "ข้อความตัวหนาและตัวเอียง", ids = { "strong_em_paragraphs", "inline_bold", "inline_italic", "bold_class", "small_text" } },
         { title = "คำพูดและข้อความในวงเล็บ", ids = { "quotes", "quote_paragraphs" } },
-        { title = "รูปภาพและเส้นคั่น", ids = { "images", "image_containers", "chapter_banner", "ending_images", "volume_cover", "flex_center", "chapter_separators", "separator_images" } },
+        { title = "รูปภาพและเส้นคั่น", ids = { "images", "image_containers", "chapter_banner", "ending_images", "volume_cover", "chapter_separators", "separator_images" } },
         { title = "เชิงอรรถและลิงก์อ้างอิง", ids = { "footnote_reference", "footnotes_container", "footnotes_heading", "footnotes_list", "footnotes_item", "back_link" } },
     }
     local groups_by_id = {}
@@ -1400,6 +1401,7 @@ function ReaderStyleTweak:onEditFontStyleGroup(group)
         ["display"] = "รูปแบบการแสดงผล", ["max-width"] = "ความกว้างสูงสุด",
         ["max-height"] = "ความสูงสูงสุด", ["width"] = "ความกว้าง", ["height"] = "ความสูง",
         ["margin-left"] = "ระยะห่างด้านซ้าย", ["margin-right"] = "ระยะห่างด้านขวา",
+        ["padding-top"] = "พื้นที่ขอบด้านบน", ["padding-bottom"] = "พื้นที่ขอบด้านล่าง",
         ["vertical-align"] = "ตำแหน่งแนวตั้ง", ["text-decoration"] = "เส้นตกแต่งข้อความ",
         ["white-space"] = "การจัดการช่องว่าง", ["object-fit"] = "วิธีปรับภาพให้พอดีกรอบ",
         ["border-top"] = "เส้นขอบด้านบน", ["border-bottom"] = "เส้นขอบด้านล่าง",
@@ -1411,7 +1413,13 @@ function ReaderStyleTweak:onEditFontStyleGroup(group)
     local current = self.font_style_parameters[group.id] or {}
     local buttons = {}
     local group_help = {
+        headings = "ใช้กับหัวข้อ H1–H6 ทั่วไป กำหนดระยะก่อนหัวข้อด้วย Margin Top และระยะหลังหัวข้อด้วย Margin Bottom ได้แยกกัน หากเป็นหัวข้อแบบ h1.topic, h1.sub-topic หรือ h2.topic ให้ใช้กลุ่มหัวข้อแบบ Banner และหัวข้อย่อย ซึ่งแยกการตั้งค่าไว้ต่างหาก",
         paragraph = "ใช้กำหนดรูปแบบและระยะห่างของย่อหน้าธรรมดา ค่า Space Before จะใช้กับย่อหน้าทั่วไป และเมื่อย่อหน้าอยู่ถัดจาก Block Quotes โดยตรง ระบบจะแสดงระยะนี้ด้วย padding-top เพื่อป้องกันการยุบรวมของ margin จนระยะที่ตั้งไว้ไม่ปรากฏ ส่วน Space After ใช้กับย่อหน้าก่อนองค์ประกอบถัดไป การตั้งค่านี้ไม่เปลี่ยนระยะห่างภายในกรอบ Block Quotes",
+        centered = "ใช้กับ .center, p.center, div.center และแท็ก center สำหรับข้อความหรือย่อหน้าที่จัดกึ่งกลาง ปรับระยะก่อนและหลังได้ด้วย Margin Top / Margin Bottom โดยไม่เปลี่ยนการตั้งค่าของรูปภาพ",
+        center_line = "ใช้กับ .center-line ซึ่งเป็นข้อความหรือสัญลักษณ์สั้นกึ่งกลางหน้า ปรับ Margin Top และ Margin Bottom แยกกันได้ ค่า margin แบบเดิมใน CSS จะถูกอ่านแยกเป็นด้านบนและด้านล่างให้ด้วย",
+        flex_center = "ใช้กับ div.flex-center ซึ่งเป็นเส้นหรือสัญลักษณ์ | ที่จัดกึ่งกลางและใช้คั่นระหว่าง Block Quotes ปรับระยะก่อน–หลังด้วย Margin Top / Margin Bottom และพื้นที่ภายในด้วย Padding Top / Padding Bottom ได้แยกกัน",
+        chapter_banner = "ใช้กับรูปภาพแบนเนอร์ใต้ชื่อบท (.chapter-img) ปรับระยะด้านบนและด้านล่างของตัวแบนเนอร์ได้โดยตรง ส่วนระยะของกรอบรูปภาพโดยรอบยังปรับแยกได้ใน Image Containers",
+        chapter_separators = "ใช้กับ hr และเส้นคั่นบทหรือคั่นฉาก ปรับระยะก่อน–หลังด้วย Margin Top / Margin Bottom และพื้นที่ภายในด้วย Padding Top / Padding Bottom ได้แยกกัน",
         strong_em_paragraphs = "กลุ่มนี้ใช้กับย่อหน้าที่ EPUB กำหนด class เป็น p.strong หรือ p.em โดยตั้งค่าร่วมกันทั้งสองแบบ ไม่ใช่แท็กตัวหนา/ตัวเอียงที่อยู่ภายในย่อหน้า\n\nตัวอย่าง: <p class=\"em\">ข้อความหลัก <strong>ข้อความเน้น</strong></p>\n\nย่อหน้าทั้งย่อหน้าใช้ค่าจาก Bold / Italic Paragraphs ส่วน strong ที่ซ้อนอยู่ยังคงเป็นตัวหนา แต่ไม่เปลี่ยนแบบอักษรหรือขนาดตามการตั้งค่า Bold Text ทั่วไป",
         inline_strong = "ใช้กำหนดรูปแบบให้แท็ก <strong> และ <b> ที่อยู่ในเนื้อหาทั่วไป โดยไม่ใช่การตั้งค่าของย่อหน้า p.strong\n\nตัวอย่าง: ข้อความ <strong>เน้นตัวหนา</strong> หรือ <b>เน้นตัวหนา</b>\n\nถ้าแท็กเหล่านี้อยู่ภายใน p.strong, p.em หรือ Quotes ระบบจะรักษาแบบอักษรและขนาดตามขอบเขตของข้อความแม่ พร้อมคงความหมายตัวหนาไว้",
         inline_em = "ใช้กำหนดแบบอักษร ขนาด และน้ำหนักของแท็ก <em> และ <i> ในเนื้อหาทั่วไป โดยแยกจากการตั้งค่าของย่อหน้า p.em\n\nตัวอย่าง: ข้อความ <em>เน้นตัวเอียง</em> หรือ <i>เน้นตัวเอียง</i>\n\nหากแท็กอยู่ภายใน p.strong, p.em หรือ Quotes ระบบจะรักษาแบบอักษรและขนาดตามข้อความแม่ พร้อมคงลักษณะตัวเอียงไว้",
