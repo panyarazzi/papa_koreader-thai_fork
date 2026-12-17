@@ -852,6 +852,27 @@ describe("Font-based CSS generator", function()
         assert.is_true(settings:find("margin-bottom: 8em !important;", 1, true) ~= nil)
     end)
 
+    it("migrates missing centered layout values from older partial settings blocks", function()
+        local generator = getGenerator()
+        local legacy = table.concat({
+            "/* " .. generator.FORMAT_ID .. " v" .. generator.FORMAT_VERSION .. " */",
+            "div.flex-center { margin-top: 2em; margin-bottom: 3em; }",
+            ".center-line { margin-top: 4em; margin-bottom: 5em; }",
+            generator.IMAGE_SETTINGS_OVERRIDE_BEGIN,
+            "img { max-width: 75% !important; }",
+            generator.IMAGE_SETTINGS_OVERRIDE_END,
+        }, "\n")
+        local edited = assert(generator.applyChanges(legacy, {
+            body = { ["font-size"] = "1.1em" },
+        }))
+        local reopened = generator.parse(edited)
+        assert.equals("75%", reopened.images["max-width"])
+        assert.equals("2em", reopened.flex_center["margin-top"])
+        assert.equals("3em", reopened.flex_center["margin-bottom"])
+        assert.equals("4em", reopened.center_line["margin-top"])
+        assert.equals("5em", reopened.center_line["margin-bottom"])
+    end)
+
     it("applies the clean Block Quotes layout and first-line indentation template", function()
         local generator = getGenerator()
         local css = assert(generator.build({
