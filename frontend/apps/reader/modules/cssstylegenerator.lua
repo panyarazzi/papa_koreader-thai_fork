@@ -1180,11 +1180,34 @@ local function copyImageSettings(target, source, preserve_all_image_properties)
     end
 end
 
+local function copyMissingImageSettings(target, source)
+    for _, group_id in ipairs(IMAGE_SETTINGS_GROUPS) do
+        local group = Generator.getGroup(group_id)
+        target[group_id] = target[group_id] or {}
+        for _, property in ipairs(group.properties) do
+            local value = source and source[group_id] and source[group_id][property]
+            if target[group_id][property] == nil and value ~= nil and value ~= "" then
+                target[group_id][property] = value
+            end
+        end
+    end
+    if target.images["max-width"] == nil then
+        local legacy_width = source and source.centered_images and source.centered_images["max-width"]
+        if legacy_width and legacy_width ~= "" then
+            target.images["max-width"] = legacy_width
+        end
+    end
+end
+
 local function imageSettingsForSave(original_css, parsed, changes)
     local result = { images = {}, centered = {}, flex_center = {}, center_line = {}, image_containers = {}, centered_images = {} }
     local stored = readImageSettingsOverride(original_css)
     if stored then
         copyImageSettings(result, stored, true)
+        -- Older settings blocks may predate one or more of the layout groups.
+        -- Fill only missing values from the original CSS; never overwrite values
+        -- already recorded in the editor-owned block.
+        copyMissingImageSettings(result, parsed)
     elseif Generator.isGenerated(original_css) then
         -- Migrate values from older generator files, whose image controls were
         -- stored only in the ordinary selector groups.
