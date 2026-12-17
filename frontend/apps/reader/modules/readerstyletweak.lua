@@ -1287,18 +1287,59 @@ end
 function ReaderStyleTweak:onShowFontStyleGroups()
     local Generator = require("apps/reader/modules/cssstylegenerator")
     local buttons = {}
-    StyleDiagnostics.log("create-selector-groups", "count=" .. tostring(#Generator.groups))
+    local group_labels = {
+        body = "เนื้อหาทั่วไป", headings = "หัวข้อ", topic_headings = "หัวข้อย่อยในเนื้อหา",
+        paragraph = "ย่อหน้าทั่วไป", first_paragraph = "ย่อหน้าแรกของบท",
+        quote_paragraphs = "ย่อหน้าภายในกรอบคำพูด", bold_class = "ข้อความที่กำหนดเป็นตัวหนา",
+        small_text = "ข้อความขนาดเล็ก", center_line = "ข้อความสั้นกึ่งกลางหน้า",
+        image_containers = "ตำแหน่งและระยะรอบรูปภาพ", chapter_banner = "รูปภาพแบนเนอร์ประจำบท",
+        ending_images = "รูปภาพท้ายเล่ม / ท้ายตอน", volume_cover = "ภาพปกประจำเล่ม",
+        sequence_blocks = "กลุ่มข้อความหรือลำดับเหตุการณ์",
+        footnote_reference = "ตัวเลขอ้างอิงเชิงอรรถ", footnotes_container = "พื้นที่แสดงเชิงอรรถ",
+        footnotes_heading = "หัวข้อเชิงอรรถ", footnotes_list = "ระยะเยื้องรายการเชิงอรรถ",
+        footnotes_item = "ระยะห่างของเชิงอรรถแต่ละรายการ", back_link = "ลิงก์ย้อนกลับจากเชิงอรรถ",
+        strong_em_paragraphs = "ย่อหน้าทั้งย่อหน้าที่เป็นตัวหนา / ตัวเอียง",
+        inline_bold = "ตัวหนาภายในย่อหน้า", inline_italic = "ตัวเอียงภายในย่อหน้า",
+        chapter_titles = "ชื่อบท", chapter_numbers = "เลขบทและป้ายกำกับบท",
+        centered = "ข้อความที่จัดกึ่งกลาง", images = "ขนาดและการจัดวางรูปภาพ",
+        flex_center = "เส้นหรือองค์ประกอบกึ่งกลาง", chapter_separators = "เส้นคั่นบทและคั่นฉาก",
+        separator_images = "รูปภาพที่ใช้คั่นบท / คั่นฉาก",
+        quotes = "รูปแบบตัวอักษรในคำพูดและวงเล็บ",
+    }
+    local categories = {
+        { title = "เนื้อหาและตัวอักษร", ids = { "body" } },
+        { title = "หัวข้อและชื่อบท", ids = { "headings", "topic_headings", "chapter_titles", "chapter_numbers" } },
+        { title = "ย่อหน้าและการจัดวางข้อความ", ids = { "paragraph", "first_paragraph", "centered", "center_line", "sequence_blocks" } },
+        { title = "ข้อความตัวหนาและตัวเอียง", ids = { "strong_em_paragraphs", "inline_bold", "inline_italic", "bold_class", "small_text" } },
+        { title = "คำพูดและข้อความในวงเล็บ", ids = { "quotes", "quote_paragraphs" } },
+        { title = "รูปภาพและเส้นคั่น", ids = { "images", "image_containers", "chapter_banner", "ending_images", "volume_cover", "flex_center", "chapter_separators", "separator_images" } },
+        { title = "เชิงอรรถและลิงก์อ้างอิง", ids = { "footnote_reference", "footnotes_container", "footnotes_heading", "footnotes_list", "footnotes_item", "back_link" } },
+    }
+    local groups_by_id = {}
     for _, group in ipairs(Generator.groups) do
-        if not group.hidden then
-            local selected = group
-            table.insert(buttons, {{
-                text = selected.title,
-                align = "left",
-                callback = StyleDiagnostics.guard("create-select-group:" .. tostring(selected.id), function()
-                    UIManager:close(self.font_style_group_dialog)
-                    self:onEditFontStyleGroup(selected)
-                end),
-            }})
+        if not group.hidden then groups_by_id[group.id] = group end
+    end
+    StyleDiagnostics.log("create-selector-groups", "count=" .. tostring(#Generator.groups))
+    for _, category in ipairs(categories) do
+        local has_items = false
+        for _, id in ipairs(category.ids) do
+            if groups_by_id[id] then has_items = true end
+        end
+        if has_items then
+            table.insert(buttons, {{ text = "── " .. category.title .. " ──", enabled = false }})
+            for _, id in ipairs(category.ids) do
+                local selected = groups_by_id[id]
+                if selected then
+                    table.insert(buttons, {{
+                        text = group_labels[id] or selected.title,
+                        align = "left",
+                        callback = StyleDiagnostics.guard("create-select-group:" .. tostring(selected.id), function()
+                            UIManager:close(self.font_style_group_dialog)
+                            self:onEditFontStyleGroup(selected)
+                        end),
+                    }})
+                end
+            end
         end
     end
     if self.font_style_path then
@@ -1334,7 +1375,7 @@ function ReaderStyleTweak:onShowFontStyleGroups()
         end,
     }})
     self.font_style_group_dialog = ButtonDialog:new{
-        title = self.font_style_title or _("Create Style Tweaks — choose a selector group"),
+        title = self.font_style_title or "เลือกส่วนของหน้าหนังสือที่ต้องการปรับ",
         buttons = buttons,
         width = math.floor(Screen:getWidth() * 0.9),
         shrink_unneeded_width = true,
@@ -1346,47 +1387,26 @@ function ReaderStyleTweak:onEditFontStyleGroup(group)
     StyleDiagnostics.log("create-open-group", tostring(group and group.id))
     local translate = _
     local property_titles = {
-        ["font-family"] = _("Font family"),
-        ["font-weight"] = _("Font weight"),
-        ["font-style"] = _("Font style"),
-        ["font-size"] = _("Font size"),
-        ["letter-spacing"] = _("Letter spacing"),
-        ["line-height"] = _("Line spacing"),
-        ["color"] = _("Text color"),
-        ["text-indent"] = _("First-line indent"),
-        ["margin-top"] = _("Space before"),
-        ["margin-bottom"] = _("Space after"),
-        ["margin"] = _("Outer spacing"),
-        ["padding"] = _("Inner spacing"),
-        ["padding-left"] = _("Left inner spacing"),
-        ["padding-right"] = _("Right inner spacing"),
-        ["text-align"] = _("Text alignment"),
-        ["text-align-last"] = _("Last-line alignment"),
-        ["word-break"] = _("Word breaking"),
-        ["hyphens"] = _("Hyphenation"),
-        ["background-color"] = _("Background color"),
-        ["box-sizing"] = _("Box sizing"),
-        ["display"] = _("Display"),
-        ["max-width"] = _("Maximum width"),
-        ["max-height"] = _("Maximum height"),
-        ["width"] = _("Width"),
-        ["height"] = _("Height"),
-        ["margin-left"] = _("Left outer spacing"),
-        ["margin-right"] = _("Right outer spacing"),
-        ["vertical-align"] = _("Vertical alignment"),
-        ["text-decoration"] = _("Text decoration"),
-        ["white-space"] = _("White space"),
-        ["object-fit"] = _("Image fitting"),
-        ["border-top"] = _("Top border"),
-        ["border-bottom"] = _("Bottom border"),
-        ["border-left"] = _("Left border"),
-        ["border-right"] = _("Right border"),
-        ["box-shadow"] = _("Shadow"),
-        ["border"] = _("Border"),
-        ["border-radius"] = _("Border radius"),
-        ["border-width"] = _("Border width"),
-        ["border-style"] = _("Border style"),
-        ["border-color"] = _("Border color"),
+        ["font-family"] = "แบบอักษร", ["font-weight"] = "ความหนาตัวอักษร",
+        ["font-style"] = "ลักษณะตัวอักษร", ["font-size"] = "ขนาดตัวอักษร",
+        ["letter-spacing"] = "ระยะห่างระหว่างตัวอักษร", ["line-height"] = "ระยะห่างระหว่างบรรทัด",
+        ["color"] = "สีตัวอักษร", ["text-indent"] = "ระยะเยื้องบรรทัดแรก",
+        ["margin-top"] = "ระยะห่างด้านบน", ["margin-bottom"] = "ระยะห่างด้านล่าง",
+        ["margin"] = "ระยะห่างรอบนอก", ["padding"] = "พื้นที่ขอบด้านใน",
+        ["padding-left"] = "พื้นที่ขอบด้านซ้าย", ["padding-right"] = "พื้นที่ขอบด้านขวา",
+        ["text-align"] = "การจัดแนวข้อความ", ["text-align-last"] = "การจัดแนวบรรทัดสุดท้าย",
+        ["word-break"] = "การตัดคำเมื่อขึ้นบรรทัดใหม่", ["hyphens"] = "การแบ่งคำด้วยยัติภังค์",
+        ["background-color"] = "สีพื้นหลัง", ["box-sizing"] = "วิธีคำนวณขนาดกรอบ",
+        ["display"] = "รูปแบบการแสดงผล", ["max-width"] = "ความกว้างสูงสุด",
+        ["max-height"] = "ความสูงสูงสุด", ["width"] = "ความกว้าง", ["height"] = "ความสูง",
+        ["margin-left"] = "ระยะห่างด้านซ้าย", ["margin-right"] = "ระยะห่างด้านขวา",
+        ["vertical-align"] = "ตำแหน่งแนวตั้ง", ["text-decoration"] = "เส้นตกแต่งข้อความ",
+        ["white-space"] = "การจัดการช่องว่าง", ["object-fit"] = "วิธีปรับภาพให้พอดีกรอบ",
+        ["border-top"] = "เส้นขอบด้านบน", ["border-bottom"] = "เส้นขอบด้านล่าง",
+        ["border-left"] = "เส้นขอบด้านซ้าย", ["border-right"] = "เส้นขอบด้านขวา",
+        ["box-shadow"] = "เงาของกรอบ", ["border"] = "เส้นขอบ",
+        ["border-radius"] = "ความโค้งของมุมกรอบ", ["border-width"] = "ความหนาเส้นขอบ",
+        ["border-style"] = "รูปแบบเส้นขอบ", ["border-color"] = "สีเส้นขอบ",
     }
     local current = self.font_style_parameters[group.id] or {}
     local buttons = {}
@@ -1456,7 +1476,7 @@ function ReaderStyleTweak:onEditFontStyleGroup(group)
         end,
     }})
     self.font_style_property_dialog = ButtonDialog:new{
-        title = group.title,
+        title = ({ body = "เนื้อหาทั่วไป", headings = "หัวข้อ", topic_headings = "หัวข้อย่อยในเนื้อหา", paragraph = "ย่อหน้าทั่วไป", first_paragraph = "ย่อหน้าแรกของบท", quote_paragraphs = "ย่อหน้าภายในกรอบคำพูด", bold_class = "ข้อความที่กำหนดเป็นตัวหนา", small_text = "ข้อความขนาดเล็ก", center_line = "ข้อความสั้นกึ่งกลางหน้า", image_containers = "ตำแหน่งและระยะรอบรูปภาพ", chapter_banner = "รูปภาพแบนเนอร์ประจำบท", ending_images = "รูปภาพท้ายเล่ม / ท้ายตอน", volume_cover = "ภาพปกประจำเล่ม", sequence_blocks = "กลุ่มข้อความหรือลำดับเหตุการณ์", footnote_reference = "ตัวเลขอ้างอิงเชิงอรรถ", footnotes_container = "พื้นที่แสดงเชิงอรรถ", footnotes_heading = "หัวข้อเชิงอรรถ", footnotes_list = "ระยะเยื้องรายการเชิงอรรถ", footnotes_item = "ระยะห่างของเชิงอรรถแต่ละรายการ", back_link = "ลิงก์ย้อนกลับจากเชิงอรรถ", strong_em_paragraphs = "ย่อหน้าทั้งย่อหน้าที่เป็นตัวหนา / ตัวเอียง", inline_bold = "ตัวหนาภายในย่อหน้า", inline_italic = "ตัวเอียงภายในย่อหน้า", chapter_titles = "ชื่อบท", chapter_numbers = "เลขบทและป้ายกำกับบท", centered = "ข้อความที่จัดกึ่งกลาง", images = "ขนาดและการจัดวางรูปภาพ", flex_center = "เส้นหรือองค์ประกอบกึ่งกลาง", chapter_separators = "เส้นคั่นบทและคั่นฉาก", separator_images = "รูปภาพที่ใช้คั่นบท / คั่นฉาก", quotes = "รูปแบบตัวอักษรในคำพูดและวงเล็บ" })[group.id] or group.title,
         buttons = buttons,
         width = math.floor(Screen:getWidth() * 0.9),
         shrink_unneeded_width = true,
