@@ -990,7 +990,7 @@ describe("Font-based CSS generator", function()
             ".footnote-ref { font-size: 0.7em; }",
             ".footnotes li { margin-bottom: 0.8em; }",
             ".back-link { white-space: nowrap; }",
-        }, "\\n")
+        }, "\n")
         local parsed = generator.parse(normal_css)
         assert.equals("1.7em", parsed.topic_headings["font-size"])
         assert.equals("0.5em", parsed.first_paragraph["text-indent"])
