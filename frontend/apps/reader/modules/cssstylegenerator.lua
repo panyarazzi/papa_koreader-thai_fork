@@ -89,7 +89,7 @@ Generator.centeringOverride = table.concat({
     ".chapter-banner, .chapter_banner, .chapter-image, .chapter_image,",
     ".separator, .divider, .chapter-separator, .chapter_separator,",
     ".scene-break, .scene_break,",
-    ".center, p.center, div.center, center, div.flex-center,",
+    ".center, p.center, div.center, center, .flex-center, div.flex-center,",
     ".p_img, .img-container,",
     'p[align="center"], div[align="center"], td[align="center"],',
     'p[style*="text-align: center"], div[style*="text-align: center"],',
@@ -642,7 +642,8 @@ Generator.groups = {
         id = "flex_center",
         optional = true,
         title = _("Flex Center Divider"),
-        selectors = { "div.flex-center" },
+        -- Match by class so XHTML tag-name capitalization cannot prevent styling.
+        selectors = { ".flex-center", "div.flex-center" },
         properties = { "display", "width", "text-align", "text-indent", "margin-top", "margin-bottom", "margin-left", "margin-right", "padding-top", "padding-bottom" },
     },
     {
@@ -1178,14 +1179,10 @@ local function imageSettingsForSave(original_css, parsed, changes)
         -- stored only in the ordinary selector groups.
         copyImageSettings(result, parsed)
     else
-        -- For arbitrary publisher CSS, keep explicit sizing values, but let the
-        -- compatibility defaults center images unless the user changes them.
-        for _, group_id in ipairs({ "images", "centered_images" }) do
-            local value = parsed[group_id] and parsed[group_id]["max-width"]
-            if value and value ~= "" and result.images["max-width"] == nil then
-                result.images["max-width"] = value
-            end
-        end
+        -- Preserve editor-managed layout values already present in publisher CSS.
+        -- Compatibility rules (notably .center-line) are appended later and
+        -- must not silently replace the values the Edit screen just loaded.
+        copyImageSettings(result, parsed)
     end
     for _, group_id in ipairs(IMAGE_SETTINGS_GROUPS) do
         result[group_id] = result[group_id] or {}
