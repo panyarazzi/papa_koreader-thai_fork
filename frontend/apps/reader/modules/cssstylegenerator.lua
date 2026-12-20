@@ -1798,7 +1798,17 @@ local function readEditorOverrideParameters(css)
         return nil, _("The stylesheet contains an incomplete CSS Editor override block.")
     end
     local block = css:sub(first, last + #Generator.EDITOR_OVERRIDE_END - 1)
-    return Generator.parse(block)
+    local parameters = Generator.parse(block)
+    -- The parser also exposes legacy compatibility groups whose selectors
+    -- overlap the visible editor groups. Persist only the canonical UI groups
+    -- (plus the two Quotes subsections) to avoid duplicating the same values
+    -- into multiple rules on every subsequent save.
+    for _, group in ipairs(Generator.groups) do
+        if group.hidden and group.id ~= "blockquote_appearance" and group.id ~= "blockquote_spacing" then
+            parameters[group.id] = nil
+        end
+    end
+    return parameters
 end
 
 -- CSS Editor values represent explicit user intent. Keep them in one final,
@@ -1808,7 +1818,8 @@ local function appendEditorOverride(css, parameters)
     if not clean then return nil, strip_err end
     local lines = { Generator.EDITOR_OVERRIDE_BEGIN }
     for _, group in ipairs(Generator.groups) do
-        local values = parameters and parameters[group.id] or nil
+        local values = (not group.hidden or group.id == "blockquote_appearance" or group.id == "blockquote_spacing")
+            and parameters and parameters[group.id] or nil
         if values then
             local declarations = {}
             for _, property in ipairs(group.properties) do
