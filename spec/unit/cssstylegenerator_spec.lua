@@ -158,8 +158,8 @@ describe("Font-based CSS generator", function()
             inline_italic = { ["font-family"] = "DB Sathorn X", ["font-weight"] = "400" },
         }))
 
-        assert.is_true(css:find("strong,\\nb {", 1, true) ~= nil)
-        assert.is_true(css:find("em,\\ni {", 1, true) ~= nil)
+        assert.is_true(css:find("strong,\nb {", 1, true) ~= nil)
+        assert.is_true(css:find("em,\ni {", 1, true) ~= nil)
         assert.is_true(css:find('font-family: "Sarabun" !important;', 1, true) ~= nil)
         assert.is_true(css:find('font-family: "DB Sathorn X" !important;', 1, true) ~= nil)
         assert.is_true(css:find("/* BEGIN PAPA_GENERATOR_GROUP:inline_bold */", 1, true) ~= nil)
@@ -914,13 +914,13 @@ describe("Font-based CSS generator", function()
             inline_bold = { ["font-weight"] = "700" },
             inline_italic = { ["font-weight"] = "300" },
         }))
-        assert.is_true(css:find("p.strong,\\np.em {", 1, true) ~= nil)
+        assert.is_true(css:find("p.strong,\np.em {", 1, true) ~= nil)
         assert.is_true(css:find("padding-left: 0.5em !important;", 1, true) ~= nil)
         assert.is_true(css:find("padding-right: 0.5em !important;", 1, true) ~= nil)
         assert.is_true(css:find("margin-top: 0.3em !important;", 1, true) ~= nil)
         assert.is_true(css:find("margin-bottom: 0.4em !important;", 1, true) ~= nil)
-        assert.is_true(css:find("strong,\\nb {", 1, true) ~= nil)
-        assert.is_true(css:find("em,\\ni {", 1, true) ~= nil)
+        assert.is_true(css:find("strong,\nb {", 1, true) ~= nil)
+        assert.is_true(css:find("em,\ni {", 1, true) ~= nil)
         assert.is_nil(generator.getGroup("inline_strong"))
         assert.is_nil(generator.getGroup("inline_b"))
         assert.is_nil(generator.getGroup("inline_em"))
@@ -997,7 +997,7 @@ describe("Font-based CSS generator", function()
         local generator = getGenerator()
         local required = {
             "h1.topic", "h1.sub-topic", "h2.topic", "h2.sub-topic", "h2.sub-topic .title",
-            "body p:first-of-type", "blockquote p", ".bold", ".small", "small",
+            "body p:first-of-type:not(.strong):not(.em)", "blockquote p", ".bold", ".small", "small",
             ".center-line", ".center", "p.center", "div.center", "center", "div.flex-center",
             ".p_img", ".img-container", "img", ".chapter-img", ".endvol-img", ".endbook-img",
             ".volimg", "hr", "div.sequence", ".footnote-ref", ".footnotes",
@@ -1030,7 +1030,7 @@ describe("Font-based CSS generator", function()
             ".footnote-ref { font-size: 0.7em; }",
             ".footnotes li { margin-bottom: 0.8em; }",
             ".back-link { white-space: nowrap; }",
-        }, "\\n")
+        }, "\n")
         local parsed = generator.parse(normal_css)
         assert.equals("1.7em", parsed.topic_headings["font-size"])
         assert.equals("0.5em", parsed.first_paragraph["text-indent"])
@@ -1067,7 +1067,7 @@ describe("Font-based CSS generator", function()
                 local first = css:find(label, 1, true)
                 local ending = css:find("/* END PAPA_GENERATOR_GROUP:" .. group.id .. " */", first or 1, true)
                 if first and ending then
-                    local after = css:find("\\n\\n", ending, true)
+                    local after = css:find("\n\n", ending, true)
                     if after then css = css:sub(1, first - 1) .. css:sub(after + 2) end
                 end
             end
