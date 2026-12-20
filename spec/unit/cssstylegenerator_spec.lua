@@ -88,6 +88,7 @@ describe("Font-based CSS generator", function()
 
         local updated = assert(generator.applyChanges(original, {
             paragraph = { ["text-indent"] = "1.25em" },
+            first_paragraph = { ["text-indent"] = "0.5em" },
         }))
 
         -- The generic publisher rule must remain untouched; the editor writes
@@ -97,6 +98,12 @@ describe("Font-based CSS generator", function()
         assert.is_true(updated:find("p.em { text-indent: 0; }", 1, true) ~= nil)
         assert.is_true(updated:find(
             "p:not(.strong):not(.em),\n.body-text,\n.p-body-text {\n    text-indent: 1.25em !important;",
+            1, true
+        ) ~= nil)
+        -- The First Paragraph control needs a more specific selector so it
+        -- can intentionally override the normal Paragraph indent.
+        assert.is_true(updated:find(
+            "body p:first-of-type:not(.strong):not(.em) {\n    text-indent: 0.5em !important;",
             1, true
         ) ~= nil)
     end)
