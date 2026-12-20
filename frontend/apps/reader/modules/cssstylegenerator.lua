@@ -1742,8 +1742,11 @@ end
 
 local function cssGroupSelectorSet(group)
     local set = {}
+    -- Only edit the group's explicit, narrowly-scoped selectors. parse_selectors
+    -- are compatibility fallbacks for reading existing CSS values; treating
+    -- them as editable selectors would let Paragraph edits rewrite a broad
+    -- publisher rule such as "p", including p.strong and p.em.
     for _, selector in ipairs(group.selectors or {}) do set[selector] = true end
-    for _, selector in ipairs(group.parse_selectors or {}) do set[selector] = true end
     return set
 end
 
@@ -1766,7 +1769,8 @@ local function cssFormatEditedValue(group, property, value, original_value)
         -- In edit mode these properties are often newly inserted into a rule
         -- that had no previous margin declaration, so inheriting the source
         -- rule's !important flag is not sufficient.
-        or (group.id == "paragraph" and (property == "margin-top" or property == "margin-bottom"))
+        or (group.id == "paragraph" and (property == "text-indent"
+            or property == "margin-top" or property == "margin-bottom"))
     local keep_important = original_value and original_value:match("!important%s*$") ~= nil
     if (force_important or keep_important) and not formatted:match("!important%s*$") then
         formatted = formatted .. " !important"
