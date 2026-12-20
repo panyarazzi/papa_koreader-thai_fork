@@ -128,6 +128,32 @@ jobs:
           set -euo pipefail
           grep -Fq 'header_font = "Noto Sans Thai"' frontend/document/credocument.lua
 
+      - name: Verify footnote popup font and nested emphasis inheritance
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          footnote = Path("frontend/ui/widget/footnotewidget.lua").read_text()
+          generator = Path("frontend/apps/reader/modules/cssstylegenerator.lua").read_text()
+          required_footnote = (
+              'getFontFaceFilenameAndFaceIndex("Noto Sans Thai", false, false)',
+              './fonts-thai/NotoSansThai/NotoSansThai-Regular.ttf',
+              'T("\\n@font-face',
+              'T("\\nbody, body *',
+          )
+          missing = [item for item in required_footnote if item not in footnote]
+          if missing:
+              raise SystemExit("Footnote popup is not explicitly wired to bundled Noto Sans Thai: " + repr(missing))
+          if "KOReaderSarabun" in footnote or 'getFontFaceFilenameAndFaceIndex("Sarabun"' in footnote:
+              raise SystemExit("Footnote popup still contains a non-Noto fallback")
+          scope = generator.split('"p.strong *, p.em * {"', 1)
+          if len(scope) != 2 or '"    font-weight: inherit !important;"' not in scope[1].split('"}"', 1)[0]:
+              raise SystemExit("Nested descendants do not inherit paragraph font weight")
+          if '"p.strong strong, p.strong b, p.em strong, p.em b {"' not in generator:
+              raise SystemExit("Nested strong/b bold override is missing")
+          PY
+
       - name: Verify blockquote background toggle and e-ink CSS
         run: |
           set -euo pipefail
