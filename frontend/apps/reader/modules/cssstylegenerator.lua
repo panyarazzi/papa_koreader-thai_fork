@@ -57,7 +57,11 @@ Generator.textScopeOverride = table.concat({
     '[class~="quote"] em, [class~="quote"] i,',
     "span.bracket-text em, span.bracket-text i,",
     "p.strong em, p.strong i, p.em em, p.em i {",
-    -- Leave font-style to EPUB semantics; only clear nested highlight fills.
+    -- The global em/i editor group may select a light font weight. Inside
+    -- emphasized paragraphs, keep the paragraph's chosen weight instead.
+    -- This preserves p.strong's bold weight and p.em's configured weight
+    -- while the semantic italic font-style remains unchanged.
+    "    font-weight: inherit !important;",
     "    background-color: transparent !important;",
     "}",
     "",
