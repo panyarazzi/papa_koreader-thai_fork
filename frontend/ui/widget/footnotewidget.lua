@@ -238,24 +238,19 @@ function FootnoteWidget:init()
     local cre = require("document/credocument"):engineInit()
     local font_css = ""
 
-    -- MuPDF does not use KOReader's UI font map, so register the bundled
-    -- Noto Sans Thai Regular explicitly for this HTML popup. Keep Sarabun as a
-    -- defensive fallback if the Noto face cannot be resolved at runtime.
+    -- MuPDF does not use KOReader's UI font map. Register the bundled
+    -- Noto Sans Thai Regular directly for this HTML popup; never silently
+    -- substitute Droid Sans, Noto Sans, or Sarabun.
     local popup_font_family = "KOReaderNotoSansThai"
     local noto_path = cre.getFontFaceFilenameAndFaceIndex("Noto Sans Thai", false, false)
-    if noto_path then
-        font_css = font_css .. T("\\n@font-face { font-family: '%1'; src: url('%2'); font-weight: normal; font-style: normal; }",
-                    popup_font_family, noto_path)
-    else
-        popup_font_family = "KOReaderSarabun"
-        local sarabun_path = cre.getFontFaceFilenameAndFaceIndex("Sarabun", false, false)
-        if sarabun_path then
-            font_css = font_css .. T("\\n@font-face { font-family: '%1'; src: url('%2'); font-weight: normal; font-style: normal; }",
-                        popup_font_family, sarabun_path)
-        end
+    if not noto_path then
+        -- The font is shipped at this fixed path in koreader.7z. Use it directly
+        -- if the font-face index has not yet been populated in MuPDF's cache.
+        noto_path = "./fonts-thai/NotoSansThai/NotoSansThai-Regular.ttf"
     end
-
-    font_css = font_css .. T("\\nbody, body * { font-family: '%1' !important; } body { line-height: 1.2 !important; }\\n",
+    font_css = font_css .. T("\n@font-face { font-family: '%1'; src: url('%2'); font-weight: normal; font-style: normal; }",
+                popup_font_family, noto_path)
+    font_css = font_css .. T("\nbody, body * { font-family: '%1' !important; } body { line-height: 1.2 !important; }\n",
                 popup_font_family)
 
     local text_align_css = ""
