@@ -892,6 +892,35 @@ describe("Font-based CSS generator", function()
         assert.is_nil(generator.getGroup("inline_i"))
     end)
 
+    it("preserves paragraph font weight for nested em/i while keeping strong/b bold", function()
+        local generator = getGenerator()
+        local css = assert(generator.build({
+            strong_em_paragraphs = { ["font-weight"] = "700" },
+            inline_bold = { ["font-weight"] = "700" },
+            inline_italic = { ["font-weight"] = "300" },
+        }))
+
+        -- The global em/i setting must not make nested emphasis thin inside
+        -- either special paragraph. Strong/b remains semantically bold.
+        local nested_italic_start = assert(css:find(
+            "p.strong em, p.strong i, p.em em, p.em i {",
+            1, true
+        ))
+        local nested_italic_end = assert(css:find("}", nested_italic_start, true))
+        local nested_italic_rule = css:sub(nested_italic_start, nested_italic_end)
+        assert.is_true(nested_italic_rule:find("font-weight: inherit !important;", 1, true) ~= nil)
+
+        local nested_bold_start = assert(css:find(
+            "p.strong strong, p.strong b, p.em strong, p.em b {",
+            1, true
+        ))
+        local nested_bold_end = assert(css:find("}", nested_bold_start, true))
+        local nested_bold_rule = css:sub(nested_bold_start, nested_bold_end)
+        assert.is_true(nested_bold_rule:find("font-weight: bold !important;", 1, true) ~= nil)
+        assert.is_true(nested_italic_start > assert(css:find("font-weight: 300 !important;", 1, true)))
+        assert.is_true(nested_bold_start > nested_italic_start)
+    end)
+
     it("scans quoted attribute selectors without stalling when editing", function()
         local generator = getGenerator()
         local original = 'p[data-note="quoted text"] { color: red; }'
