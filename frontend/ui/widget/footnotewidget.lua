@@ -238,47 +238,25 @@ function FootnoteWidget:init()
     local cre = require("document/credocument"):engineInit()
     local font_css = ""
 
-    -- Always provide Sarabun as the popup's reliable fallback. MuPDF does not
-    -- automatically use KOReader's UI font map, so it needs an explicit @font-face.
-    local seen_sarabun_path = {}
-    for i=1, 4 do
-        local bold = i >= 3
-        local italic = i == 2 or i == 4
-        local font_path = cre.getFontFaceFilenameAndFaceIndex("Sarabun", bold, italic)
-        if font_path and not seen_sarabun_path[font_path] then
-            seen_sarabun_path[font_path] = true
-            font_css = font_css .. T("\\n@font-face { font-family: 'KOReaderSarabun'; src: url('%1')%2%3}",
-                        font_path,
-                        bold and "; font-weight: bold" or "",
-                        italic and "; font-style: italic" or "")
+    -- MuPDF does not use KOReader's UI font map, so register the bundled
+    -- Noto Sans Thai Regular explicitly for this HTML popup. Keep Sarabun as a
+    -- defensive fallback if the Noto face cannot be resolved at runtime.
+    local popup_font_family = "KORReaderNotoSansThai"
+    local noto_path = cre.getFontFaceFilenameAndFaceIndex("Noto Sans Thai", false, false)
+    if noto_path then
+        font_css = font_css .. T("\\n@font-face { font-family: '%1'; src: url('%2'); font-weight: normal; font-style: normal; }",
+                    popup_font_family, noto_path)
+    else
+        popup_font_family = "KOReaderSarabun"
+        local sarabun_path = cre.getFontFaceFilenameAndFaceIndex("Sarabun", false, false)
+        if sarabun_path then
+            font_css = font_css .. T("\\n@font-face { font-family: '%1'; src: url('%2'); font-weight: normal; font-style: normal; }",
+                        popup_font_family, sarabun_path)
         end
     end
 
-    -- Keep the optional book-font behavior, but only use it when CREngine can
-    -- resolve the requested face. Otherwise the explicit Sarabun fallback above
-    -- remains active instead of MuPDF choosing Droid Sans/serif by itself.
-    local book_font_css = ""
-    if G_reader_settings:isTrue("footnote_popup_use_book_font") and self.doc_font_name then
-        local seen_font_path = {}
-        for i=1, 4 do
-            local bold = i >= 3
-            local italic = i == 2 or i == 4
-            local font_path = cre.getFontFaceFilenameAndFaceIndex(self.doc_font_name, bold, italic)
-            if font_path and not seen_font_path[font_path] then
-                seen_font_path[font_path] = true
-                book_font_css = book_font_css .. T("\\n@font-face { font-family: 'KOReaderFootnoteFont'; src: url('%1')%2%3}",
-                            font_path,
-                            bold and "; font-weight: bold" or "",
-                            italic and "; font-style: italic" or "")
-            end
-        end
-    end
-    font_css = font_css .. book_font_css
-    if book_font_css ~= "" then
-        font_css = font_css .. "\\nbody, body * { font-family: 'KOReaderFootnoteFont' !important; } body { line-height: 1.2 !important; }\\n"
-    else
-        font_css = font_css .. "\\nbody, body * { font-family: 'KOReaderSarabun' !important; } body { line-height: 1.2 !important; }\\n"
-    end
+    font_css = font_css .. T("\\nbody, body * { font-family: '%1' !important; } body { line-height: 1.2 !important; }\\n",
+                popup_font_family)
 
     local text_align_css = ""
     if G_reader_settings:nilOrTrue("footnote_popup_justify") then
