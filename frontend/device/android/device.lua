@@ -235,7 +235,9 @@ function Device:init()
         end,
     }
 
-    -- Meebook G7S physical page buttons emit Linux key codes 24/25.
+    -- G7S physical page buttons use Linux scan codes 603/604 in Generic.kl.
+    -- Android translates them to KEYCODE_PAGE_UP/PAGE_DOWN (92/93), which
+    -- are the codes received by KOReader's Android input event map.
     -- Match model strings such as "G7S" and "Meebook G7S" alike.
     -- Suppress hold-repeat events while preserving the initial DOWN and final UP.
     local device_model = (android.prop.model or ""):lower()
