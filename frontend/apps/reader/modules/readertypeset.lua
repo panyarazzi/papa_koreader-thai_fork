@@ -127,7 +127,7 @@ function ReaderTypeset:getStyleTweaksCss()
     local tweaks_css = self.ui.styletweak:getCssText()
     local editor_override
     local editor_begin = "/* PAPA_KOREADER_EDITOR_OVERRIDE_BEGIN */"
-    local editor_end = "/* PAPA_KOREADER_EDITOR_END */"
+    local editor_end = "/* PAPA_KOREADER_EDITOR_OVERRIDE_END */"
     if tweaks_css then
         local first = tweaks_css:find(editor_begin, 1, true)
         local last = tweaks_css:find(editor_end, 1, true)
