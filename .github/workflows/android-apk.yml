@@ -320,6 +320,7 @@ jobs:
           grep -Fx 'Path = data/wordbreak/th_weak_words.txt' <<< "${assets}"
           grep -Fx 'Path = data/wordbreak/th_fiction_words.txt' <<< "${assets}"
           grep -Fx 'Path = fonts/urw/NimbusMono-Regular.cff' <<< "${assets}"
+          grep -Fx 'Path = fonts-thai/NotoSansThai/NotoSansThai-Regular.ttf' <<< "${assets}"
           grep -Fx 'Path = fonts-thai/Sarabun/Sarabun-Regular.ttf' <<< "${assets}"
           grep -Fx 'Path = fonts-thai/Sarabun/Sarabun-Bold.ttf' <<< "${assets}"
           grep -Fx 'Path = fonts-thai/Sarabun/Sarabun-Medium.ttf' <<< "${assets}"
