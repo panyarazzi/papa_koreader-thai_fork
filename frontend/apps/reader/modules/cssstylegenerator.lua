@@ -434,7 +434,8 @@ Generator.groups = {
         id = "first_paragraph",
         optional = true,
         title = _("First Paragraph"),
-        selectors = { "body p:first-of-type" },
+        selectors = { "body p:first-of-type:not(.strong):not(.em)" },
+        parse_selectors = { "body p:first-of-type" },
         properties = { "text-indent" },
     },
     {
