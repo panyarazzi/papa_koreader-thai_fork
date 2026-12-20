@@ -108,6 +108,44 @@ describe("Font-based CSS generator", function()
         ) ~= nil)
     end)
 
+    it("persists CSS Editor indent and line-height overrides across repeated edits", function()
+        local generator = getGenerator()
+        local original = table.concat({
+            "p { line-height: 1.2; text-indent: 2em; }",
+            "p.special { line-height: 1.1 !important; }",
+        }, "\n")
+
+        local edited = assert(generator.applyChanges(original, {
+            paragraph = {
+                ["line-height"] = "1.8",
+                ["text-indent"] = "1.5em",
+            },
+            first_paragraph = { ["text-indent"] = "0.5em" },
+        }))
+
+        assert.is_true(edited:find(generator.EDITOR_OVERRIDE_BEGIN, 1, true) ~= nil)
+        local reopened = generator.parse(edited)
+        assert.equals("1.8", reopened.paragraph["line-height"])
+        assert.equals("1.5em", reopened.paragraph["text-indent"])
+        assert.equals("0.5em", reopened.first_paragraph["text-indent"])
+
+        local edited_again = assert(generator.applyChanges(edited, {
+            paragraph = { ["line-height"] = "1.9" },
+        }))
+        local reopened_again = generator.parse(edited_again)
+        assert.equals("1.9", reopened_again.paragraph["line-height"])
+        assert.equals("1.5em", reopened_again.paragraph["text-indent"])
+        local _, marker_count = edited_again:gsub("PAPA_KOREADER_EDITOR_OVERRIDE_BEGIN", "")
+        assert.equals(1, marker_count)
+
+        local cleared = assert(generator.applyChanges(edited_again, {
+            paragraph = { ["text-indent"] = false },
+        }))
+        local after_clear = generator.parse(cleared)
+        assert.equals("2em", after_clear.paragraph["text-indent"])
+        assert.equals("1.9", after_clear.paragraph["line-height"])
+    end)
+
     it("keeps bold and italic inline selectors paired in separate groups", function()
         local generator = getGenerator()
         local css = assert(generator.build({
