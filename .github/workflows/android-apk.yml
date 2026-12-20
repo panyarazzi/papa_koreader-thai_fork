@@ -136,17 +136,26 @@ jobs:
 
           footnote = Path("frontend/ui/widget/footnotewidget.lua").read_text()
           generator = Path("frontend/apps/reader/modules/cssstylegenerator.lua").read_text()
+          scroll_widget = Path("frontend/ui/widget/scrollhtmlwidget.lua").read_text()
+          datastorage = Path("datastorage.lua").read_text()
           required_footnote = (
-              'getFontFaceFilenameAndFaceIndex("Noto Sans Thai", false, false)',
-              './fonts-thai/NotoSansThai/NotoSansThai-Regular.ttf',
+              'font_face = "KOReaderNotoSansThai"',
+              'DataStorage:getDataDir() .. "/fonts/NotoSansThai"',
+              './fonts-thai/NotoSansThai',
+              "src: url('NotoSansThai-Regular.ttf')",
+              'html_resource_directory = noto_resource_directory',
               'T("\\n@font-face',
               'T("\\nbody, body *',
           )
           missing = [item for item in required_footnote if item not in footnote]
           if missing:
-              raise SystemExit("Footnote popup is not explicitly wired to bundled Noto Sans Thai: " + repr(missing))
-          if "KOReaderSarabun" in footnote or 'getFontFaceFilenameAndFaceIndex("Sarabun"' in footnote:
-              raise SystemExit("Footnote popup still contains a non-Noto fallback")
+              raise SystemExit("Footnote popup is not wired to the bundled Noto Sans Thai resource directory: " + repr(missing))
+          if 'html_resource_directory = nil' not in scroll_widget:
+              raise SystemExit("ScrollHtmlWidget does not expose its HTML resource directory")
+          if '"NotoSansThai"' not in datastorage or 'user_fonts_dir .. "/" .. family' not in datastorage:
+              raise SystemExit("Android does not seed the bundled Noto Sans Thai font into the user font directory")
+          if "getFontFaceFilenameAndFaceIndex" in footnote or "Sarabun" in footnote:
+              raise SystemExit("Footnote popup still relies on CRE font lookup or Sarabun")
           scope = generator.split('"p.strong *, p.em * {"', 1)
           if len(scope) != 2 or '"    font-weight: inherit !important;"' not in scope[1].split('"}"', 1)[0]:
               raise SystemExit("Nested descendants do not inherit paragraph font weight")
