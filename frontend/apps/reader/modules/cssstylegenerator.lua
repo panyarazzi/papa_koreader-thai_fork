@@ -1824,7 +1824,7 @@ local function appendEditorOverride(css, parameters)
                 end
             end
             if #declarations > 0 then
-                lines[#lines + 1] = table.concat(group.selectors, ",\\n") .. " {"
+                lines[#lines + 1] = table.concat(group.selectors, ",\n") .. " {"
                 for _, declaration in ipairs(declarations) do
                     lines[#lines + 1] = declaration
                 end
@@ -1834,8 +1834,8 @@ local function appendEditorOverride(css, parameters)
     end
     lines[#lines + 1] = Generator.EDITOR_OVERRIDE_END
     clean = clean:gsub("%s+$", "")
-    if clean ~= "" then clean = clean .. "\\n\\n" end
-    return clean .. table.concat(lines, "\\n") .. "\\n"
+    if clean ~= "" then clean = clean .. "\n\n" end
+    return clean .. table.concat(lines, "\n") .. "\n"
 end
 
 local function mergeEditorOverrideChanges(parameters, changes)
