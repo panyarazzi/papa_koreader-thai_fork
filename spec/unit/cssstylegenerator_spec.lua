@@ -78,6 +78,41 @@ describe("Font-based CSS generator", function()
         assert.is_true(updated:find("text-align: justify !important;", 1, true) ~= nil)
     end)
 
+    it("edits normal paragraph indent through scoped selectors and preserves broad EPUB p rules", function()
+        local generator = getGenerator()
+        local original = table.concat({
+            "p { text-indent: 2em; }",
+            "p.strong { text-indent: 0; }",
+            "p.em { text-indent: 0; }",
+        }, "\n")
+
+        local updated = assert(generator.applyChanges(original, {
+            paragraph = { ["text-indent"] = "1.25em" },
+        }))
+
+        assert.is_true(updated:find("p { text-indent: 2em; }", 1, true) ~= nil)
+        assert.is_true(updated:find("p.strong { text-indent: 0; }", 1, true) ~= nil)
+        assert.is_true(updated:find("p.em { text-indent: 0; }", 1, true) ~= nil)
+        assert.is_true(updated:find(
+            "p:not(.strong):not(.em),\n.body-text,\n.p-body-text {\n    text-indent: 1.25em !important;",
+            1, true
+        ) ~= nil)
+    end)
+
+    it("keeps First Paragraph indent separate from emphasized paragraphs", function()
+        local generator = getGenerator()
+        local original = "p { text-indent: 2em; }"
+        local updated = assert(generator.applyChanges(original, {
+            paragraph = { ["text-indent"] = "1.25em" },
+            first_paragraph = { ["text-indent"] = "0.5em" },
+        }))
+
+        assert.is_true(updated:find(
+            "body p:first-of-type:not(.strong):not(.em) {\n    text-indent: 0.5em !important;",
+            1, true
+        ) ~= nil)
+    end)
+
     it("persists CSS Editor indent and line-height overrides across repeated edits", function()
         local generator = getGenerator()
         local original = table.concat({
