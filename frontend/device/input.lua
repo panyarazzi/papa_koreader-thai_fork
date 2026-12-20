@@ -727,6 +727,14 @@ end
 -- KEYCODE_PAGE_UP/PAGE_DOWN (92/93) before they reach this event map.
 -- Keep the initial DOWN and final UP intact; only KEY_REPEAT is filtered.
 function Input:shouldIgnoreG7SPageKeyEvent(ev, keycode)
+    if self.disable_g7s_page_key_repeat
+        and (keycode == "LPgBack" or keycode == "LPgFwd") then
+        -- Temporary diagnostic: getevent showed no kernel-level repeated DOWN
+        -- for G7S. Log the Android event reaching KOReader so we can distinguish
+        -- KEY_REPEAT from duplicate KEY_PRESS events and identify its key code.
+        logger.info("G7S page key event", "code=" .. tostring(ev.code),
+            "value=" .. tostring(ev.value), "fd=" .. tostring(ev.fd))
+    end
     return self.disable_g7s_page_key_repeat
         and (ev.code == 92 or ev.code == 93)
         and (keycode == "LPgBack" or keycode == "LPgFwd")
