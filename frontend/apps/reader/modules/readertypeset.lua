@@ -119,15 +119,27 @@ function ReaderTypeset:onSaveSettings()
     self.ui.doc_settings:saveSetting("paragraph_spacing", self.paragraph_spacing)
 end
 
--- Append the user's paragraph controls after publisher CSS and all active
--- Style tweaks, without modifying the book's own stylesheet or CSS files.
+-- Append the user's paragraph controls after publisher CSS, without
+-- modifying the book's own stylesheet or CSS files. The CSS Editor's explicit
+-- override block is moved to the end so its selected values remain authoritative
+-- even when the separate Paragraph layout control is enabled.
 function ReaderTypeset:getStyleTweaksCss()
     local tweaks_css = self.ui.styletweak:getCssText()
+    local editor_override
+    local editor_begin = "/* PAPA_KOREADER_EDITOR_OVERRIDE_BEGIN */"
+    local editor_end = "/* PAPA_KOREADER_EDITOR_END */"
+    if tweaks_css then
+        local first = tweaks_css:find(editor_begin, 1, true)
+        local last = tweaks_css:find(editor_end, 1, true)
+        if first and last and last > first then
+            editor_override = tweaks_css:sub(first, last + #editor_end - 1)
+            tweaks_css = tweaks_css:sub(1, first - 1) .. tweaks_css:sub(last + #editor_end)
+        end
+    end
     if self.paragraph_layout_enabled then
         local paragraph_css = string.format([[
 /* KOReader user-controlled paragraph layout.
- * Match KOReader's publisher-style-resistant paragraph indentation:
- * author stylesheets may otherwise override a broad body p selector.
+ * This remains a fallback for paragraphs without an explicit CSS Editor value.
  */
 body p, body p[class], body p[id] {
     text-indent: %.2fem !important;
@@ -144,6 +156,13 @@ p {
             tweaks_css = tweaks_css .. "\n" .. paragraph_css
         else
             tweaks_css = paragraph_css
+        end
+    end
+    if editor_override then
+        if tweaks_css and tweaks_css ~= "" then
+            tweaks_css = tweaks_css .. "\n" .. editor_override
+        else
+            tweaks_css = editor_override
         end
     end
     return tweaks_css
