@@ -945,6 +945,13 @@ describe("Font-based CSS generator", function()
         local nested_italic_rule = css:sub(nested_italic_start, nested_italic_end)
         assert.is_true(nested_italic_rule:find("font-weight: inherit !important;", 1, true) ~= nil)
 
+        -- All descendants inherit the styled paragraph's weight, including
+        -- intermediary spans that wrap an em/i element in real EPUB markup.
+        local paragraph_scope_start = assert(css:find("p.strong *, p.em * {", 1, true))
+        local paragraph_scope_end = assert(css:find("}", paragraph_scope_start, true))
+        local paragraph_scope = css:sub(paragraph_scope_start, paragraph_scope_end)
+        assert.is_true(paragraph_scope:find("font-weight: inherit !important;", 1, true) ~= nil)
+
         local nested_bold_start = assert(css:find(
             "p.strong strong, p.strong b, p.em strong, p.em b {",
             1, true
