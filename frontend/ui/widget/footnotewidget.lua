@@ -241,7 +241,7 @@ function FootnoteWidget:init()
     -- MuPDF does not use KOReader's UI font map, so register the bundled
     -- Noto Sans Thai Regular explicitly for this HTML popup. Keep Sarabun as a
     -- defensive fallback if the Noto face cannot be resolved at runtime.
-    local popup_font_family = "KORReaderNotoSansThai"
+    local popup_font_family = "KOReaderNotoSansThai"
     local noto_path = cre.getFontFaceFilenameAndFaceIndex("Noto Sans Thai", false, false)
     if noto_path then
         font_css = font_css .. T("\\n@font-face { font-family: '%1'; src: url('%2'); font-weight: normal; font-style: normal; }",
