@@ -722,11 +722,13 @@ function Input:resetModifierKeys()
     self.keyboard_toggle_tapped = nil
 end
 
--- Suppress EV_KEY auto-repeat for the G7S physical page keys.
--- Keep every DOWN and UP event intact; only KEY_REPEAT is filtered.
+-- Suppress Android auto-repeat for the G7S physical page keys.
+-- The kernel scan codes 603/604 are translated by Generic.kl to Android
+-- KEYCODE_PAGE_UP/PAGE_DOWN (92/93) before they reach this event map.
+-- Keep the initial DOWN and final UP intact; only KEY_REPEAT is filtered.
 function Input:shouldIgnoreG7SPageKeyEvent(ev, keycode)
     return self.disable_g7s_page_key_repeat
-        and (ev.code == 24 or ev.code == 25)
+        and (ev.code == 92 or ev.code == 93)
         and (keycode == "LPgBack" or keycode == "LPgFwd")
         and ev.value == KEY_REPEAT
 end
