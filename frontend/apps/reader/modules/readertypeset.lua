@@ -123,6 +123,19 @@ end
 -- Style tweaks, without modifying the book's own stylesheet or CSS files.
 function ReaderTypeset:getStyleTweaksCss()
     local tweaks_css = self.ui.styletweak:getCssText()
+    local editor_overrides = {}
+    local editor_begin = "/* PAPA_KOREADER_EDITOR_OVERRIDE_BEGIN */"
+    local editor_end = "/* PAPA_KOREADER_EDITOR_OVERRIDE_END */"
+    if tweaks_css then
+        while true do
+            local first = tweaks_css:find(editor_begin, 1, true)
+            if not first then break end
+            local last = tweaks_css:find(editor_end, first + #editor_begin, true)
+            if not last then break end
+            editor_overrides[#editor_overrides + 1] = tweaks_css:sub(first, last + #editor_end - 1)
+            tweaks_css = tweaks_css:sub(1, first - 1) .. tweaks_css:sub(last + #editor_end)
+        end
+    end
     if self.paragraph_layout_enabled then
         local paragraph_css = string.format([[
 /* KOReader user-controlled paragraph layout.
@@ -144,6 +157,14 @@ p {
             tweaks_css = tweaks_css .. "\n" .. paragraph_css
         else
             tweaks_css = paragraph_css
+        end
+    end
+    if #editor_overrides > 0 then
+        local override_css = table.concat(editor_overrides, "\n")
+        if tweaks_css and tweaks_css ~= "" then
+            tweaks_css = tweaks_css .. "\n" .. override_css
+        else
+            tweaks_css = override_css
         end
     end
     return tweaks_css

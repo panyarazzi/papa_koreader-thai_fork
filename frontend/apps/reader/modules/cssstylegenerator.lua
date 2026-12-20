@@ -18,6 +18,8 @@ Generator.CENTERING_OVERRIDE_BEGIN = "/* PAPA_KOREADER_CENTERING_OVERRIDE_BEGIN 
 Generator.CENTERING_OVERRIDE_END = "/* PAPA_KOREADER_CENTERING_OVERRIDE_END */"
 Generator.TEXT_SCOPE_OVERRIDE_BEGIN = "/* PAPA_KOREADER_TEXT_SCOPE_OVERRIDE_BEGIN */"
 Generator.TEXT_SCOPE_OVERRIDE_END = "/* PAPA_KOREADER_TEXT_SCOPE_OVERRIDE_END */"
+Generator.EDITOR_OVERRIDE_BEGIN = "/* PAPA_KOREADER_EDITOR_OVERRIDE_BEGIN */"
+Generator.EDITOR_OVERRIDE_END = "/* PAPA_KOREADER_EDITOR_OVERRIDE_END */"
 
 -- Keep nested text inside styled paragraphs and quote containers in the
 -- typography scope of their parent. Preserve semantic bold/italic emphasis.
@@ -55,7 +57,8 @@ Generator.textScopeOverride = table.concat({
     '[class~="quote"] em, [class~="quote"] i,',
     "span.bracket-text em, span.bracket-text i,",
     "p.strong em, p.strong i, p.em em, p.em i {",
-    -- Leave font-style to EPUB semantics; only clear nested highlight fills.
+    -- Keep the paragraph's selected weight while preserving EPUB italic semantics.
+    "    font-weight: inherit !important;",
     "    background-color: transparent !important;",
     "}",
     "",
@@ -187,6 +190,15 @@ local function stripMarkedBlocks(css, begin_marker, end_marker, error_message)
         local after = last + #end_marker
         css = css:sub(1, first - 1) .. css:sub(after)
     end
+end
+
+local function stripEditorOverride(css)
+    return stripMarkedBlocks(
+        css,
+        Generator.EDITOR_OVERRIDE_BEGIN,
+        Generator.EDITOR_OVERRIDE_END,
+        _("The stylesheet contains an incomplete CSS Editor override block.")
+    )
 end
 
 local function stripCenteringOverride(css)
@@ -434,7 +446,8 @@ Generator.groups = {
         id = "first_paragraph",
         optional = true,
         title = _("First Paragraph"),
-        selectors = { "body p:first-of-type" },
+        selectors = { "body p:first-of-type:not(.strong):not(.em)" },
+        parse_selectors = { "body p:first-of-type" },
         properties = { "text-indent" },
     },
     {
@@ -1742,8 +1755,11 @@ end
 
 local function cssGroupSelectorSet(group)
     local set = {}
+    -- Only edit the group's explicit, narrowly-scoped selectors. parse_selectors
+    -- are compatibility fallbacks for reading existing CSS values; treating
+    -- them as editable selectors would let Paragraph edits rewrite a broad
+    -- publisher rule such as "p", including p.strong and p.em.
     for _, selector in ipairs(group.selectors or {}) do set[selector] = true end
-    for _, selector in ipairs(group.parse_selectors or {}) do set[selector] = true end
     return set
 end
 
@@ -1766,12 +1782,86 @@ local function cssFormatEditedValue(group, property, value, original_value)
         -- In edit mode these properties are often newly inserted into a rule
         -- that had no previous margin declaration, so inheriting the source
         -- rule's !important flag is not sufficient.
-        or (group.id == "paragraph" and (property == "margin-top" or property == "margin-bottom"))
+        or (group.id == "paragraph" and (property == "text-indent"
+            or property == "margin-top" or property == "margin-bottom"))
     local keep_important = original_value and original_value:match("!important%s*$") ~= nil
     if (force_important or keep_important) and not formatted:match("!important%s*$") then
         formatted = formatted .. " !important"
     end
     return formatted
+end
+
+local function readEditorOverrideParameters(css)
+    local first = css:find(Generator.EDITOR_OVERRIDE_BEGIN, 1, true)
+    local last = css:find(Generator.EDITOR_OVERRIDE_END, 1, true)
+    if not first and not last then return {} end
+    if not first or not last or last < first then
+        return nil, _("The stylesheet contains an incomplete CSS Editor override block.")
+    end
+    local block = css:sub(first, last + #Generator.EDITOR_OVERRIDE_END - 1)
+    local parameters = Generator.parse(block)
+    -- The parser also exposes legacy compatibility groups whose selectors
+    -- overlap the visible editor groups. Persist only the canonical UI groups
+    -- (plus the two Quotes subsections) to avoid duplicating the same values
+    -- into multiple rules on every subsequent save.
+    for _, group in ipairs(Generator.groups) do
+        if group.hidden and group.id ~= "blockquote_appearance" and group.id ~= "blockquote_spacing" then
+            parameters[group.id] = nil
+        end
+    end
+    return parameters
+end
+
+-- CSS Editor values represent explicit user intent. Keep them in one final,
+-- replaceable block so later publisher declarations cannot silently win.
+local function appendEditorOverride(css, parameters)
+    local clean, strip_err = stripEditorOverride(css)
+    if not clean then return nil, strip_err end
+    local lines = { Generator.EDITOR_OVERRIDE_BEGIN }
+    for _, group in ipairs(Generator.groups) do
+        local values = (not group.hidden or group.id == "blockquote_appearance" or group.id == "blockquote_spacing")
+            and parameters and parameters[group.id] or nil
+        if values then
+            local declarations = {}
+            for _, property in ipairs(group.properties) do
+                local value = values[property]
+                if value ~= nil and value ~= "" and value ~= false then
+                    local valid, validation_error = validateProperty(property, value)
+                    if not valid then return nil, validation_error end
+                    local formatted = cssQuoteEditedValue(property, value)
+                    if not formatted:match("!important%s*$") then
+                        formatted = formatted .. " !important"
+                    end
+                    declarations[#declarations + 1] = "    " .. property .. ": " .. formatted .. ";"
+                end
+            end
+            if #declarations > 0 then
+                lines[#lines + 1] = table.concat(group.selectors, ",\n") .. " {"
+                for _, declaration in ipairs(declarations) do
+                    lines[#lines + 1] = declaration
+                end
+                lines[#lines + 1] = "}"
+            end
+        end
+    end
+    lines[#lines + 1] = Generator.EDITOR_OVERRIDE_END
+    clean = clean:gsub("%s+$", "")
+    if clean ~= "" then clean = clean .. "\n\n" end
+    return clean .. table.concat(lines, "\n") .. "\n"
+end
+
+local function mergeEditorOverrideChanges(parameters, changes)
+    for group_id, values in pairs(changes or {}) do
+        parameters[group_id] = parameters[group_id] or {}
+        for property, value in pairs(values) do
+            if value == false or value == nil or value == "" then
+                parameters[group_id][property] = nil
+            else
+                parameters[group_id][property] = value
+            end
+        end
+    end
+    return parameters
 end
 
 function Generator.applyChanges(original_css, changes, on_stage)
@@ -1785,8 +1875,15 @@ function Generator.applyChanges(original_css, changes, on_stage)
     if type(original_css) ~= "string" then
         return nil, _("The original stylesheet is not readable.")
     end
+    local editor_override_parameters, editor_override_err = readEditorOverrideParameters(source_css)
+    if not editor_override_parameters then return nil, editor_override_err end
+    editor_override_parameters = mergeEditorOverrideChanges(editor_override_parameters, changes)
+    stage("strip-editor-override-begin")
+    local clean_css, clean_err = stripEditorOverride(original_css)
+    stage("strip-editor-override-end")
+    if not clean_css then return nil, clean_err end
     stage("strip-centering-begin")
-    local clean_css, clean_err = stripCenteringOverride(original_css)
+    clean_css, clean_err = stripCenteringOverride(clean_css)
     stage("strip-centering-end")
     if not clean_css then return nil, clean_err end
     stage("strip-text-scope-begin")
@@ -1821,7 +1918,9 @@ function Generator.applyChanges(original_css, changes, on_stage)
     css, append_err = appendParagraphAfterBlockquoteSpacing(css, parsed.paragraph and parsed.paragraph["margin-top"])
     stage("append-paragraph-spacing-end")
         if not css then return nil, append_err end
-        return finalizeQuoteBackground(css, nil, false, parsed)
+        css, append_err = finalizeQuoteBackground(css, nil, false, parsed)
+        if not css then return nil, append_err end
+        return appendEditorOverride(css, editor_override_parameters)
     end
 
     local rules = {}
@@ -1861,7 +1960,9 @@ function Generator.applyChanges(original_css, changes, on_stage)
         local explicit_change = appearance_change
         if explicit_change == nil then explicit_change = legacy_change end
         local explicitly_cleared = appearance_change == false or legacy_change == false
-        return finalizeQuoteBackground(css, explicit_change ~= false and explicit_change or nil, explicitly_cleared, parsed)
+        css, append_err = finalizeQuoteBackground(css, explicit_change ~= false and explicit_change or nil, explicitly_cleared, parsed)
+        if not css then return nil, append_err end
+        return appendEditorOverride(css, editor_override_parameters)
     end
 
     for group_index, group in ipairs(Generator.groups) do
@@ -2041,7 +2142,9 @@ function Generator.applyChanges(original_css, changes, on_stage)
     local explicit_change = appearance_change
     if explicit_change == nil then explicit_change = legacy_change end
     local explicitly_cleared = appearance_change == false or legacy_change == false
-    return finalizeQuoteBackground(css, explicit_change ~= false and explicit_change or nil, explicitly_cleared, parsed)
+    css, append_err = finalizeQuoteBackground(css, explicit_change ~= false and explicit_change or nil, explicitly_cleared, parsed)
+    if not css then return nil, append_err end
+    return appendEditorOverride(css, editor_override_parameters)
 end
 
 return Generator

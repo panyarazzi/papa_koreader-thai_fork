@@ -78,6 +78,79 @@ describe("Font-based CSS generator", function()
         assert.is_true(updated:find("text-align: justify !important;", 1, true) ~= nil)
     end)
 
+    it("edits normal paragraph indent through scoped selectors and preserves broad EPUB p rules", function()
+        local generator = getGenerator()
+        local original = table.concat({
+            "p { text-indent: 2em; }",
+            "p.strong { text-indent: 0; }",
+            "p.em { text-indent: 0; }",
+        }, "\n")
+
+        local updated = assert(generator.applyChanges(original, {
+            paragraph = { ["text-indent"] = "1.25em" },
+        }))
+
+        assert.is_true(updated:find("p { text-indent: 2em; }", 1, true) ~= nil)
+        assert.is_true(updated:find("p.strong { text-indent: 0; }", 1, true) ~= nil)
+        assert.is_true(updated:find("p.em { text-indent: 0; }", 1, true) ~= nil)
+        assert.is_true(updated:find(
+            "p:not(.strong):not(.em),\n.body-text,\n.p-body-text {\n    text-indent: 1.25em !important;",
+            1, true
+        ) ~= nil)
+    end)
+
+    it("keeps First Paragraph indent separate from emphasized paragraphs", function()
+        local generator = getGenerator()
+        local original = "p { text-indent: 2em; }"
+        local updated = assert(generator.applyChanges(original, {
+            paragraph = { ["text-indent"] = "1.25em" },
+            first_paragraph = { ["text-indent"] = "0.5em" },
+        }))
+
+        assert.is_true(updated:find(
+            "body p:first-of-type:not(.strong):not(.em) {\n    text-indent: 0.5em !important;",
+            1, true
+        ) ~= nil)
+    end)
+
+    it("persists CSS Editor indent and line-height overrides across repeated edits", function()
+        local generator = getGenerator()
+        local original = table.concat({
+            "p { line-height: 1.2; text-indent: 2em; }",
+            "p.special { line-height: 1.1 !important; }",
+        }, "\n")
+
+        local edited = assert(generator.applyChanges(original, {
+            paragraph = {
+                ["line-height"] = "1.8",
+                ["text-indent"] = "1.5em",
+            },
+            first_paragraph = { ["text-indent"] = "0.5em" },
+        }))
+
+        assert.is_true(edited:find(generator.EDITOR_OVERRIDE_BEGIN, 1, true) ~= nil)
+        local reopened = generator.parse(edited)
+        assert.equals("1.8", reopened.paragraph["line-height"])
+        assert.equals("1.5em", reopened.paragraph["text-indent"])
+        assert.equals("0.5em", reopened.first_paragraph["text-indent"])
+
+        local edited_again = assert(generator.applyChanges(edited, {
+            paragraph = { ["line-height"] = "1.9" },
+        }))
+        local reopened_again = generator.parse(edited_again)
+        assert.equals("1.9", reopened_again.paragraph["line-height"])
+        assert.equals("1.5em", reopened_again.paragraph["text-indent"])
+        local _, marker_count = edited_again:gsub("PAPA_KOREADER_EDITOR_OVERRIDE_BEGIN", "")
+        assert.equals(1, marker_count)
+
+        local cleared = assert(generator.applyChanges(edited_again, {
+            paragraph = { ["text-indent"] = false },
+        }))
+        local after_clear = generator.parse(cleared)
+        assert.equals("2em", after_clear.paragraph["text-indent"])
+        assert.equals("1.9", after_clear.paragraph["line-height"])
+    end)
+
     it("keeps bold and italic inline selectors paired in separate groups", function()
         local generator = getGenerator()
         local css = assert(generator.build({
@@ -85,8 +158,8 @@ describe("Font-based CSS generator", function()
             inline_italic = { ["font-family"] = "DB Sathorn X", ["font-weight"] = "400" },
         }))
 
-        assert.is_true(css:find("strong,\\nb {", 1, true) ~= nil)
-        assert.is_true(css:find("em,\\ni {", 1, true) ~= nil)
+        assert.is_true(css:find("strong,\nb {", 1, true) ~= nil)
+        assert.is_true(css:find("em,\ni {", 1, true) ~= nil)
         assert.is_true(css:find('font-family: "Sarabun" !important;', 1, true) ~= nil)
         assert.is_true(css:find('font-family: "DB Sathorn X" !important;', 1, true) ~= nil)
         assert.is_true(css:find("/* BEGIN PAPA_GENERATOR_GROUP:inline_bold */", 1, true) ~= nil)
@@ -841,17 +914,46 @@ describe("Font-based CSS generator", function()
             inline_bold = { ["font-weight"] = "700" },
             inline_italic = { ["font-weight"] = "300" },
         }))
-        assert.is_true(css:find("p.strong,\\np.em {", 1, true) ~= nil)
+        assert.is_true(css:find("p.strong,\np.em {", 1, true) ~= nil)
         assert.is_true(css:find("padding-left: 0.5em !important;", 1, true) ~= nil)
         assert.is_true(css:find("padding-right: 0.5em !important;", 1, true) ~= nil)
         assert.is_true(css:find("margin-top: 0.3em !important;", 1, true) ~= nil)
         assert.is_true(css:find("margin-bottom: 0.4em !important;", 1, true) ~= nil)
-        assert.is_true(css:find("strong,\\nb {", 1, true) ~= nil)
-        assert.is_true(css:find("em,\\ni {", 1, true) ~= nil)
+        assert.is_true(css:find("strong,\nb {", 1, true) ~= nil)
+        assert.is_true(css:find("em,\ni {", 1, true) ~= nil)
         assert.is_nil(generator.getGroup("inline_strong"))
         assert.is_nil(generator.getGroup("inline_b"))
         assert.is_nil(generator.getGroup("inline_em"))
         assert.is_nil(generator.getGroup("inline_i"))
+    end)
+
+    it("preserves paragraph font weight for nested em/i while keeping strong/b bold", function()
+        local generator = getGenerator()
+        local css = assert(generator.build({
+            strong_em_paragraphs = { ["font-weight"] = "700" },
+            inline_bold = { ["font-weight"] = "700" },
+            inline_italic = { ["font-weight"] = "300" },
+        }))
+
+        -- The global em/i setting must not make nested emphasis thin inside
+        -- either special paragraph. Strong/b remains semantically bold.
+        local nested_italic_start = assert(css:find(
+            "p.strong em, p.strong i, p.em em, p.em i {",
+            1, true
+        ))
+        local nested_italic_end = assert(css:find("}", nested_italic_start, true))
+        local nested_italic_rule = css:sub(nested_italic_start, nested_italic_end)
+        assert.is_true(nested_italic_rule:find("font-weight: inherit !important;", 1, true) ~= nil)
+
+        local nested_bold_start = assert(css:find(
+            "p.strong strong, p.strong b, p.em strong, p.em b {",
+            1, true
+        ))
+        local nested_bold_end = assert(css:find("}", nested_bold_start, true))
+        local nested_bold_rule = css:sub(nested_bold_start, nested_bold_end)
+        assert.is_true(nested_bold_rule:find("font-weight: bold !important;", 1, true) ~= nil)
+        assert.is_true(nested_italic_start > assert(css:find("font-weight: 300 !important;", 1, true)))
+        assert.is_true(nested_bold_start > nested_italic_start)
     end)
 
     it("scans quoted attribute selectors without stalling when editing", function()
@@ -895,7 +997,7 @@ describe("Font-based CSS generator", function()
         local generator = getGenerator()
         local required = {
             "h1.topic", "h1.sub-topic", "h2.topic", "h2.sub-topic", "h2.sub-topic .title",
-            "body p:first-of-type", "blockquote p", ".bold", ".small", "small",
+            "body p:first-of-type:not(.strong):not(.em)", "blockquote p", ".bold", ".small", "small",
             ".center-line", ".center", "p.center", "div.center", "center", "div.flex-center",
             ".p_img", ".img-container", "img", ".chapter-img", ".endvol-img", ".endbook-img",
             ".volimg", "hr", "div.sequence", ".footnote-ref", ".footnotes",
@@ -928,7 +1030,7 @@ describe("Font-based CSS generator", function()
             ".footnote-ref { font-size: 0.7em; }",
             ".footnotes li { margin-bottom: 0.8em; }",
             ".back-link { white-space: nowrap; }",
-        }, "\\n")
+        }, "\n")
         local parsed = generator.parse(normal_css)
         assert.equals("1.7em", parsed.topic_headings["font-size"])
         assert.equals("0.5em", parsed.first_paragraph["text-indent"])
@@ -965,7 +1067,7 @@ describe("Font-based CSS generator", function()
                 local first = css:find(label, 1, true)
                 local ending = css:find("/* END PAPA_GENERATOR_GROUP:" .. group.id .. " */", first or 1, true)
                 if first and ending then
-                    local after = css:find("\\n\\n", ending, true)
+                    local after = css:find("\n\n", ending, true)
                     if after then css = css:sub(1, first - 1) .. css:sub(after + 2) end
                 end
             end
