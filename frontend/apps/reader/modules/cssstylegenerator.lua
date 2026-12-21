@@ -115,19 +115,10 @@ Generator.centeringOverride = table.concat({
     "    text-indent: 0 !important;",
     "}",
     "",
-    "/* p.em is a semantic italic paragraph; descendants inherit this state. */",
-    "p.em {",
-    "    font-style: italic !important;",
-    "}",
-    "p.em span.bracket-text, p.em span.bracket-text * {",
-    "    font-style: inherit !important;",
-    "}",
-    "p.em, p.em > *, p.em span.bracket-text, p.em span.bracket-text * {",
-    "    font-style: italic !important;",
-    "}",
+    "/* Preserve EPUB emphasis semantics; do not force font-style in this compatibility block. */",
     "",
     "/* Global horizontal centering for every content image. KOReader retains vertical image handling. */",
-    "img {",
+    "img, svg, image {",
     "    display: block !important;",
     "    max-width: 85% !important;",
     "    margin-left: auto !important;",
@@ -1551,9 +1542,16 @@ function Generator.read(css)
                     if not allowed_property then
                         return nil, _("The generated stylesheet contains an unsupported declaration.")
                     end
-                    -- Generated values are stored as plain editor values. The
-                    -- serializer restores !important consistently on rebuild.
-                    value = value:gsub("%s*!important%s*$", "")
+                    -- Font family names are exposed without CSS quotes/priority.
+                    -- Image compatibility values are likewise returned as plain
+                    -- values because their dedicated override block owns priority.
+                    if property == "font-family" then
+                        value = value:gsub("%s*!important%s*$", "")
+                    elseif group.id == "images" or group.id == "centered" or group.id == "flex_center"
+                        or group.id == "center_line" or group.id == "image_containers"
+                        or group.id == "centered_images" then
+                        value = value:gsub("%s*!important%s*$", "")
+                    end
                     if property == "font-family" then
                         value = unquoteFamily(value)
                     end
