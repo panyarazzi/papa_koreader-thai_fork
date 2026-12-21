@@ -1189,15 +1189,19 @@ local function appendCenteringOverride(css, include_text_scope, parameters, incl
     clean = clean:gsub("%s+$", "")
     if clean ~= "" then clean = clean .. "\n\n" end
     clean = clean .. Generator.centeringOverride .. "\n\n"
-    if include_paragraph_emphasis then
-        clean = clean .. "/* PAPA_KOREADER_PARAGRAPH_EMPHASIS_OVERRIDE_BEGIN */\n"
-            .. "p.em { font-style: italic !important; }\n"
-            .. "/* PAPA_KOREADER_PARAGRAPH_EMPHASIS_OVERRIDE_END */\n\n"
-    end
     clean = clean .. buildImageSettingsOverride(parameters) .. "\n"
     -- Add inheritance protection only when an editor typography scope is set.
+    -- The semantic p.em paragraph rule lives inside this replaceable block so
+    -- repeated edits never accumulate compatibility CSS.
     if include_text_scope then
-        clean = clean .. "\n" .. Generator.textScopeOverride .. "\n"
+        local text_scope = Generator.textScopeOverride
+        if include_paragraph_emphasis then
+            text_scope = text_scope:gsub(
+                Generator.TEXT_SCOPE_OVERRIDE_END,
+                "p.em {\\n    font-style: italic !important;\\n}\\n" .. Generator.TEXT_SCOPE_OVERRIDE_END
+            )
+        end
+        clean = clean .. "\n" .. text_scope .. "\n"
     end
     return clean
 end
