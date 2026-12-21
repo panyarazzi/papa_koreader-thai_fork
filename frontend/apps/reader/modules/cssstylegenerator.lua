@@ -149,7 +149,7 @@ Generator.centeringOverride = table.concat({
 -- cascade position and is replaced, never accumulated, on every save.
 local function buildImageSettingsOverride(parameters)
     local lines = { Generator.IMAGE_SETTINGS_OVERRIDE_BEGIN }
-    for _, group_id in ipairs({ "images", "centered", "flex_center", "center_line", "image_containers" }) do
+    for _, group_id in ipairs({ "images", "centered", "flex_center", "center_line", "image_containers", "centered_images" }) do
         local group = Generator.getGroup(group_id)
         local values = parameters and parameters[group_id] or {}
         local declarations = {}
@@ -1125,14 +1125,16 @@ end
 
 local function copyImageSettings(target, source)
     target.images = target.images or {}
-    -- Preserve the old maximum-width value, but stop carrying legacy vertical,
-    -- display and margin controls into the new global horizontal-centering model.
-    local legacy_width = source and source.centered_images and source.centered_images["max-width"]
-    local global_width = source and source.images and source.images["max-width"]
-    if global_width and global_width ~= "" then
-        target.images["max-width"] = global_width
-    elseif legacy_width and legacy_width ~= "" then
-        target.images["max-width"] = legacy_width
+    target.centered_images = target.centered_images or {}
+    for _, group_id in ipairs({ "images", "centered_images" }) do
+        local values = source and source[group_id]
+        if values then
+            for property, value in pairs(values) do
+                if value ~= nil and value ~= "" then
+                    target[group_id][property] = value
+                end
+            end
+        end
     end
 end
 
@@ -1156,11 +1158,13 @@ local function imageSettingsForSave(original_css, parsed, changes)
             end
         end
     end
-    for property, value in pairs(changes and changes.images or {}) do
-        if value == false or value == nil or value == "" then
-            result.images[property] = nil
-        else
-            result.images[property] = value
+    for _, group_id in ipairs({ "images", "centered_images" }) do
+        for property, value in pairs(changes and changes[group_id] or {}) do
+            if value == false or value == nil or value == "" then
+                result[group_id][property] = nil
+            else
+                result[group_id][property] = value
+            end
         end
     end
     return result
