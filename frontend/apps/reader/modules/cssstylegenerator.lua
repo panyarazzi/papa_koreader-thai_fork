@@ -34,6 +34,7 @@ Generator.textScopeOverride = table.concat({
     "p.strong *, p.em * {",
     "    font-family: inherit !important;",
     "    font-size: inherit !important;",
+    "    font-weight: inherit !important;",
     "    line-height: inherit !important;",
     "    color: inherit !important;",
     "}",
@@ -114,19 +115,10 @@ Generator.centeringOverride = table.concat({
     "    text-indent: 0 !important;",
     "}",
     "",
-    "/* p.em is a semantic italic paragraph; descendants inherit this state. */",
-    "p.em {",
-    "    font-style: italic !important;",
-    "}",
-    "p.em span.bracket-text, p.em span.bracket-text * {",
-    "    font-style: inherit !important;",
-    "}",
-    "p.em, p.em > *, p.em span.bracket-text, p.em span.bracket-text * {",
-    "    font-style: italic !important;",
-    "}",
+    "/* Preserve EPUB emphasis semantics; do not force font-style in this compatibility block. */",
     "",
     "/* Global horizontal centering for every content image. KOReader retains vertical image handling. */",
-    "img {",
+    "img, svg, image {",
     "    display: block !important;",
     "    max-width: 85% !important;",
     "    margin-left: auto !important;",
@@ -148,7 +140,7 @@ Generator.centeringOverride = table.concat({
 -- cascade position and is replaced, never accumulated, on every save.
 local function buildImageSettingsOverride(parameters)
     local lines = { Generator.IMAGE_SETTINGS_OVERRIDE_BEGIN }
-    for _, group_id in ipairs({ "images", "centered", "flex_center", "center_line", "image_containers" }) do
+    for _, group_id in ipairs({ "images", "centered", "flex_center", "center_line", "image_containers", "centered_images" }) do
         local group = Generator.getGroup(group_id)
         local values = parameters and parameters[group_id] or {}
         local declarations = {}
@@ -687,7 +679,7 @@ Generator.groups = {
     {
         id = "quotes",
         title = _("Quotes"),
-        selectors = { "blockquote", ".blockquote", ".quote", '[class~="blockquote"]', '[class~="quote"]', "span.bracket-text" },
+        selectors = { "blockquote", "span.bracket-text", ".blockquote", ".quote", '[class~="blockquote"]', '[class~="quote"]' },
         properties = { "font-family", "font-weight", "font-size", "line-height", "color" },
     },
     {
@@ -712,7 +704,7 @@ Generator.groups = {
 }
 
 local function hasTextScopeParameters(parameters)
-    local group_ids = { "strong_em_paragraphs", "quotes" }
+    local group_ids = { "strong_em_paragraphs", "inline_bold", "inline_italic", "quotes" }
     for _, group_id in ipairs(group_ids) do
         local group = Generator.getGroup(group_id)
         local values = parameters and parameters[group_id]
@@ -1124,14 +1116,16 @@ end
 
 local function copyImageSettings(target, source)
     target.images = target.images or {}
-    -- Preserve the old maximum-width value, but stop carrying legacy vertical,
-    -- display and margin controls into the new global horizontal-centering model.
-    local legacy_width = source and source.centered_images and source.centered_images["max-width"]
-    local global_width = source and source.images and source.images["max-width"]
-    if global_width and global_width ~= "" then
-        target.images["max-width"] = global_width
-    elseif legacy_width and legacy_width ~= "" then
-        target.images["max-width"] = legacy_width
+    target.centered_images = target.centered_images or {}
+    for _, group_id in ipairs({ "images", "centered_images" }) do
+        local values = source and source[group_id]
+        if values then
+            for property, value in pairs(values) do
+                if value ~= nil and value ~= "" then
+                    target[group_id][property] = value
+                end
+            end
+        end
     end
 end
 
@@ -1155,11 +1149,13 @@ local function imageSettingsForSave(original_css, parsed, changes)
             end
         end
     end
-    for property, value in pairs(changes and changes.images or {}) do
-        if value == false or value == nil or value == "" then
-            result.images[property] = nil
-        else
-            result.images[property] = value
+    for _, group_id in ipairs({ "images", "centered_images" }) do
+        for property, value in pairs(changes and changes[group_id] or {}) do
+            if value == false or value == nil or value == "" then
+                result[group_id][property] = nil
+            else
+                result[group_id][property] = value
+            end
         end
     end
     return result
@@ -1174,7 +1170,16 @@ local function stripTextScopeOverride(css)
     )
 end
 
-local function appendCenteringOverride(css, include_text_scope, parameters)
+local function hasParagraphEmphasisParameters(parameters)
+    local values = parameters and parameters.strong_em_paragraphs
+    if not values then return false end
+    for _, value in pairs(values) do
+        if value ~= nil and value ~= "" and value ~= false then return true end
+    end
+    return false
+end
+
+local function appendCenteringOverride(css, include_text_scope, parameters, include_paragraph_emphasis)
     local clean, err = stripCenteringOverride(css)
     if not clean then return nil, err end
     clean, err = stripTextScopeOverride(clean)
@@ -1186,8 +1191,19 @@ local function appendCenteringOverride(css, include_text_scope, parameters)
     clean = clean .. Generator.centeringOverride .. "\n\n"
     clean = clean .. buildImageSettingsOverride(parameters) .. "\n"
     -- Add inheritance protection only when an editor typography scope is set.
+    -- The semantic p.em paragraph rule lives inside this replaceable block so
+    -- repeated edits never accumulate compatibility CSS.
     if include_text_scope then
-        clean = clean .. "\n" .. Generator.textScopeOverride .. "\n"
+        local text_scope = Generator.textScopeOverride
+        if include_paragraph_emphasis then
+            local ending = text_scope:find(Generator.TEXT_SCOPE_OVERRIDE_END, 1, true)
+            if ending then
+                text_scope = text_scope:sub(1, ending - 1)
+                    .. "p.em {\\n    font-style: italic !important;\\n}\\n"
+                    .. text_scope:sub(ending)
+            end
+        end
+        clean = clean .. "\n" .. text_scope .. "\n"
     end
     return clean
 end
@@ -1400,6 +1416,47 @@ function Generator.build(parameters, cleared)
     if type(parameters) ~= "table" then
         return nil, _("Style parameters are missing.")
     end
+    -- The visible Quotes page accepts typography plus legacy appearance values.
+    -- Serialize appearance values through their dedicated scoped groups so
+    -- Blockquote layout remains separate and Bracket Text receives shared
+    -- background/shadow values without inventing a second editor page.
+    local normalized_parameters = {}
+    for group_id, values in pairs(parameters) do
+        normalized_parameters[group_id] = {}
+        if type(values) == "table" then
+            for property, value in pairs(values) do
+                normalized_parameters[group_id][property] = value
+            end
+        end
+    end
+    local quote_values = normalized_parameters.quotes or {}
+    local appearance_properties = {
+        ["text-indent"] = true, ["text-align"] = true, ["text-align-last"] = true,
+        ["background-color"] = true, padding = true, ["box-sizing"] = true,
+        ["max-width"] = true, ["box-shadow"] = true, border = true,
+        ["border-radius"] = true, ["border-width"] = true,
+        ["border-style"] = true, ["border-color"] = true,
+    }
+    for property, value in pairs(quote_values) do
+        if appearance_properties[property] then
+            normalized_parameters.blockquote_appearance = normalized_parameters.blockquote_appearance or {}
+            normalized_parameters.blockquote_appearance[property] = value
+            if property == "background-color" or property == "box-shadow" then
+                normalized_parameters.bracket_text = normalized_parameters.bracket_text or {}
+                normalized_parameters.bracket_text[property] = value
+            end
+            quote_values[property] = nil
+        elseif property == "display" then
+            normalized_parameters.bracket_text = normalized_parameters.bracket_text or {}
+            normalized_parameters.bracket_text[property] = value
+            quote_values[property] = nil
+        elseif property == "margin" then
+            normalized_parameters.blockquote = normalized_parameters.blockquote or {}
+            normalized_parameters.blockquote[property] = value
+            quote_values[property] = nil
+        end
+    end
+    parameters = normalized_parameters
     local lines = {
         "/* " .. Generator.FORMAT_ID .. " v" .. Generator.FORMAT_VERSION .. " */",
         "/* Generated by Papa_KoReader Font-based CSS Generator. */",
@@ -1472,7 +1529,7 @@ function Generator.build(parameters, cleared)
             lines[#lines + 1] = ""
         end
     end
-    local css, err = appendCenteringOverride(table.concat(lines, "\n"), true, parameters)
+    local css, err = appendCenteringOverride(table.concat(lines, "\n"), hasTextScopeParameters(parameters), parameters, hasParagraphEmphasisParameters(parameters))
     if not css then return nil, err end
     css, err = appendBlockquoteLayoutOverride(css)
     if not css then return nil, err end
@@ -1546,10 +1603,17 @@ function Generator.read(css)
                     if not allowed_property then
                         return nil, _("The generated stylesheet contains an unsupported declaration.")
                     end
-                    -- The font picker needs a plain family name, but all
-                    -- other editor values must retain their exact override flag.
+                    -- Font family names are exposed without CSS quotes/priority.
+                    -- Image compatibility values are likewise returned as plain
+                    -- values because their dedicated override block owns priority.
                     if property == "font-family" then
                         value = value:gsub("%s*!important%s*$", "")
+                    elseif group.id == "images" or group.id == "centered" or group.id == "flex_center"
+                        or group.id == "center_line" or group.id == "image_containers"
+                        or group.id == "centered_images" then
+                        value = value:gsub("%s*!important%s*$", "")
+                    end
+                    if property == "font-family" then
                         value = unquoteFamily(value)
                     end
                     parameters[group.id][property] = value
@@ -1784,6 +1848,8 @@ local function cssFormatEditedValue(group, property, value, original_value)
         -- rule's !important flag is not sufficient.
         or (group.id == "paragraph" and (property == "text-indent"
             or property == "margin-top" or property == "margin-bottom"))
+        or (group.id == "strong_em_paragraphs" and (property == "text-indent"
+            or property == "padding-left" or property == "padding-right" or property == "text-align"))
     local keep_important = original_value and original_value:match("!important%s*$") ~= nil
     if (force_important or keep_important) and not formatted:match("!important%s*$") then
         formatted = formatted .. " !important"
@@ -1875,6 +1941,44 @@ function Generator.applyChanges(original_css, changes, on_stage)
     if type(original_css) ~= "string" then
         return nil, _("The original stylesheet is not readable.")
     end
+    -- Accept legacy/combined Quotes-page values while keeping block layout
+    -- and inline bracket styling in their narrowly-scoped compatibility groups.
+    local normalized_changes = {}
+    for group_id, values in pairs(changes or {}) do
+        normalized_changes[group_id] = {}
+        for property, value in pairs(values) do
+            normalized_changes[group_id][property] = value
+        end
+    end
+    local quote_changes = normalized_changes.quotes or {}
+    local appearance_properties = {
+        ["text-indent"] = true, ["text-align"] = true, ["text-align-last"] = true,
+        ["background-color"] = true, padding = true, ["box-sizing"] = true,
+        ["max-width"] = true, ["box-shadow"] = true, border = true,
+        ["border-radius"] = true, ["border-width"] = true,
+        ["border-style"] = true, ["border-color"] = true,
+    }
+    local bracket_properties = { ["background-color"] = true, ["box-shadow"] = true, display = true }
+    for property, value in pairs(quote_changes) do
+        if property == "margin" then
+            normalized_changes.blockquote = normalized_changes.blockquote or {}
+            normalized_changes.blockquote[property] = value
+            quote_changes[property] = nil
+        elseif appearance_properties[property] then
+            normalized_changes.blockquote_appearance = normalized_changes.blockquote_appearance or {}
+            normalized_changes.blockquote_appearance[property] = value
+            if bracket_properties[property] then
+                normalized_changes.bracket_text = normalized_changes.bracket_text or {}
+                normalized_changes.bracket_text[property] = value
+            end
+            quote_changes[property] = nil
+        elseif property == "display" then
+            normalized_changes.bracket_text = normalized_changes.bracket_text or {}
+            normalized_changes.bracket_text[property] = value
+            quote_changes[property] = nil
+        end
+    end
+    changes = normalized_changes
     local editor_override_parameters, editor_override_err = readEditorOverrideParameters(source_css)
     if not editor_override_parameters then return nil, editor_override_err end
     editor_override_parameters = mergeEditorOverrideChanges(editor_override_parameters, changes)
@@ -1908,7 +2012,7 @@ function Generator.applyChanges(original_css, changes, on_stage)
         local parsed = Generator.parse(original_css)
         local keep_text_scope = hasTextScopeParameters(parsed)
         local image_settings = imageSettingsForSave(source_css, parsed, nil)
-        local css, append_err = appendCenteringOverride(original_css, keep_text_scope, image_settings)
+        local css, append_err = appendCenteringOverride(original_css, keep_text_scope, image_settings, hasParagraphEmphasisParameters(parsed))
         if not css then return nil, append_err end
         stage("append-quote-layout-begin")
     css, append_err = appendBlockquoteLayoutOverride(css, parsed)
@@ -1949,7 +2053,7 @@ function Generator.applyChanges(original_css, changes, on_stage)
         local parsed = Generator.parse(original_css)
         local keep_text_scope = hasTextScopeParameters(parsed) or hasQuoteChanges(changes)
         local image_settings = imageSettingsForSave(source_css, parsed, changes)
-        local css, append_err = appendCenteringOverride(original_css, keep_text_scope, image_settings)
+        local css, append_err = appendCenteringOverride(original_css, keep_text_scope, image_settings, hasParagraphEmphasisParameters(parsed))
         if not css then return nil, append_err end
         css, append_err = appendBlockquoteLayoutOverride(css, parsed)
         if not css then return nil, append_err end
@@ -2130,7 +2234,7 @@ function Generator.applyChanges(original_css, changes, on_stage)
     local keep_text_scope = hasTextScopeParameters(parsed) or hasQuoteChanges(changes)
     local image_settings = imageSettingsForSave(original_css, parsed, changes)
     stage("append-centering-begin")
-    local css, append_err = appendCenteringOverride(result, keep_text_scope, image_settings)
+    local css, append_err = appendCenteringOverride(result, keep_text_scope, image_settings, hasParagraphEmphasisParameters(parsed))
     stage("append-centering-end")
     if not css then return nil, append_err end
     css, append_err = appendBlockquoteLayoutOverride(css, parsed)

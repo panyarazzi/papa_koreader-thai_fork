@@ -3,6 +3,7 @@ local Blitbuffer = require("ffi/blitbuffer")
 local BottomContainer = require("ui/widget/container/bottomcontainer")
 local CenterContainer = require("ui/widget/container/centercontainer")
 local Device = require("device")
+local DataStorage = require("datastorage")
 local Event = require("ui/event")
 local FrameContainer = require("ui/widget/container/framecontainer")
 local Geom = require("ui/geometry")
@@ -120,7 +121,7 @@ local FootnoteWidget = InputContainer:extend{
     html = nil,
     css = nil,
     -- font_face can't really be overridden, it needs to be known by MuPDF
-    font_face = "Sarabun",
+    font_face = "KOReaderNotoSansThai",
     -- For the doc_* values, we expect to be provided with the real
     -- (already scaled) sizes in screen pixels
     doc_font_size = Screen:scaleBySize(18),
@@ -235,27 +236,23 @@ function FootnoteWidget:init()
         font_size = self.doc_font_size + (G_reader_settings:readSetting("footnote_popup_relative_font_size") or -2)
     end
 
-    local cre = require("document/credocument"):engineInit()
     local font_css = ""
 
-    -- MuPDF does not use KOReader's UI font map, so register the bundled
-    -- Noto Sans Thai Regular explicitly for this HTML popup. Keep Sarabun as a
-    -- defensive fallback if the Noto face cannot be resolved at runtime.
-    local popup_font_family = "KOReaderNotoSansThai"
-    local noto_path = cre.getFontFaceFilenameAndFaceIndex("Noto Sans Thai", false, false)
-    if noto_path then
-        font_css = font_css .. T("\\n@font-face { font-family: '%1'; src: url('%2'); font-weight: normal; font-style: normal; }",
-                    popup_font_family, noto_path)
+    -- MuPDF 1.28 only loads document @font-face resources from the HTML
+    -- resource directory. On Android, the bundled Thai fonts are seeded into
+    -- KOReader's user font directory; on other platforms, use the packaged
+    -- fonts-thai directory directly.
+    local noto_resource_directory
+    if Device:isAndroid() then
+        noto_resource_directory = DataStorage:getDataDir() .. "/fonts/NotoSansThai"
     else
-        popup_font_family = "KOReaderSarabun"
-        local sarabun_path = cre.getFontFaceFilenameAndFaceIndex("Sarabun", false, false)
-        if sarabun_path then
-            font_css = font_css .. T("\\n@font-face { font-family: '%1'; src: url('%2'); font-weight: normal; font-style: normal; }",
-                        popup_font_family, sarabun_path)
-        end
+        noto_resource_directory = "./fonts-thai/NotoSansThai"
     end
 
-    font_css = font_css .. T("\\nbody, body * { font-family: '%1' !important; } body { line-height: 1.2 !important; }\\n",
+    local popup_font_family = "KOReaderNotoSansThai"
+    font_css = font_css .. T("\n@font-face { font-family: '%1'; src: url('NotoSansThai-Regular.ttf'); font-weight: normal; font-style: normal; }",
+                popup_font_family)
+    font_css = font_css .. T("\nbody, body * { font-family: '%1' !important; } body { line-height: 1.2 !important; }\n",
                 popup_font_family)
 
     local text_align_css = ""
@@ -314,6 +311,7 @@ function FootnoteWidget:init()
         html_body = self.html,
         is_xhtml = true,
         css = css,
+        html_resource_directory = noto_resource_directory,
         default_font_size = font_size,
         width = htmlwidget_width,
         height = htmlwidget_height,
