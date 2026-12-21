@@ -688,7 +688,7 @@ Generator.groups = {
     {
         id = "quotes",
         title = _("Quotes"),
-        selectors = { "blockquote", ".blockquote", ".quote", '[class~="blockquote"]', '[class~="quote"]', "span.bracket-text" },
+        selectors = { "blockquote", "span.bracket-text", ".blockquote", ".quote", '[class~="blockquote"]', '[class~="quote"]' },
         properties = { "font-family", "font-weight", "font-size", "line-height", "color" },
     },
     {
@@ -713,7 +713,7 @@ Generator.groups = {
 }
 
 local function hasTextScopeParameters(parameters)
-    local group_ids = { "strong_em_paragraphs", "quotes" }
+    local group_ids = { "strong_em_paragraphs", "inline_bold", "inline_italic", "quotes" }
     for _, group_id in ipairs(group_ids) do
         local group = Generator.getGroup(group_id)
         local values = parameters and parameters[group_id]
@@ -1473,7 +1473,7 @@ function Generator.build(parameters, cleared)
             lines[#lines + 1] = ""
         end
     end
-    local css, err = appendCenteringOverride(table.concat(lines, "\n"), true, parameters)
+    local css, err = appendCenteringOverride(table.concat(lines, "\n"), hasTextScopeParameters(parameters), parameters)
     if not css then return nil, err end
     css, err = appendBlockquoteLayoutOverride(css)
     if not css then return nil, err end
@@ -1547,10 +1547,10 @@ function Generator.read(css)
                     if not allowed_property then
                         return nil, _("The generated stylesheet contains an unsupported declaration.")
                     end
-                    -- The font picker needs a plain family name, but all
-                    -- other editor values must retain their exact override flag.
+                    -- Generated values are stored as plain editor values. The
+                    -- serializer restores !important consistently on rebuild.
+                    value = value:gsub("%s*!important%s*$", "")
                     if property == "font-family" then
-                        value = value:gsub("%s*!important%s*$", "")
                         value = unquoteFamily(value)
                     end
                     parameters[group.id][property] = value
@@ -1785,6 +1785,8 @@ local function cssFormatEditedValue(group, property, value, original_value)
         -- rule's !important flag is not sufficient.
         or (group.id == "paragraph" and (property == "text-indent"
             or property == "margin-top" or property == "margin-bottom"))
+        or (group.id == "strong_em_paragraphs" and (property == "text-indent"
+            or property == "padding-left" or property == "padding-right" or property == "text-align"))
     local keep_important = original_value and original_value:match("!important%s*$") ~= nil
     if (force_important or keep_important) and not formatted:match("!important%s*$") then
         formatted = formatted .. " !important"
