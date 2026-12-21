@@ -252,7 +252,7 @@ function FootnoteWidget:init()
     local popup_font_family = "KOReaderNotoSansThai"
     font_css = font_css .. T("\n@font-face { font-family: '%1'; src: url('NotoSansThai-Regular.ttf'); font-weight: normal; font-style: normal; }",
                 popup_font_family)
-    font_css = font_css .. T("\nbody, body * { font-family: '%1' !important; } body { line-height: 1.2 !important; }\n",
+    font_css = font_css .. T("\nbody, body * { font-family: '%1' !important; } body { line-height: 1.4 !important; }\n",
                 popup_font_family)
 
     local text_align_css = ""
