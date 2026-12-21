@@ -1882,6 +1882,44 @@ function Generator.applyChanges(original_css, changes, on_stage)
     if type(original_css) ~= "string" then
         return nil, _("The original stylesheet is not readable.")
     end
+    -- Accept legacy/combined Quotes-page values while keeping block layout
+    -- and inline bracket styling in their narrowly-scoped compatibility groups.
+    local normalized_changes = {}
+    for group_id, values in pairs(changes or {}) do
+        normalized_changes[group_id] = {}
+        for property, value in pairs(values) do
+            normalized_changes[group_id][property] = value
+        end
+    end
+    local quote_changes = normalized_changes.quotes or {}
+    local appearance_properties = {
+        ["text-indent"] = true, ["text-align"] = true, ["text-align-last"] = true,
+        ["background-color"] = true, padding = true, ["box-sizing"] = true,
+        ["max-width"] = true, ["box-shadow"] = true, border = true,
+        ["border-radius"] = true, ["border-width"] = true,
+        ["border-style"] = true, ["border-color"] = true,
+    }
+    local bracket_properties = { ["background-color"] = true, ["box-shadow"] = true, display = true }
+    for property, value in pairs(quote_changes) do
+        if property == "margin" then
+            normalized_changes.blockquote = normalized_changes.blockquote or {}
+            normalized_changes.blockquote[property] = value
+            quote_changes[property] = nil
+        elseif appearance_properties[property] then
+            normalized_changes.blockquote_appearance = normalized_changes.blockquote_appearance or {}
+            normalized_changes.blockquote_appearance[property] = value
+            if bracket_properties[property] then
+                normalized_changes.bracket_text = normalized_changes.bracket_text or {}
+                normalized_changes.bracket_text[property] = value
+            end
+            quote_changes[property] = nil
+        elseif property == "display" then
+            normalized_changes.bracket_text = normalized_changes.bracket_text or {}
+            normalized_changes.bracket_text[property] = value
+            quote_changes[property] = nil
+        end
+    end
+    changes = normalized_changes
     local editor_override_parameters, editor_override_err = readEditorOverrideParameters(source_css)
     if not editor_override_parameters then return nil, editor_override_err end
     editor_override_parameters = mergeEditorOverrideChanges(editor_override_parameters, changes)
