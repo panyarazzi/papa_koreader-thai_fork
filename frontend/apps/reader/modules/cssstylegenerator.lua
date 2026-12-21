@@ -1170,7 +1170,16 @@ local function stripTextScopeOverride(css)
     )
 end
 
-local function appendCenteringOverride(css, include_text_scope, parameters)
+local function hasParagraphEmphasisParameters(parameters)
+    local values = parameters and parameters.strong_em_paragraphs
+    if not values then return false end
+    for _, value in pairs(values) do
+        if value ~= nil and value ~= "" and value ~= false then return true end
+    end
+    return false
+end
+
+local function appendCenteringOverride(css, include_text_scope, parameters, include_paragraph_emphasis)
     local clean, err = stripCenteringOverride(css)
     if not clean then return nil, err end
     clean, err = stripTextScopeOverride(clean)
@@ -1180,6 +1189,11 @@ local function appendCenteringOverride(css, include_text_scope, parameters)
     clean = clean:gsub("%s+$", "")
     if clean ~= "" then clean = clean .. "\n\n" end
     clean = clean .. Generator.centeringOverride .. "\n\n"
+    if include_paragraph_emphasis then
+        clean = clean .. "/* PAPA_KOREADER_PARAGRAPH_EMPHASIS_OVERRIDE_BEGIN */\n"
+            .. "p.em { font-style: italic !important; }\n"
+            .. "/* PAPA_KOREADER_PARAGRAPH_EMPHASIS_OVERRIDE_END */\n\n"
+    end
     clean = clean .. buildImageSettingsOverride(parameters) .. "\n"
     -- Add inheritance protection only when an editor typography scope is set.
     if include_text_scope then
@@ -1468,7 +1482,7 @@ function Generator.build(parameters, cleared)
             lines[#lines + 1] = ""
         end
     end
-    local css, err = appendCenteringOverride(table.concat(lines, "\n"), hasTextScopeParameters(parameters), parameters)
+    local css, err = appendCenteringOverride(table.concat(lines, "\n"), hasTextScopeParameters(parameters), parameters, hasParagraphEmphasisParameters(parameters))
     if not css then return nil, err end
     css, err = appendBlockquoteLayoutOverride(css)
     if not css then return nil, err end
@@ -1951,7 +1965,7 @@ function Generator.applyChanges(original_css, changes, on_stage)
         local parsed = Generator.parse(original_css)
         local keep_text_scope = hasTextScopeParameters(parsed)
         local image_settings = imageSettingsForSave(source_css, parsed, nil)
-        local css, append_err = appendCenteringOverride(original_css, keep_text_scope, image_settings)
+        local css, append_err = appendCenteringOverride(original_css, keep_text_scope, image_settings, hasParagraphEmphasisParameters(parsed))
         if not css then return nil, append_err end
         stage("append-quote-layout-begin")
     css, append_err = appendBlockquoteLayoutOverride(css, parsed)
@@ -1992,7 +2006,7 @@ function Generator.applyChanges(original_css, changes, on_stage)
         local parsed = Generator.parse(original_css)
         local keep_text_scope = hasTextScopeParameters(parsed) or hasQuoteChanges(changes)
         local image_settings = imageSettingsForSave(source_css, parsed, changes)
-        local css, append_err = appendCenteringOverride(original_css, keep_text_scope, image_settings)
+        local css, append_err = appendCenteringOverride(original_css, keep_text_scope, image_settings, hasParagraphEmphasisParameters(parsed))
         if not css then return nil, append_err end
         css, append_err = appendBlockquoteLayoutOverride(css, parsed)
         if not css then return nil, append_err end
@@ -2173,7 +2187,7 @@ function Generator.applyChanges(original_css, changes, on_stage)
     local keep_text_scope = hasTextScopeParameters(parsed) or hasQuoteChanges(changes)
     local image_settings = imageSettingsForSave(original_css, parsed, changes)
     stage("append-centering-begin")
-    local css, append_err = appendCenteringOverride(result, keep_text_scope, image_settings)
+    local css, append_err = appendCenteringOverride(result, keep_text_scope, image_settings, hasParagraphEmphasisParameters(parsed))
     stage("append-centering-end")
     if not css then return nil, append_err end
     css, append_err = appendBlockquoteLayoutOverride(css, parsed)
