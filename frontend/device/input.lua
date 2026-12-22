@@ -838,10 +838,11 @@ function Input:handleKeyBoardEv(ev)
         return self.event_map_adapter[keycode](ev)
     end
 
-    -- Keep Android Volume Up/Down remote mappings stable across screen rotations when requested.
+    -- Keep Android remote page-turn mappings stable across screen rotations when requested.
+    -- Android keycodes: 24/25 = VOLUME_UP/DOWN, 92/93 = PAGE_UP/DOWN.
     local keep_remote_mapping = self.device:isAndroid()
         and G_reader_settings:isTrue("keep_remote_button_mapping")
-        and (ev.code == 24 or ev.code == 25)
+        and (ev.code == 24 or ev.code == 25 or ev.code == 92 or ev.code == 93)
 
     -- take device rotation into account
     local rota = self.device.screen:getRotationMode()
