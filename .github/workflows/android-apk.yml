@@ -67,7 +67,7 @@ jobs:
           if channel == "test":
               # Test builds are allowed from numbered revision branches so
               # each revision can be validated without changing the release baseline.
-              match = re.fullmatch(r"refs/heads/(Rev\\.\\d{3}(?:\\.\\d{2})?)", branch)
+              match = re.fullmatch(r"refs/heads/(Rev\.\d{3}(?:\.\d{2})?)", branch)
               if not match:
                   raise SystemExit("Test APKs must be built from a numbered Rev.NNN branch.")
               revision_branch = match.group(1)
@@ -114,7 +114,7 @@ jobs:
           }
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
               for key, value in values.items():
-                  env.write(f"{key}={value}\\n")
+                  env.write(f"{key}={value}\n")
           print(f"Prepared {channel} build: {apk_name}")
           PY
 
@@ -125,7 +125,7 @@ jobs:
           grep -Fq 'function FrontLightWidget:buildLayout()' "${source_file}"
           grep -Fq 'self.layout = {}' "${source_file}"
           test "$(grep -Fc 'self:buildLayout()' "${source_file}")" -eq 2
-          if grep -Eq 'function FrontLightWidget:layout\\(\\)|self:layout\\(\\)' "${source_file}"; then
+          if grep -Eq 'function FrontLightWidget:layout\(\)|self:layout\(\)' "${source_file}"; then
             echo "FrontLightWidget still calls the shadowed layout name" >&2
             exit 1
           fi
@@ -158,25 +158,25 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y \\
-            autoconf \\
-            automake \\
-            build-essential \\
-            ca-certificates \\
-            cmake \\
-            gcc-multilib \\
-            gettext \\
-            git \\
-            libtool \\
-            libtool-bin \\
-            meson \\
-            nasm \\
-            ninja-build \\
-            openjdk-17-jdk-headless \\
-            p7zip-full \\
-            patch \\
-            pkg-config \\
-            unzip \\
+          sudo apt-get install --no-install-recommends -y \
+            autoconf \
+            automake \
+            build-essential \
+            ca-certificates \
+            cmake \
+            gcc-multilib \
+            gettext \
+            git \
+            libtool \
+            libtool-bin \
+            meson \
+            nasm \
+            ninja-build \
+            openjdk-17-jdk-headless \
+            p7zip-full \
+            patch \
+            pkg-config \
+            unzip \
             wget
 
       - name: Fetch thirdparty
@@ -212,9 +212,9 @@ jobs:
         run: |
           tester="${RUNNER_TEMP}/thaiwordbreak-test"
           g++ -std=c++17 -O2 -I crengine/src tests/thaiwordbreak/test_thaiwordbreak.cpp -o "${tester}"
-          results="$("${tester}" cr3gui/data/wordbreak/th_words.txt cr3gui/data/wordbreak/th_weak_words.txt \\
+          results="$("${tester}" cr3gui/data/wordbreak/th_words.txt cr3gui/data/wordbreak/th_weak_words.txt \
             tests/thaiwordbreak/fiction_sentences.txt cr3gui/data/wordbreak/th_fiction_words.txt)"
-          printf '%s\\n' "${results}"
+          printf '%s\n' "${results}"
           grep -Fxq 'breaks: good=21 BAD=0 not found=0' <<< "${results}"
 
       - name: Embed build metadata for Help About
@@ -281,11 +281,11 @@ jobs:
           else
             # Test builds use an isolated temporary key; they do not affect
             # the persistent signing identity used by Release APK updates.
-            keytool -genkeypair -noprompt -v \\
-              -keystore "${signing_keystore}" \\
-              -storetype JKS \\
-              -storepass android -keypass android \\
-              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \\
+            keytool -genkeypair -noprompt -v \
+              -keystore "${signing_keystore}" \
+              -storetype JKS \
+              -storepass android -keypass android \
+              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
             store_password="android"
             key_alias="androiddebugkey"
@@ -294,17 +294,17 @@ jobs:
 
           sanitized_apk="${RUNNER_TEMP}/koreader-unsigned-sanitized.apk"
           cp "${unsigned_apk}" "${sanitized_apk}"
-          zip -d "${sanitized_apk}" \\
-            'META-INF/com/android/build/gradle/app-metadata.properties' \\
-            'META-INF/version-control-info.textproto' \\
+          zip -d "${sanitized_apk}" \
+            'META-INF/com/android/build/gradle/app-metadata.properties' \
+            'META-INF/version-control-info.textproto' \
             'META-INF/*.kotlin_module' || true
           "${build_tools}/zipalign" -f -p 4 "${sanitized_apk}" "${RUNNER_TEMP}/koreader-aligned.apk"
-          "${build_tools}/apksigner" sign \\
-            --ks "${signing_keystore}" \\
-            --ks-key-alias "${key_alias}" \\
-            --ks-pass "pass:${store_password}" \\
-            --key-pass "pass:${key_password}" \\
-            --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \\
+          "${build_tools}/apksigner" sign \
+            --ks "${signing_keystore}" \
+            --ks-key-alias "${key_alias}" \
+            --ks-pass "pass:${store_password}" \
+            --key-pass "pass:${key_password}" \
+            --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
             --out "${APK_NAME}" "${RUNNER_TEMP}/koreader-aligned.apk"
           "${build_tools}/apksigner" verify --verbose --print-certs "${APK_NAME}"
           rm -f "${signing_keystore}"
@@ -335,7 +335,7 @@ jobs:
         run: |
           set -euo pipefail
           build_tools="$(find "${ANDROID_HOME}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
-          actual_id="$("${build_tools}/aapt" dump badging "${APK_NAME}" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")"
+          actual_id="$("${build_tools}/aapt" dump badging "${APK_NAME}" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")"
           expected_id="org.koreader.launcher${ANDROID_APP_ID_SUFFIX}"
           if [[ "${actual_id}" != "${expected_id}" ]]; then
             echo "Wrong APK application ID: expected ${expected_id}, got ${actual_id}" >&2
