@@ -63,7 +63,7 @@ If you need to do so, you'll have to use the UI toggles.]]),
 
         table.insert(rotation_table, {
             text = _("Keep remote button mapping"),
-            help_text = _("When checked, Android Volume Up/Down inputs (including Bluetooth remotes and other Android input devices) keep their page-turn direction across screen rotations. Other keys and non-Android devices keep the normal rotation behavior."),
+            help_text = _("When checked, Android Volume Up/Down and Page Up/Down inputs (including Bluetooth remotes and other Android input devices) keep their page-turn direction across screen rotations. Other keys and non-Android devices keep the normal rotation behavior."),
             checked_func = function()
                 return G_reader_settings:isTrue("keep_remote_button_mapping")
             end,
