@@ -838,9 +838,14 @@ function Input:handleKeyBoardEv(ev)
         return self.event_map_adapter[keycode](ev)
     end
 
+    -- Keep Android Volume Up/Down remote mappings stable across screen rotations when requested.
+    local keep_remote_mapping = self.device:isAndroid()
+        and G_reader_settings:isTrue("keep_remote_button_mapping")
+        and (ev.code == 24 or ev.code == 25)
+
     -- take device rotation into account
     local rota = self.device.screen:getRotationMode()
-    if not self.rotation_ignored_fds[ev.fd] and self.rotation_map[rota][keycode] then
+    if not keep_remote_mapping and not self.rotation_ignored_fds[ev.fd] and self.rotation_map[rota][keycode] then
         keycode = self.rotation_map[rota][keycode]
     end
 
