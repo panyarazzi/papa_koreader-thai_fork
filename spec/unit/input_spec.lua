@@ -310,6 +310,36 @@ Event: time 1510346969.076908, -------------- SYN_REPORT ------------
         end)
     end)
 
+    describe("Android remote button rotation lock", function()
+        local old_device
+
+        before_each(function()
+            old_device = Input.device
+            Input.device = {
+                isAndroid = function() return true end,
+            }
+        end)
+
+        after_each(function()
+            Input.device = old_device
+        end)
+
+        it("keeps DPAD, volume and page keys stable when enabled", function()
+            for _, code in ipairs({ 19, 20, 24, 25, 92, 93 }) do
+                assert.is_true(Input:shouldKeepAndroidRemoteButtonMapping({ code = code }, true))
+            end
+        end)
+
+        it("does not lock unrelated keys or apply when disabled", function()
+            assert.is_false(Input:shouldKeepAndroidRemoteButtonMapping({ code = 21 }, true))
+            assert.is_false(Input:shouldKeepAndroidRemoteButtonMapping({ code = 19 }, false))
+        end)
+
+        it("does not apply the Android remote lock on other platforms", function()
+            Input.device.isAndroid = function() return false end
+            assert.is_false(Input:shouldKeepAndroidRemoteButtonMapping({ code = 19 }, true))
+        end)
+    end)
 
     describe("G7S physical page key repeat suppression", function()
         local old_enabled
