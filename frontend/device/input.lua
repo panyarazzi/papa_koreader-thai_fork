@@ -851,12 +851,30 @@ function Input:handleKeyBoardEv(ev)
     end
 
     -- Keep Android remote page-turn mappings stable across screen rotations when requested.
+    local remote_mapping_enabled = G_reader_settings:isTrue("keep_remote_button_mapping")
     local keep_remote_mapping = self:shouldKeepAndroidRemoteButtonMapping(
-        ev, G_reader_settings:isTrue("keep_remote_button_mapping")
+        ev, remote_mapping_enabled
     )
 
     -- take device rotation into account
     local rota = self.device.screen:getRotationMode()
+
+    -- Temporary G7S diagnostic: capture the raw Android keycode and input fd
+    -- before KOReader applies any rotation mapping. This distinguishes a
+    -- firmware/Android remap from a KOReader-side rotation-map swap.
+    if self.disable_g7s_page_key_repeat
+        and ev.value == KEY_PRESS
+        and (ev.code == 19 or ev.code == 20 or ev.code == 24
+            or ev.code == 25 or ev.code == 92 or ev.code == 93) then
+        logger.info("G7S remote input diagnostic",
+            "fd", ev.fd,
+            "raw_code", ev.code,
+            "mapped_key", keycode,
+            "rotation", rota,
+            "rotation_target", self.rotation_map[rota] and self.rotation_map[rota][keycode],
+            "rotation_ignored_fd", self.rotation_ignored_fds[ev.fd] == true,
+            "keep_remote_mapping", remote_mapping_enabled)
+    end
     if not keep_remote_mapping and not self.rotation_ignored_fds[ev.fd] and self.rotation_map[rota][keycode] then
         keycode = self.rotation_map[rota][keycode]
     end
