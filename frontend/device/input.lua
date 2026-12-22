@@ -731,6 +731,18 @@ function Input:shouldIgnoreG7SPageKeyEvent(ev, keycode)
         and ev.value == KEY_REPEAT
 end
 
+-- Android remotes may report page turns as DPAD_UP/DOWN (19/20), not
+-- only VOLUME_UP/DOWN (24/25) or PAGE_UP/DOWN (92/93).
+-- Keep these remote page-turn codes stable when the user enables the option.
+function Input:shouldKeepAndroidRemoteButtonMapping(ev, enabled)
+    if not enabled or not self.device:isAndroid() then
+        return false
+    end
+    return ev.code == 19 or ev.code == 20
+        or ev.code == 24 or ev.code == 25
+        or ev.code == 92 or ev.code == 93
+end
+
 function Input:handleKeyBoardEv(ev)
     -- Detect loss of contact for the "snow" protocol, as we *never* get EV_ABS:ABS_MT_TRACKING_ID:-1 on those...
     -- NOTE: The same logic *could* be used on *some* ST devices to detect contact states,
@@ -839,10 +851,9 @@ function Input:handleKeyBoardEv(ev)
     end
 
     -- Keep Android remote page-turn mappings stable across screen rotations when requested.
-    -- Android keycodes: 24/25 = VOLUME_UP/DOWN, 92/93 = PAGE_UP/DOWN.
-    local keep_remote_mapping = self.device:isAndroid()
-        and G_reader_settings:isTrue("keep_remote_button_mapping")
-        and (ev.code == 24 or ev.code == 25 or ev.code == 92 or ev.code == 93)
+    local keep_remote_mapping = self:shouldKeepAndroidRemoteButtonMapping(
+        ev, G_reader_settings:isTrue("keep_remote_button_mapping")
+    )
 
     -- take device rotation into account
     local rota = self.device.screen:getRotationMode()
