@@ -1,7 +1,7 @@
 diff --git a/assets/android.lua b/assets/android.lua
 --- a/assets/android.lua
 +++ b/assets/android.lua
-@@ -1752,11 +1752,33 @@
+@@ -1752,12 +1752,33 @@
      android.getName = function()
          return JNI:context(android.app.activity.vm, function(jni)
              local name = jni:callObjectMethod(
