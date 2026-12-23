@@ -4,6 +4,7 @@
 -- Edit mode patches only changed declarations in their original rules.
 
 local _ = require("gettext")
+local StyleDiagnostics = require("apps/reader/modules/stylediagnostics")
 
 local Generator = {}
 
