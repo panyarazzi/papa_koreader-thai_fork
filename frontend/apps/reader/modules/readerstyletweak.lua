@@ -1929,6 +1929,7 @@ end
 function ReaderStyleTweak:onSaveGeneratedFontStyle(save_as_path)
     local Generator = require("apps/reader/modules/cssstylegenerator")
     StyleDiagnostics.log("save-begin", "editing=" .. tostring(self.font_style_path ~= nil))
+    StyleDiagnostics.log("save-stage", "diff-start")
     local cleared = {}
     if self.font_style_original_parameters then
         for group_id, values in pairs(self.font_style_original_parameters) do
@@ -1941,6 +1942,7 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle(save_as_path)
             end
         end
     end
+    StyleDiagnostics.log("save-stage", "cleared-scan-done")
     local editing = self.font_style_path ~= nil
     local save_ok, css, err
     if editing then
@@ -1972,7 +1974,9 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle(save_as_path)
         local quotes_group = Generator.getGroup("quotes")
         local current_quote_values = self.font_style_parameters.quotes or {}
         local original_css = self.font_style_original_css or ""
+        StyleDiagnostics.log("save-stage", "quote-sync-check-begin")
         local quote_sync_needed = Generator.needsQuoteSync(original_css)
+        StyleDiagnostics.log("save-stage", "quote-sync-check-done=" .. tostring(quote_sync_needed))
         if quote_sync_needed then has_changes = true end
         if has_changes and (changes.quotes or quote_sync_needed) then
             changes.quotes = changes.quotes or {}
@@ -1993,7 +1997,9 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle(save_as_path)
             UIManager:show(Notification:new{ text = _("No changes to save.") })
             return
         end
+        StyleDiagnostics.log("save-stage", "apply-changes-begin")
         save_ok, css, err = pcall(Generator.applyChanges, self.font_style_original_css or "", changes)
+        StyleDiagnostics.log("save-stage", "apply-changes-returned")
     else
         save_ok, css, err = pcall(Generator.build, self.font_style_parameters, cleared)
     end

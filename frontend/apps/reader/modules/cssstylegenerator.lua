@@ -1317,9 +1317,13 @@ function Generator.applyChanges(original_css, changes)
     if type(original_css) ~= "string" then
         return nil, _("The original stylesheet is not readable.")
     end
+    StyleDiagnostics.log("css-save-stage", "parse-text-scope-begin")
     local has_text_scope_parameters = hasTextScopeParameters(Generator.parse(original_css))
+    StyleDiagnostics.log("css-save-stage", "parse-text-scope-done")
     local keep_text_scope = has_text_scope_parameters
+    StyleDiagnostics.log("css-save-stage", "strip-centering-begin")
     local clean_css, clean_err = stripCenteringOverride(original_css)
+    StyleDiagnostics.log("css-save-stage", "strip-centering-done")
     if not clean_css then return nil, clean_err end
     original_css = clean_css
     if type(changes) ~= "table" then
@@ -1332,7 +1336,9 @@ function Generator.applyChanges(original_css, changes)
     end
 
     local rules = {}
+    StyleDiagnostics.log("css-save-stage", "scan-rules-begin bytes=" .. tostring(#original_css))
     local scanned, scan_err = cssScanRules(original_css, 1, #original_css, rules)
+    StyleDiagnostics.log("css-save-stage", "scan-rules-done count=" .. tostring(#rules))
     if not scanned then
         return nil, _(scan_err or "Could not safely scan the original CSS.")
     end
@@ -1383,6 +1389,7 @@ function Generator.applyChanges(original_css, changes)
 
     for group_index, group in ipairs(Generator.groups) do
         local group_changes = changes[group.id]
+        if group_changes then StyleDiagnostics.log("css-save-group", group.id) end
         if group_changes then
             local selected_properties = {}
             for selected_property_index, property in ipairs(group.properties) do
@@ -1524,6 +1531,7 @@ function Generator.applyChanges(original_css, changes)
         end
     end
 
+    StyleDiagnostics.log("css-save-stage", "patch-build-done patches=" .. tostring(#patches) .. " appended=" .. tostring(#appended))
     table.sort(patches, function(a, b)
         if a.start_pos == b.start_pos then return a.end_pos > b.end_pos end
         return a.start_pos > b.start_pos
