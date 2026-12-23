@@ -426,6 +426,7 @@ Generator.groups = {
     {
         id = "topic_headings",
         optional = true,
+        hidden = true, -- retained for legacy stylesheet parsing; not part of the unified editor menu
         title = _("Topic Headings"),
         selectors = { "h1.topic", "h1.sub-topic", "h2.topic", "h2.sub-topic", "h2.sub-topic .title" },
         properties = {
@@ -437,6 +438,7 @@ Generator.groups = {
     {
         id = "first_paragraph",
         optional = true,
+        hidden = true, -- retained for legacy stylesheet parsing; not part of the unified editor menu
         title = _("First Paragraph"),
         selectors = { "body p:first-of-type:not(.strong):not(.em)" },
         parse_selectors = { "body p:first-of-type" },
@@ -445,6 +447,7 @@ Generator.groups = {
     {
         id = "quote_paragraphs",
         optional = true,
+        hidden = true, -- retained for legacy stylesheet parsing; not part of the unified editor menu
         title = _("Quote Paragraphs"),
         selectors = { "blockquote p", ".blockquote p", ".quote p", '[class~="blockquote"] p', '[class~="quote"] p' },
         properties = { "font-style", "text-indent", "margin-top", "margin-bottom" },
@@ -452,6 +455,7 @@ Generator.groups = {
     {
         id = "bold_class",
         optional = true,
+        hidden = true, -- retained for legacy stylesheet parsing; not part of the unified editor menu
         title = _("Bold Class"),
         selectors = { ".bold" },
         properties = { "font-family", "font-weight", "font-style" },
@@ -459,6 +463,7 @@ Generator.groups = {
     {
         id = "small_text",
         optional = true,
+        hidden = true, -- retained for legacy stylesheet parsing; not part of the unified editor menu
         title = _("Small Text"),
         selectors = { ".small", "small" },
         properties = { "font-weight", "font-style", "font-size" },
@@ -466,6 +471,7 @@ Generator.groups = {
     {
         id = "center_line",
         optional = true,
+        hidden = true, -- retained for legacy stylesheet parsing; not part of the unified editor menu
         title = _("Center Line"),
         selectors = { ".center-line" },
         properties = { "display", "box-sizing", "font-family", "width", "margin", "text-align", "color" },
@@ -473,6 +479,7 @@ Generator.groups = {
     {
         id = "image_containers",
         optional = true,
+        hidden = true, -- retained for legacy stylesheet parsing; not part of the unified editor menu
         title = _("Image Containers"),
         selectors = { ".p_img", ".img-container" },
         properties = { "text-align", "text-indent", "margin-top", "margin-bottom", "width" },
@@ -480,6 +487,7 @@ Generator.groups = {
     {
         id = "chapter_banner",
         optional = true,
+        hidden = true, -- retained for legacy stylesheet parsing; not part of the unified editor menu
         title = _("Chapter Banner Image"),
         selectors = { ".chapter-img" },
         properties = { "width", "max-height" },
@@ -487,6 +495,7 @@ Generator.groups = {
     {
         id = "ending_images",
         optional = true,
+        hidden = true, -- retained for legacy stylesheet parsing; not part of the unified editor menu
         title = _("Ending Images"),
         selectors = { ".endvol-img", ".endbook-img" },
         properties = { "max-width", "height" },
@@ -494,6 +503,7 @@ Generator.groups = {
     {
         id = "volume_cover",
         optional = true,
+        hidden = true, -- retained for legacy stylesheet parsing; not part of the unified editor menu
         title = _("Volume Cover Image"),
         selectors = { ".volimg" },
         properties = { "max-width", "max-height", "margin", "object-fit" },
@@ -501,6 +511,7 @@ Generator.groups = {
     {
         id = "sequence_blocks",
         optional = true,
+        hidden = true, -- retained for legacy stylesheet parsing; not part of the unified editor menu
         title = _("Sequence Blocks"),
         selectors = { "div.sequence" },
         properties = { "display", "text-indent", "margin" },
@@ -508,6 +519,7 @@ Generator.groups = {
     {
         id = "footnote_reference",
         optional = true,
+        hidden = true, -- retained for legacy stylesheet parsing; not part of the unified editor menu
         title = _("Footnote Reference"),
         selectors = { ".footnote-ref" },
         properties = { "font-weight", "font-size", "vertical-align", "text-decoration", "padding-left" },
@@ -515,6 +527,7 @@ Generator.groups = {
     {
         id = "footnotes_container",
         optional = true,
+        hidden = true, -- retained for legacy stylesheet parsing; not part of the unified editor menu
         title = _("Footnotes Container"),
         selectors = { ".footnotes", 'section[epub|type~="footnotes"]' },
         properties = { "font-size", "margin-top", "border-top", "padding-top" },
@@ -522,6 +535,7 @@ Generator.groups = {
     {
         id = "footnotes_heading",
         optional = true,
+        hidden = true, -- retained for legacy stylesheet parsing; not part of the unified editor menu
         title = _("Footnotes Heading"),
         selectors = { ".footnotes h2", 'section[epub|type~="footnotes"] h2' },
         properties = { "font-family", "font-weight", "text-align", "text-indent" },
@@ -529,6 +543,7 @@ Generator.groups = {
     {
         id = "footnotes_list",
         optional = true,
+        hidden = true, -- retained for legacy stylesheet parsing; not part of the unified editor menu
         title = _("Footnotes List"),
         selectors = { ".footnotes ol", 'section[epub|type~="footnotes"] ol' },
         properties = { "padding-left" },
@@ -536,6 +551,7 @@ Generator.groups = {
     {
         id = "footnotes_item",
         optional = true,
+        hidden = true, -- retained for legacy stylesheet parsing; not part of the unified editor menu
         title = _("Individual Footnote"),
         selectors = { ".footnotes li", 'section[epub|type~="footnotes"] li' },
         properties = { "margin-bottom" },
@@ -543,6 +559,7 @@ Generator.groups = {
     {
         id = "back_link",
         optional = true,
+        hidden = true, -- retained for legacy stylesheet parsing; not part of the unified editor menu
         title = _("Back Link"),
         selectors = { ".back-link" },
         properties = { "text-decoration", "white-space" },
@@ -555,13 +572,13 @@ Generator.groups = {
     },
     {
         id = "inline_bold",
-        title = _("Bold Text (strong / b)"),
+        title = _("Bold Text"),
         selectors = { "strong", "b" },
         properties = { "font-family", "font-weight", "font-size", "line-height" },
     },
     {
         id = "inline_italic",
-        title = _("Italic Text (em / i)"),
+        title = _("Italic Text"),
         selectors = { "em", "i" },
         properties = { "font-family", "font-weight", "font-size", "line-height" },
     },
@@ -635,26 +652,26 @@ Generator.groups = {
         id = "centered",
         title = _("Centered Text"),
         selectors = { ".center", "p.center", "div.center", "center" },
-        properties = { "display", "box-sizing", "width", "text-align", "text-align-last", "text-indent", "margin-bottom", "margin-left", "margin-right" },
+        properties = { "text-align", "text-align-last", "text-indent" },
     },
     {
         id = "images",
-        title = _("Images — Maximum Width"),
-        selectors = { "img" },
-        properties = { "max-width", "height", "display", "margin-left", "margin-right" },
+        title = _("Images and Illustrations"),
+        selectors = { "img", "svg" },
+        properties = { "display", "max-width", "height", "margin-left", "margin-right" },
     },
     {
         id = "flex_center",
         optional = true,
+        hidden = true, -- retained for legacy stylesheet parsing; not part of the unified editor menu
         title = _("Flex Center Divider"),
         selectors = { "div.flex-center" },
         properties = { "display", "width", "text-align", "text-indent", "margin-left", "margin-right" },
     },
     {
         id = "centered_images",
-        title = _("Legacy Centered Images Settings"),
-        hidden = true, -- legacy parser only; global img centering is now fixed
-        selectors = { ".center img", "p.center img", "div.center img", "center img", ".chapter-banner img", ".chapter_banner img", ".chapter-image img", ".chapter_image img", ".banner img", "img.chapter-img" },
+        title = _("Centered Images and Chapter Banners"),
+        selectors = { ".center img", "p.center img", "div.center img", "center img", ".chapter-banner img", ".chapter_banner img", ".chapter-image img", ".chapter_image img", ".banner img" },
         properties = { "display", "max-width", "height", "margin-left", "margin-right" },
     },
     {
