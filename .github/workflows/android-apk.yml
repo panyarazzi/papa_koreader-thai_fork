@@ -182,6 +182,15 @@ jobs:
       - name: Fetch thirdparty
         run: make TARGET= fetchthirdparty
 
+      - name: Apply Android input-device identity patches
+        run: |
+          set -euo pipefail
+          git -C base apply --check "$GITHUB_WORKSPACE/patches/android-input-device-identity-base.patch"
+          git -C base apply "$GITHUB_WORKSPACE/patches/android-input-device-identity-base.patch"
+          launcher_dir="platform/android/luajit-launcher"
+          git -C "${launcher_dir}" apply --check "$GITHUB_WORKSPACE/patches/android-input-device-identity-launcher.patch"
+          git -C "${launcher_dir}" apply "$GITHUB_WORKSPACE/patches/android-input-device-identity-launcher.patch"
+
       - name: Release Android Activity frontlight override
         run: |
           set -euo pipefail
