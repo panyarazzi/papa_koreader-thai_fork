@@ -1370,7 +1370,21 @@ function ReaderStyleTweak:onEditFontStyleGroup(group)
         ["border-style"] = _("Border style"),
         ["border-color"] = _("Border color"),
     }
-    local current = self.font_style_parameters[group.id] or {}
+    if type(group) ~= "table" or type(group.id) ~= "string" or type(group.properties) ~= "table" then
+        StyleDiagnostics.log("open-group-invalid", tostring(group))
+        UIManager:show(InfoMessage:new{ text = _("The selected CSS selector group is invalid.") })
+        return
+    end
+    -- Reopening the editor after a cancelled/partially restored dialog must
+    -- not index a missing parameter table and terminate the reader.
+    if type(self.font_style_parameters) ~= "table" then
+        self.font_style_parameters = {}
+    end
+    local current = self.font_style_parameters[group.id]
+    if type(current) ~= "table" then
+        current = {}
+        self.font_style_parameters[group.id] = current
+    end
     local buttons = {}
     local group_help = {
         paragraph = "ใช้กำหนดรูปแบบและระยะห่างของย่อหน้าธรรมดา ค่า Space Before จะใช้กับย่อหน้าทั่วไป และเมื่อย่อหน้าอยู่ถัดจาก Block Quotes โดยตรง ระบบจะแสดงระยะนี้ด้วย padding-top เพื่อป้องกันการยุบรวมของ margin จนระยะที่ตั้งไว้ไม่ปรากฏ ส่วน Space After ใช้กับย่อหน้าก่อนองค์ประกอบถัดไป การตั้งค่านี้ไม่เปลี่ยนระยะห่างภายในกรอบ Block Quotes",
