@@ -1142,9 +1142,6 @@ local function cssFindMatchingBrace(css, open_pos, limit)
             elseif char == quote then
                 quote = nil
             end
-            -- Always advance while inside a quoted prelude; otherwise a
-            -- quote before the next rule can trap the scanner on one byte.
-            i = i + 1
         elseif next_two == "/*" then
             local comment_end = css:find("*/", i + 2, true)
             if not comment_end then return nil end
@@ -1176,6 +1173,8 @@ local function cssScanRules(css, first, last, rules)
             elseif char == quote then
                 quote = nil
             end
+            -- Advance on every quoted character to avoid a stalled scan.
+            i = i + 1
         elseif next_two == "/*" then
             local comment_end = css:find("*/", i + 2, true)
             if not comment_end then return nil, "Unterminated CSS comment." end
