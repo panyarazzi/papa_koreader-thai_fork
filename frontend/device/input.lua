@@ -726,6 +726,7 @@ end
 -- Keep every DOWN and UP event intact; only KEY_REPEAT is filtered.
 function Input:shouldIgnoreG7SPageKeyEvent(ev, keycode)
     return self.disable_g7s_page_key_repeat
+        and ev.device_name ~= "E3-R"
         and (ev.code == 24 or ev.code == 25)
         and (keycode == "LPgBack" or keycode == "LPgFwd")
         and ev.value == KEY_REPEAT
@@ -838,8 +839,21 @@ function Input:handleKeyBoardEv(ev)
         return self.event_map_adapter[keycode](ev)
     end
 
-    -- take device rotation into account
+    -- Android reports the E3-R Bluetooth remote's volume keys in the
+    -- opposite logical direction at 180 degrees on the G7S. The built-in
+    -- page buttons need no correction, so identify the event source instead
+    -- of remapping every volume-key event on the device.
     local rota = self.device.screen:getRotationMode()
+    if self.disable_g7s_page_key_repeat
+        and ev.device_name == "E3-R"
+        and rota == framebuffer.DEVICE_ROTATED_UPSIDE_DOWN then
+        if ev.code == 24 then
+            keycode = "LPgFwd"
+        elseif ev.code == 25 then
+            keycode = "LPgBack"
+        end
+    end
+
     if not self.rotation_ignored_fds[ev.fd] and self.rotation_map[rota][keycode] then
         keycode = self.rotation_map[rota][keycode]
     end
