@@ -62,18 +62,6 @@ If you need to do so, you'll have to use the UI toggles.]]),
         end
 
         table.insert(rotation_table, {
-            text = _("Keep remote button mapping"),
-            help_text = _("When checked, Android DPAD Up/Down, Volume Up/Down and Page Up/Down inputs (including Bluetooth remotes and other Android input devices) keep their page-turn direction across screen rotations. Other keys and non-Android devices keep the normal rotation behavior."),
-            checked_func = function()
-                return G_reader_settings:isTrue("keep_remote_button_mapping")
-            end,
-            callback = function()
-                G_reader_settings:flipNilOrFalse("keep_remote_button_mapping")
-            end,
-            separator = true,
-        })
-
-        table.insert(rotation_table, {
             text = _("Keep current rotation across views"),
             help_text = _([[
 When checked, the current rotation will be kept when switching between the file browser and the reader, in both directions, and that no matter what the document's saved rotation or the default reader or file browser rotation may be.
