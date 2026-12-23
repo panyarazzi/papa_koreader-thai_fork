@@ -19,6 +19,7 @@ local ScrollHtmlWidget = InputContainer:extend{
     html_body = nil,
     is_xhtml = false,
     css = nil,
+    html_resource_directory = nil,
     default_font_size = Screen:scaleBySize(24), -- same as infofont
     htmlbox_widget = nil,
     v_scroll_bar = nil,
