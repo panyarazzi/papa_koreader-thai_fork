@@ -1338,6 +1338,22 @@ function Generator.applyChanges(original_css, changes)
     end
 
     local patches, appended = {}, {}
+    -- A source rule can be visited by several selector groups and properties.
+    -- Parsing its declarations repeatedly makes Save unnecessarily expensive on
+    -- large user stylesheets. Cache both selector splitting and declarations
+    -- for the lifetime of this single applyChanges() call.
+    local rule_cache = {}
+    local function getRuleData(rule)
+        local cached = rule_cache[rule]
+        if cached then return cached end
+        local data = {
+            selectors = cssSplitSelectors(rule.selectors),
+        }
+        data.declarations, data.error = cssReadDeclarations(original_css, rule)
+        if not data.declarations then return nil, data.error end
+        rule_cache[rule] = data
+        return data
+    end
     local has_changes = false
     for _, group in ipairs(Generator.groups) do
         local group_changes = changes[group.id]
@@ -1385,7 +1401,9 @@ function Generator.applyChanges(original_css, changes)
                 local append_inline_group = false
                 local important_properties = {}
                 for rule_index, rule in ipairs(rules) do
-                    local selectors = cssSplitSelectors(rule.selectors)
+                    local rule_data, rule_data_err = getRuleData(rule)
+                    if not rule_data then return nil, rule_data_err end
+                    local selectors = rule_data.selectors
                     local has_group_selector, all_in_group = false, true
                     for selector_index, selector in ipairs(selectors) do
                         if selector_set[selector] then
@@ -1395,8 +1413,7 @@ function Generator.applyChanges(original_css, changes)
                         end
                     end
                     if has_group_selector then
-                        local declarations, declaration_err = cssReadDeclarations(original_css, rule)
-                        if not declarations then return nil, declaration_err end
+                        local declarations = rule_data.declarations
                         for _, declaration in ipairs(declarations) do
                             if declaration.value:match("!important%s*$") then
                                 important_properties[declaration.property] = true
@@ -1423,8 +1440,9 @@ function Generator.applyChanges(original_css, changes)
                     end
 
                     for candidate_index, rule in ipairs(candidates) do
-                        local declarations, declaration_err = cssReadDeclarations(original_css, rule)
-                        if not declarations then return nil, declaration_err end
+                        local rule_data, rule_data_err = getRuleData(rule)
+                        if not rule_data then return nil, rule_data_err end
+                        local declarations = rule_data.declarations
                         local found = {}
                         for declaration_index, declaration in ipairs(declarations) do
                             if declaration.property == property then
