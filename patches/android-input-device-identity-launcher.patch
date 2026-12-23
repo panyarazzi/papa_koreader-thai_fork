@@ -1,0 +1,37 @@
+diff --git a/assets/android.lua b/assets/android.lua
+--- a/assets/android.lua
++++ b/assets/android.lua
+@@ -1752,12 +1752,33 @@
+     android.getName = function()
+         return JNI:context(android.app.activity.vm, function(jni)
+             local name = jni:callObjectMethod(
+                 android.app.activity.clazz,
+                 "getName",
+                 "()Ljava/lang/String;"
+             )
+             return jni:to_string(name)
+         end)
+     end
++
++    -- Resolve the Android input source for key events so external remotes can
++    -- be distinguished from the device's built-in page buttons.
++    android.getInputDeviceName = function(device_id)
++        return JNI:context(android.app.activity.vm, function(jni)
++            local input_device = jni:callStaticObjectMethod(
++                "android/view/InputDevice",
++                "getDevice",
++                "(I)Landroid/view/InputDevice;",
++                ffi.new("int32_t", device_id)
++            )
++            if input_device == nil then
++                return nil
++            end
++            local name = jni:callObjectMethod(input_device, "getName", "()Ljava/lang/String;")
++            if name == nil then
++                return nil
++            end
++            return jni:to_string(name)
++        end)
++    end
+ 
+     android.isDebuggable = function()
