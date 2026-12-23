@@ -1,7 +1,7 @@
 diff --git a/ffi/input_android.lua b/ffi/input_android.lua
 --- a/ffi/input_android.lua
 +++ b/ffi/input_android.lua
-@@ -47,11 +47,12 @@
+@@ -47,9 +47,10 @@
 -local function genEmuEvent(evtype, code, value, timev, ts)
 +local function genEmuEvent(evtype, code, value, timev, ts, device_name)
      local ev = {
@@ -13,7 +13,7 @@ diff --git a/ffi/input_android.lua b/ffi/input_android.lua
      }
      table.insert(inputQueue, ev)
  end
-@@ -195,6 +196,11 @@
+@@ -195,5 +196,10 @@
  local function keyEventHandler(key_event)
      local code = android.lib.AKeyEvent_getKeyCode(key_event)
      local action = android.lib.AKeyEvent_getAction(key_event)
@@ -26,12 +26,11 @@ diff --git a/ffi/input_android.lua b/ffi/input_android.lua
 +    end
      if code == C.AKEYCODE_VOLUME_UP
      or code == C.AKEYCODE_VOLUME_DOWN then
-@@ -227,7 +233,7 @@
+@@ -227,4 +232,4 @@
+     if action == C.AKEY_EVENT_ACTION_DOWN then
 -        genEmuEvent(C.EV_KEY, code, 1, nil, android.lib.AKeyEvent_getEventTime(key_event))
 +        genEmuEvent(C.EV_KEY, code, 1, nil, android.lib.AKeyEvent_getEventTime(key_event), device_name)
      elseif action == C.AKEY_EVENT_ACTION_UP then
 -        genEmuEvent(C.EV_KEY, code, 0, nil, android.lib.AKeyEvent_getEventTime(key_event))
 +        genEmuEvent(C.EV_KEY, code, 0, nil, android.lib.AKeyEvent_getEventTime(key_event), device_name)
      end
-     return 1 -- event consumed
- end
