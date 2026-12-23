@@ -1340,39 +1340,40 @@ end
 
 function ReaderStyleTweak:onEditFontStyleGroup(group)
     StyleDiagnostics.log("create-open-group", tostring(group and group.id))
-    local translate = _
+    local gettext = require("gettext")
+    local translate = gettext
     local property_titles = {
-        ["font-family"] = _("Font family"),
-        ["font-weight"] = _("Font weight"),
-        ["font-size"] = _("Font size"),
-        ["line-height"] = _("Line spacing"),
-        ["color"] = _("Text color"),
-        ["text-indent"] = _("First-line indent"),
-        ["margin-top"] = _("Space before"),
-        ["margin-bottom"] = _("Space after"),
-        ["margin"] = _("Outer spacing"),
-        ["padding"] = _("Inner spacing"),
-        ["padding-left"] = _("Left inner spacing"),
-        ["padding-right"] = _("Right inner spacing"),
-        ["text-align"] = _("Text alignment"),
-        ["text-align-last"] = _("Last-line alignment"),
-        ["word-break"] = _("Word breaking"),
-        ["hyphens"] = _("Hyphenation"),
-        ["background-color"] = _("Background color"),
-        ["box-sizing"] = _("Box sizing"),
-        ["display"] = _("Display"),
-        ["max-width"] = _("Maximum width"),
-        ["height"] = _("Height"),
-        ["box-shadow"] = _("Shadow"),
-        ["border"] = _("Border"),
-        ["border-radius"] = _("Border radius"),
-        ["border-width"] = _("Border width"),
-        ["border-style"] = _("Border style"),
-        ["border-color"] = _("Border color"),
+        ["font-family"] = gettext("Font family"),
+        ["font-weight"] = gettext("Font weight"),
+        ["font-size"] = gettext("Font size"),
+        ["line-height"] = gettext("Line spacing"),
+        ["color"] = gettext("Text color"),
+        ["text-indent"] = gettext("First-line indent"),
+        ["margin-top"] = gettext("Space before"),
+        ["margin-bottom"] = gettext("Space after"),
+        ["margin"] = gettext("Outer spacing"),
+        ["padding"] = gettext("Inner spacing"),
+        ["padding-left"] = gettext("Left inner spacing"),
+        ["padding-right"] = gettext("Right inner spacing"),
+        ["text-align"] = gettext("Text alignment"),
+        ["text-align-last"] = gettext("Last-line alignment"),
+        ["word-break"] = gettext("Word breaking"),
+        ["hyphens"] = gettext("Hyphenation"),
+        ["background-color"] = gettext("Background color"),
+        ["box-sizing"] = gettext("Box sizing"),
+        ["display"] = gettext("Display"),
+        ["max-width"] = gettext("Maximum width"),
+        ["height"] = gettext("Height"),
+        ["box-shadow"] = gettext("Shadow"),
+        ["border"] = gettext("Border"),
+        ["border-radius"] = gettext("Border radius"),
+        ["border-width"] = gettext("Border width"),
+        ["border-style"] = gettext("Border style"),
+        ["border-color"] = gettext("Border color"),
     }
     if type(group) ~= "table" or type(group.id) ~= "string" or type(group.properties) ~= "table" then
         StyleDiagnostics.log("open-group-invalid", tostring(group))
-        UIManager:show(InfoMessage:new{ text = _("The selected CSS selector group is invalid.") })
+        UIManager:show(InfoMessage:new{ text = gettext("The selected CSS selector group is invalid.") })
         return
     end
     -- Reopening the editor after a cancelled/partially restored dialog must
@@ -1407,7 +1408,7 @@ function ReaderStyleTweak:onEditFontStyleGroup(group)
         local value = current[property]
         local property_label = property_titles[property] or property
         if property == "text-indent" and group.id == "strong_em_paragraphs" then
-            property_label = _("Paragraph indentation")
+            property_label = gettext("Paragraph indentation")
         end
         local label = property_label .. ": " .. (value and tostring(value) or translate("Not set"))
         local selected_property = property
@@ -1445,7 +1446,7 @@ function ReaderStyleTweak:onEditFontStyleGroup(group)
         end
     end
     table.insert(buttons, {{
-        text = _("Back to selector groups"),
+        text = gettext("Back to selector groups"),
         callback = function()
             UIManager:close(self.font_style_property_dialog)
             self:onShowFontStyleGroups()
