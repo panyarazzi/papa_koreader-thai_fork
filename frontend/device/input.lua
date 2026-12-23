@@ -856,8 +856,19 @@ function Input:handleKeyBoardEv(ev)
         ev, remote_mapping_enabled
     )
 
-    -- take device rotation into account
+    -- Android swaps VOLUME_UP and VOLUME_DOWN keycodes on this G7S
+    -- when the display is upside down, even though the physical remote buttons
+    -- remain in the same positions. Restore the physical-button direction
+    -- before applying KOReader's generic rotation map.
     local rota = self.device.screen:getRotationMode()
+    if self.disable_g7s_page_key_repeat
+        and rota == framebuffer.DEVICE_ROTATED_UPSIDE_DOWN then
+        if ev.code == 24 then
+            keycode = "LPgFwd"
+        elseif ev.code == 25 then
+            keycode = "LPgBack"
+        end
+    end
 
     -- Temporary G7S diagnostic: capture the raw Android keycode and input fd
     -- before KOReader applies any rotation mapping. This distinguishes a
