@@ -731,18 +731,6 @@ function Input:shouldIgnoreG7SPageKeyEvent(ev, keycode)
         and ev.value == KEY_REPEAT
 end
 
--- Android remotes may report page turns as DPAD_UP/DOWN (19/20), not
--- only VOLUME_UP/DOWN (24/25) or PAGE_UP/DOWN (92/93).
--- Keep these remote page-turn codes stable when the user enables the option.
-function Input:shouldKeepAndroidRemoteButtonMapping(ev, enabled)
-    if not enabled or not self.device:isAndroid() then
-        return false
-    end
-    return ev.code == 19 or ev.code == 20
-        or ev.code == 24 or ev.code == 25
-        or ev.code == 92 or ev.code == 93
-end
-
 function Input:handleKeyBoardEv(ev)
     -- Detect loss of contact for the "snow" protocol, as we *never* get EV_ABS:ABS_MT_TRACKING_ID:-1 on those...
     -- NOTE: The same logic *could* be used on *some* ST devices to detect contact states,
@@ -850,12 +838,6 @@ function Input:handleKeyBoardEv(ev)
         return self.event_map_adapter[keycode](ev)
     end
 
-    -- Keep Android remote page-turn mappings stable across screen rotations when requested.
-    local remote_mapping_enabled = G_reader_settings:isTrue("keep_remote_button_mapping")
-    local keep_remote_mapping = self:shouldKeepAndroidRemoteButtonMapping(
-        ev, remote_mapping_enabled
-    )
-
     -- Android swaps VOLUME_UP and VOLUME_DOWN keycodes on this G7S
     -- when the display is upside down, even though the physical remote buttons
     -- remain in the same positions. Restore the physical-button direction
@@ -870,23 +852,7 @@ function Input:handleKeyBoardEv(ev)
         end
     end
 
-    -- Temporary G7S diagnostic: capture the raw Android keycode and input fd
-    -- before KOReader applies any rotation mapping. This distinguishes a
-    -- firmware/Android remap from a KOReader-side rotation-map swap.
-    if self.disable_g7s_page_key_repeat
-        and ev.value == KEY_PRESS
-        and (ev.code == 19 or ev.code == 20 or ev.code == 24
-            or ev.code == 25 or ev.code == 92 or ev.code == 93) then
-        logger.info("G7S remote input diagnostic",
-            "fd", ev.fd,
-            "raw_code", ev.code,
-            "mapped_key", keycode,
-            "rotation", rota,
-            "rotation_target", self.rotation_map[rota] and self.rotation_map[rota][keycode],
-            "rotation_ignored_fd", self.rotation_ignored_fds[ev.fd] == true,
-            "keep_remote_mapping", remote_mapping_enabled)
-    end
-    if not keep_remote_mapping and not self.rotation_ignored_fds[ev.fd] and self.rotation_map[rota][keycode] then
+    if not self.rotation_ignored_fds[ev.fd] and self.rotation_map[rota][keycode] then
         keycode = self.rotation_map[rota][keycode]
     end
 
