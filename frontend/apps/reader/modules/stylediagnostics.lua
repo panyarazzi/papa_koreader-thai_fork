@@ -32,7 +32,23 @@ function Diagnostics.guard(stage, callback)
         end)
         if ok then Diagnostics.log("OK", stage); return result end
         Diagnostics.log("LUA_ERROR", stage .. "\n" .. tostring(result))
-        error(result)
+
+        -- A UI callback must not let an editor error terminate the reader.
+        -- Keep the full traceback in the diagnostics file and show the first
+        -- error line so the user can report it without needing logcat.
+        local detail = tostring(result)
+        local summary = detail:match("^[^\n]+") or detail
+        pcall(function()
+            local UIManager = require("ui/uimanager")
+            local InfoMessage = require("ui/widget/infomessage")
+            UIManager:show(InfoMessage:new{
+                text = _("CSS Style Editor error in") .. " " .. tostring(stage) .. ":\n"
+                    .. summary .. "\n\n"
+                    .. _("Full details were saved to") .. " " .. Diagnostics.getLogPath(),
+            })
+        end)
+
+        return nil
     end
 end
 

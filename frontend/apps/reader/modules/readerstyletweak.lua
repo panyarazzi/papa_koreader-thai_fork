@@ -443,11 +443,7 @@ function ReaderStyleTweak:updateCssText(apply)
         logger.dbg("made no tweak css (Style tweaks disabled)")
     end
     if apply then
-        local apply_started = os.time()
-        StyleDiagnostics.log("apply-stylesheet-event-begin")
         self.ui:handleEvent(Event:new("ApplyStyleSheet"))
-        StyleDiagnostics.log("apply-stylesheet-event-end",
-            "elapsed_seconds=" .. tostring(os.time() - apply_started))
     end
 end
 
@@ -717,8 +713,16 @@ You can enable individual tweaks on this book with a tap, or view more details a
     -- Re-scan user CSS whenever this submenu is opened. The CSS Editor can
     -- create files after ReaderStyleTweak:init(), so the initial menu table
     -- may otherwise remain stale until the Reader is restarted.
-    -- The menu widget reads sub_item_table directly; it does not support
-    -- sub_item_table_func. Refresh the backing table after a successful save.
+    self.user_tweaks_menu_item.sub_item_table_func = function()
+        -- Never let a filesystem/index refresh crash the Reader menu.
+        local ok, err = pcall(function()
+            self:refreshUserStyleTweaks()
+        end)
+        if not ok then
+            StyleDiagnostics.log("user-style-menu-refresh-failed", tostring(err))
+        end
+        return self.user_tweaks_sub_item_table
+    end
 
     -- Font-based generator for creating and editing user Style Tweaks.
     table.insert(self.tweaks_table, {
@@ -873,15 +877,15 @@ function ReaderStyleTweak:refreshUserStyleTweaks()
         end
     end
 
-    for file_index, entry in ipairs(files) do
+    for _, entry in ipairs(files) do
         -- Match the existing Style Tweaks convention: the CSS basename is
         -- the tweak ID, including for files in nested folders.
         local id = entry.title:match("([^/]+)$")
         if not known[id] then
                 local item = {
-                    title = id:sub(-4):lower() == ".css" and id:sub(1, -5):gsub("_", " ") or id:gsub("_", " "),
+                    title = id:gsub("%.css$", ""):gsub("_", " "),
                     id = id,
-                    description = _("User style tweak") .. ": " .. entry.path,
+                    description = T(_("User style tweak at %1"), BD.filepath(entry.path)),
                     priority = 10,
                     css_path = entry.path,
                 }
@@ -1232,11 +1236,7 @@ function ReaderStyleTweak:onRestoreOriginalUserCss(path, title, backup_path)
         return
     end
 
-    local refresh_started = os.time()
-    StyleDiagnostics.log("save-refresh-begin")
     local refresh_ok, refresh_err = pcall(function() self:refreshUserStyleTweaks() end)
-    StyleDiagnostics.log("save-refresh-duration",
-        "elapsed_seconds=" .. tostring(os.time() - refresh_started))
     if not refresh_ok then
         StyleDiagnostics.log("restore-refresh-failed", tostring(refresh_err))
         UIManager:show(InfoMessage:new{ text = T(_("Original CSS was restored, but the Style Tweaks list could not refresh: %1"), tostring(refresh_err)) })
@@ -1249,11 +1249,7 @@ function ReaderStyleTweak:onRestoreOriginalUserCss(path, title, backup_path)
         self.doc_tweaks = self.doc_tweaks or {}
         self.doc_tweaks[tweak_id] = true
         tweak.css = nil
-        local apply_started = os.time()
-    StyleDiagnostics.log("save-apply-begin")
-    local apply_ok, apply_err = pcall(function() self:updateCssText(true) end)
-    StyleDiagnostics.log("save-apply-duration",
-        "elapsed_seconds=" .. tostring(os.time() - apply_started))
+        local apply_ok, apply_err = pcall(function() self:updateCssText(true) end)
         if not apply_ok then
             StyleDiagnostics.log("restore-apply-failed", tostring(apply_err))
             UIManager:show(InfoMessage:new{ text = T(_("Original CSS was restored, but could not be applied: %1"), tostring(apply_err)) })
@@ -1267,12 +1263,17 @@ end
 function ReaderStyleTweak:onEditUserCssFile(path, title, original_css)
     local Generator = require("apps/reader/modules/cssstylegenerator")
     original_css = original_css or ""
-    -- Keep the editor-owned override block in the parse input: its values
-    -- are the last explicit settings chosen by the user and must be restored
-    -- when reopening Edit. Generator.applyChanges replaces this block on save.
+    local parse_css = original_css
+    local begin_marker = "/* PAPA_KOREADER_EDITOR_OVERRIDE_BEGIN */"
+    local end_marker = "/* PAPA_KOREADER_EDITOR_OVERRIDE_END */"
+    local first = parse_css:find(begin_marker, 1, true)
+    local last = parse_css:find(end_marker, 1, true)
+    if first and last and last > first then
+        parse_css = parse_css:sub(1, first - 1) .. parse_css:sub(last + #end_marker)
+    end
     StyleDiagnostics.log("edit-style-load", tostring(title) .. "; bytes=" .. tostring(#original_css))
-    self.font_style_parameters = Generator.parse(original_css)
-    self.font_style_original_parameters = Generator.parse(original_css)
+    self.font_style_parameters = Generator.parse(parse_css)
+    self.font_style_original_parameters = Generator.parse(parse_css)
     self.font_style_original_css = original_css
     self.font_style_path = path
     self.font_style_title = T(_("Edit Style Tweaks: %1"), title)
@@ -1339,51 +1340,52 @@ end
 
 function ReaderStyleTweak:onEditFontStyleGroup(group)
     StyleDiagnostics.log("create-open-group", tostring(group and group.id))
-    local translate = _
+    local gettext = require("gettext")
+    local translate = gettext
     local property_titles = {
-        ["font-family"] = _("Font family"),
-        ["font-weight"] = _("Font weight"),
-        ["font-style"] = _("Font style"),
-        ["font-size"] = _("Font size"),
-        ["letter-spacing"] = _("Letter spacing"),
-        ["line-height"] = _("Line spacing"),
-        ["color"] = _("Text color"),
-        ["text-indent"] = _("First-line indent"),
-        ["margin-top"] = _("Space before"),
-        ["margin-bottom"] = _("Space after"),
-        ["margin"] = _("Outer spacing"),
-        ["padding"] = _("Inner spacing"),
-        ["padding-left"] = _("Left inner spacing"),
-        ["padding-right"] = _("Right inner spacing"),
-        ["text-align"] = _("Text alignment"),
-        ["text-align-last"] = _("Last-line alignment"),
-        ["word-break"] = _("Word breaking"),
-        ["hyphens"] = _("Hyphenation"),
-        ["background-color"] = _("Background color"),
-        ["box-sizing"] = _("Box sizing"),
-        ["display"] = _("Display"),
-        ["max-width"] = _("Maximum width"),
-        ["max-height"] = _("Maximum height"),
-        ["width"] = _("Width"),
-        ["height"] = _("Height"),
-        ["margin-left"] = _("Left outer spacing"),
-        ["margin-right"] = _("Right outer spacing"),
-        ["vertical-align"] = _("Vertical alignment"),
-        ["text-decoration"] = _("Text decoration"),
-        ["white-space"] = _("White space"),
-        ["object-fit"] = _("Image fitting"),
-        ["border-top"] = _("Top border"),
-        ["border-bottom"] = _("Bottom border"),
-        ["border-left"] = _("Left border"),
-        ["border-right"] = _("Right border"),
-        ["box-shadow"] = _("Shadow"),
-        ["border"] = _("Border"),
-        ["border-radius"] = _("Border radius"),
-        ["border-width"] = _("Border width"),
-        ["border-style"] = _("Border style"),
-        ["border-color"] = _("Border color"),
+        ["font-family"] = gettext("Font family"),
+        ["font-weight"] = gettext("Font weight"),
+        ["font-size"] = gettext("Font size"),
+        ["line-height"] = gettext("Line spacing"),
+        ["color"] = gettext("Text color"),
+        ["text-indent"] = gettext("First-line indent"),
+        ["margin-top"] = gettext("Space before"),
+        ["margin-bottom"] = gettext("Space after"),
+        ["margin"] = gettext("Outer spacing"),
+        ["padding"] = gettext("Inner spacing"),
+        ["padding-left"] = gettext("Left inner spacing"),
+        ["padding-right"] = gettext("Right inner spacing"),
+        ["text-align"] = gettext("Text alignment"),
+        ["text-align-last"] = gettext("Last-line alignment"),
+        ["word-break"] = gettext("Word breaking"),
+        ["hyphens"] = gettext("Hyphenation"),
+        ["background-color"] = gettext("Background color"),
+        ["box-sizing"] = gettext("Box sizing"),
+        ["display"] = gettext("Display"),
+        ["max-width"] = gettext("Maximum width"),
+        ["height"] = gettext("Height"),
+        ["box-shadow"] = gettext("Shadow"),
+        ["border"] = gettext("Border"),
+        ["border-radius"] = gettext("Border radius"),
+        ["border-width"] = gettext("Border width"),
+        ["border-style"] = gettext("Border style"),
+        ["border-color"] = gettext("Border color"),
     }
-    local current = self.font_style_parameters[group.id] or {}
+    if type(group) ~= "table" or type(group.id) ~= "string" or type(group.properties) ~= "table" then
+        StyleDiagnostics.log("open-group-invalid", tostring(group))
+        UIManager:show(InfoMessage:new{ text = gettext("The selected CSS selector group is invalid.") })
+        return
+    end
+    -- Reopening the editor after a cancelled/partially restored dialog must
+    -- not index a missing parameter table and terminate the reader.
+    if type(self.font_style_parameters) ~= "table" then
+        self.font_style_parameters = {}
+    end
+    local current = self.font_style_parameters[group.id]
+    if type(current) ~= "table" then
+        current = {}
+        self.font_style_parameters[group.id] = current
+    end
     local buttons = {}
     local group_help = {
         paragraph = "ใช้กำหนดรูปแบบและระยะห่างของย่อหน้าธรรมดา ค่า Space Before จะใช้กับย่อหน้าทั่วไป และเมื่อย่อหน้าอยู่ถัดจาก Block Quotes โดยตรง ระบบจะแสดงระยะนี้ด้วย padding-top เพื่อป้องกันการยุบรวมของ margin จนระยะที่ตั้งไว้ไม่ปรากฏ ส่วน Space After ใช้กับย่อหน้าก่อนองค์ประกอบถัดไป การตั้งค่านี้ไม่เปลี่ยนระยะห่างภายในกรอบ Block Quotes",
@@ -1406,7 +1408,7 @@ function ReaderStyleTweak:onEditFontStyleGroup(group)
         local value = current[property]
         local property_label = property_titles[property] or property
         if property == "text-indent" and group.id == "strong_em_paragraphs" then
-            property_label = translate("Paragraph indentation")
+            property_label = gettext("Paragraph indentation")
         end
         local label = property_label .. ": " .. (value and tostring(value) or translate("Not set"))
         local selected_property = property
@@ -1444,7 +1446,7 @@ function ReaderStyleTweak:onEditFontStyleGroup(group)
         end
     end
     table.insert(buttons, {{
-        text = _("Back to selector groups"),
+        text = gettext("Back to selector groups"),
         callback = function()
             UIManager:close(self.font_style_property_dialog)
             self:onShowFontStyleGroups()
@@ -1616,17 +1618,12 @@ function ReaderStyleTweak:onEditFontStyleProperty(group, property)
         return
     end
     if property == "background-color" then
-        -- Provide clearly distinguishable grayscale values for e-ink screens.
-        -- The previous #F6..#FE range was too close to white to show a
-        -- reliable visible change on many grayscale displays.
-        -- Keep the picker scoped to the selector group currently being edited.
-        -- Preserve the original preset HEX values so existing choices do
-        -- not silently change. Add darker shades after the original range.
+        -- Neutral background shades centered on the existing #FAFAFA default.
+        -- Keep this picker scoped to the selector group currently being edited.
         local presets = {
-            "#FEFEFE", "#FDFDFD", "#FCFCFC", "#FBFBFB", "#FAFAFA",
+            "#FEFEFE", "#FDFDFD", "#FCFCFC", "#FBFBFB",
+            "#FAFAFA",
             "#F9F9F9", "#F8F8F8", "#F7F7F7", "#F6F6F6",
-            "#F0F0F0", "#E8E8E8", "#E0E0E0", "#D8D8D8", "#D0D0D0",
-            "#C8C8C8", "#C0C0C0", "#B8B8B8", "#B0B0B0", "#A8A8A8", "#A0A0A0",
         }
         local normalized_current = current[property]
         if normalized_current then
@@ -1636,15 +1633,12 @@ function ReaderStyleTweak:onEditFontStyleProperty(group, property)
         for index, color in ipairs(presets) do
             local selected = color
             local shade_label
-            -- Keep #FAFAFA as the historical default shade; the first
-            -- nine entries retain the original lighter/darker labels.
-            local midpoint = 5
-            if index < midpoint then
-                shade_label = T(_("Lighter %1"), midpoint - index)
-            elseif index == midpoint then
+            if index < 5 then
+                shade_label = T(_("Lighter %1"), 5 - index)
+            elseif index == 5 then
                 shade_label = _("Default shade")
             else
-                shade_label = T(_("Darker %1"), index - midpoint)
+                shade_label = T(_("Darker %1"), index - 5)
             end
             table.insert(buttons, {{
                 text = shade_label .. "  " .. selected
@@ -1935,6 +1929,7 @@ end
 function ReaderStyleTweak:onSaveGeneratedFontStyle(save_as_path)
     local Generator = require("apps/reader/modules/cssstylegenerator")
     StyleDiagnostics.log("save-begin", "editing=" .. tostring(self.font_style_path ~= nil))
+    StyleDiagnostics.log("save-stage", "diff-start")
     local cleared = {}
     if self.font_style_original_parameters then
         for group_id, values in pairs(self.font_style_original_parameters) do
@@ -1947,6 +1942,7 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle(save_as_path)
             end
         end
     end
+    StyleDiagnostics.log("save-stage", "cleared-scan-done")
     local editing = self.font_style_path ~= nil
     local save_ok, css, err
     if editing then
@@ -1978,17 +1974,9 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle(save_as_path)
         local quotes_group = Generator.getGroup("quotes")
         local current_quote_values = self.font_style_parameters.quotes or {}
         local original_css = self.font_style_original_css or ""
-        -- A save made from the unified Quotes editor already writes the
-        -- canonical quote values below. Do not run a second full stylesheet
-        -- parse for legacy migration in that case; large publisher CSS files
-        -- made this synchronous save path unresponsive on e-ink devices.
-        local quote_editor_changed = changes.quotes
-            or changes.blockquote or changes.blockquote_appearance
-            or changes.blockquote_spacing or changes.blockquote_paragraph
-            or changes.blockquote_strong_paragraph or changes.blockquote_em_paragraph
-            or changes.blockquote_inline_strong or changes.blockquote_inline_em
-            or changes.bracket_text
-        local quote_sync_needed = not quote_editor_changed and Generator.needsQuoteSync(original_css)
+        StyleDiagnostics.log("save-stage", "quote-sync-check-begin")
+        local quote_sync_needed = Generator.needsQuoteSync(original_css)
+        StyleDiagnostics.log("save-stage", "quote-sync-check-done=" .. tostring(quote_sync_needed))
         if quote_sync_needed then has_changes = true end
         if has_changes and (changes.quotes or quote_sync_needed) then
             changes.quotes = changes.quotes or {}
@@ -2009,19 +1997,11 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle(save_as_path)
             UIManager:show(Notification:new{ text = _("No changes to save.") })
             return
         end
-        local generation_started = os.time()
-        StyleDiagnostics.log("save-css-generation-begin", "operation=applyChanges")
-        save_ok, css, err = pcall(Generator.applyChanges, self.font_style_original_css or "", changes, function(stage, detail)
-            StyleDiagnostics.log("save-css-stage-" .. tostring(stage), tostring(detail or ""))
-        end)
-        StyleDiagnostics.log("save-css-generation-end",
-            "operation=applyChanges; elapsed_seconds=" .. tostring(os.time() - generation_started))
+        StyleDiagnostics.log("save-stage", "apply-changes-begin")
+        save_ok, css, err = pcall(Generator.applyChanges, self.font_style_original_css or "", changes)
+        StyleDiagnostics.log("save-stage", "apply-changes-returned")
     else
-        local generation_started = os.time()
-        StyleDiagnostics.log("save-css-generation-begin", "operation=build")
         save_ok, css, err = pcall(Generator.build, self.font_style_parameters, cleared)
-        StyleDiagnostics.log("save-css-generation-end",
-            "operation=build; elapsed_seconds=" .. tostring(os.time() - generation_started))
     end
     if not save_ok then
         err, css = css, nil
@@ -2073,10 +2053,7 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle(save_as_path)
         return
     end
     StyleDiagnostics.log("save-before-write", tostring(path) .. "; bytes=" .. tostring(#css))
-    local write_started = os.time()
     local write_call_ok, ok, write_err = pcall(writeUserCssSafely, path, css)
-    StyleDiagnostics.log("save-write-duration",
-        "elapsed_seconds=" .. tostring(os.time() - write_started))
     if not write_call_ok then
         write_err, ok = ok, false
     end
