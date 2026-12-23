@@ -209,8 +209,6 @@ local Input = {
     -- open'ed input devices hashmap (key: path, value: fd number)
     -- Must be a class member, both because Input is a singleton and that state is process-wide anyway.
     opened_devices = {},
-    -- Device names keyed by the fd attached to evdev events.
-    opened_device_names = {},
 }
 
 function Input:new(o)
@@ -348,11 +346,7 @@ The `name` argument is optional, and used for logging purposes only.
 --]]
 function Input:open(path, name)
     if self.input.is_ffi then
-        local fd = self.input.open(path, name)
-        if fd and name then
-            Input.opened_device_names[fd] = name
-        end
-        return fd
+        return self.input.open(path, name)
     end
     -- Make sure we don't open the same device twice.
     if not Input.opened_devices[path] then
@@ -360,7 +354,6 @@ function Input:open(path, name)
         if fd then
             Input.opened_devices[path] = fd
             if name then
-                Input.opened_device_names[fd] = name
                 logger.dbg("Opened fd", fd, "for input device", name, "@", path)
             else
                 logger.dbg("Opened fd", fd, "for input device @", path)
@@ -387,7 +380,6 @@ function Input:fdopen(fd, path, name)
         -- As with input.open, it will throw on error (closing the fd first)
         Input.opened_devices[path] = fd
         if name then
-            Input.opened_device_names[fd] = name
             logger.dbg("Kept fd", fd, "open for input device", name, "@", path)
         else
             logger.dbg("Kept fd", fd, "open for input device @", path)
@@ -415,7 +407,6 @@ function Input:close(path)
             -- (Because the EvdevInputRemove Event comes from an UsbDevicePlugOut uevent forwarded as an... *input* EV_KEY event ;)).
             -- Regardless, that device is gone, so clear its spot in the hashmap.
             Input.opened_devices[path] = nil
-            Input.opened_device_names[fd] = nil
         end
     else
         logger.warn("Tried to close an unknown input device @", path)
@@ -430,7 +421,6 @@ Note that we adhere to the "." syntax here for compatibility.
 function Input:teardown()
     self.input.closeAll()
     Input.opened_devices = {}
-    Input.opened_device_names = {}
 end
 
 --[[--
@@ -849,11 +839,11 @@ function Input:handleKeyBoardEv(ev)
     end
 
     -- Android swaps VOLUME_UP and VOLUME_DOWN keycodes on this G7S
-    -- when the display is upside down. Scope this workaround to the E3-R
-    -- remote so built-in G7S keys keep their normal rotation behavior.
+    -- when the display is upside down, even though the physical remote buttons
+    -- remain in the same positions. Restore the physical-button direction
+    -- before applying KOReader's generic rotation map.
     local rota = self.device.screen:getRotationMode()
     if self.disable_g7s_page_key_repeat
-        and self.opened_device_names[ev.fd] == "E3-R"
         and rota == framebuffer.DEVICE_ROTATED_UPSIDE_DOWN then
         if ev.code == 24 then
             keycode = "LPgFwd"
