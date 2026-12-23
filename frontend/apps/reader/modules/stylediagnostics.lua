@@ -37,17 +37,17 @@ function Diagnostics.guard(stage, callback)
         -- Keep the full traceback in the diagnostics file and show the first
         -- error line so the user can report it without needing logcat.
         local detail = tostring(result)
-        local summary = detail:match("^[^\\r\\n]+") or detail
+        local summary = detail:match("^[^\n]+") or detail
         pcall(function()
             local UIManager = require("ui/uimanager")
             local InfoMessage = require("ui/widget/infomessage")
             UIManager:show(InfoMessage:new{
-                text = _("CSS Style Editor error in %1:\\n%2\\n\\nFull details were saved to %3.")
-                    :gsub("%%1", tostring(stage))
-                    :gsub("%%2", summary)
-                    :gsub("%%3", Diagnostics.getLogPath()),
+                text = _("CSS Style Editor error in") .. " " .. tostring(stage) .. ":\n"
+                    .. summary .. "\n\n"
+                    .. _("Full details were saved to") .. " " .. Diagnostics.getLogPath(),
             })
         end)
+
         return nil
     end
 end
