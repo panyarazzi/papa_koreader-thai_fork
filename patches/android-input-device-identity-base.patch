@@ -26,7 +26,7 @@ diff --git a/ffi/input_android.lua b/ffi/input_android.lua
 +    end
      if code == C.AKEYCODE_VOLUME_UP
      or code == C.AKEYCODE_VOLUME_DOWN then
-@@ -227,4 +232,4 @@
+@@ -227,5 +232,5 @@
      if action == C.AKEY_EVENT_ACTION_DOWN then
 -        genEmuEvent(C.EV_KEY, code, 1, nil, android.lib.AKeyEvent_getEventTime(key_event))
 +        genEmuEvent(C.EV_KEY, code, 1, nil, android.lib.AKeyEvent_getEventTime(key_event), device_name)
