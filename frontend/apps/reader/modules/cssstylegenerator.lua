@@ -1216,6 +1216,7 @@ local function appendCenteringOverride(css, include_text_scope, parameters, incl
             local ending = text_scope:find(Generator.TEXT_SCOPE_OVERRIDE_END, 1, true)
             if ending then
                 text_scope = text_scope:sub(1, ending - 1)
+                    .. "p.strong {\n    font-style: normal !important;\n}\n"
                     .. "p.em {\n    font-style: italic !important;\n}\n"
                     .. text_scope:sub(ending)
             end

@@ -1421,7 +1421,7 @@ function ReaderStyleTweak:onEditFontStyleGroup(group)
     end
     if group.id == "quotes" then
         local Generator = require("apps/reader/modules/cssstylegenerator")
-        table.insert(buttons, {{ text = "— Block Quotes —", enabled = false }})
+        table.insert(buttons, {{ text = "— Block Quotes: Appearance and Space Before / After —", enabled = false }})
         for _, subsection_id in ipairs({ "blockquote_appearance", "blockquote_spacing" }) do
             local subsection = Generator.getGroup(subsection_id)
             if subsection then
@@ -1429,7 +1429,11 @@ function ReaderStyleTweak:onEditFontStyleGroup(group)
                 for _, subsection_property in ipairs(subsection.properties) do
                     local selected_property = subsection_property
                     local value = subsection_values[selected_property]
-                    local label = (property_titles[selected_property] or selected_property)
+                    local property_label = property_titles[selected_property] or selected_property
+                    if subsection.id == "blockquote_spacing" then
+                        property_label = "Block Quotes — " .. property_label
+                    end
+                    local label = property_label
                         .. ": " .. (value and tostring(value) or translate("Not set"))
                     table.insert(buttons, {{
                         text = label,
