@@ -301,11 +301,15 @@ local function appendBlockquoteLayoutOverride(css, parsed_parameters)
         return fallback
     end
 
+    local display = value("display", appearance["display"], "block")
+    local width = value("width", appearance["width"], "auto")
     local indent = value("text-indent", appearance["text-indent"], "1.8em")
     local alignment = value("text-align", appearance["text-align"], "justify")
     local alignment_last = value("text-align-last", appearance["text-align-last"], "left")
     local margin_top = value("margin-top", spacing["margin-top"], "0.2em")
     local margin_bottom = value("margin-bottom", spacing["margin-bottom"], "0.1em")
+    local margin_left = value("margin-left", spacing["margin-left"], "0")
+    local margin_right = value("margin-right", spacing["margin-right"], "0")
     local padding = value("padding", appearance["padding"], "0")
     local box_sizing = value("box-sizing", appearance["box-sizing"], "border-box")
     local max_width = value("max-width", appearance["max-width"], "100%")
@@ -320,8 +324,8 @@ local function appendBlockquoteLayoutOverride(css, parsed_parameters)
         Generator.BLOCKQUOTE_LAYOUT_OVERRIDE_BEGIN,
         "/* Block Quotes: stable block layout and first-line indentation. */",
         'blockquote, .blockquote, .quote, [class~="blockquote"], [class~="quote"] {',
-        "    display: block !important;",
-        "    width: auto !important;",
+        "    display: " .. display .. " !important;",
+        "    width: " .. width .. " !important;",
         "    min-width: 0 !important;",
         "    max-width: " .. max_width .. " !important;",
         "    box-sizing: " .. box_sizing .. " !important;",
@@ -329,6 +333,8 @@ local function appendBlockquoteLayoutOverride(css, parsed_parameters)
         "    clear: both !important;",
         "    margin-top: " .. margin_top .. " !important;",
         "    margin-bottom: " .. margin_bottom .. " !important;",
+        "    margin-left: " .. margin_left .. " !important;",
+        "    margin-right: " .. margin_right .. " !important;",
         "    padding: " .. padding .. " !important;",
         "    background: " .. background .. " !important;",
         "    text-indent: " .. indent .. " !important;",
@@ -705,8 +711,9 @@ Generator.groups = {
         hidden = true, -- shown inside the unified Quotes editor
         selectors = { "blockquote", ".blockquote", ".quote", '[class~="blockquote"]', '[class~="quote"]' },
         properties = {
+            "display", "width", "max-width",
             "text-indent", "text-align", "text-align-last",
-            "background-color", "padding", "box-sizing", "max-width",
+            "background-color", "padding", "box-sizing",
             "box-shadow", "border", "border-radius",
             "border-width", "border-style", "border-color",
         },
@@ -716,7 +723,7 @@ Generator.groups = {
         title = _("Block Quotes — Spacing"),
         hidden = true, -- shown as a subsection inside the unified Quotes editor
         selectors = { "blockquote", ".blockquote", ".quote", '[class~="blockquote"]', '[class~="quote"]' },
-        properties = { "margin-top", "margin-bottom" },
+        properties = { "margin-top", "margin-bottom", "margin-left", "margin-right" },
     },
 }
 
