@@ -1927,7 +1927,15 @@ local function appendEditorOverride(css, parameters)
                 end
             end
             if #declarations > 0 then
-                lines[#lines + 1] = table.concat(group.selectors, ",\n") .. " {"
+                -- Ensure explicit paragraph-emphasis settings outrank
+                -- publisher selectors qualified by ancestor classes.
+                local selectors = group.id == "strong_em_paragraphs"
+                    and {
+                        "p.strong:not(#papa-koreader-editor-never-match)",
+                        "p.em:not(#papa-koreader-editor-never-match)",
+                    }
+                    or group.selectors
+                lines[#lines + 1] = table.concat(selectors, ",\\n") .. " {"
                 for _, declaration in ipairs(declarations) do
                     lines[#lines + 1] = declaration
                 end
