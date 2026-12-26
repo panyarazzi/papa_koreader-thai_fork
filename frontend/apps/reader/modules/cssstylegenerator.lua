@@ -1935,7 +1935,7 @@ local function appendEditorOverride(css, parameters)
                         "p.em:not(#papa-koreader-editor-never-match)",
                     }
                     or group.selectors
-                lines[#lines + 1] = table.concat(selectors, ",\\n") .. " {"
+                lines[#lines + 1] = table.concat(selectors, ",\n") .. " {"
                 for _, declaration in ipairs(declarations) do
                     lines[#lines + 1] = declaration
                 end
