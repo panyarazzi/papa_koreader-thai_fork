@@ -1948,51 +1948,51 @@ end
 -- The old reader is already closed here. Keep the event loop running while the
 -- worker saves, then reopen at the last XPointer saved during CloseDocument.
 function ReaderRolling:_saveBackgroundLayout(pid, state, reopen)
-    local ProgressbarDialog = require("ui/widget/progressbardialog")
-    local progress = ProgressbarDialog:new{
-        title = _("Saving book layout…"),
-        progress_max = 100,
-        show_percentage = true,
-        refresh_time_seconds = 1,
-        modal = true,
-        dismissable = false,
+    -- Use KOReader's native top-left progress bar instead of a modal dialog.
+    -- The Reader has already been closed, so paint directly while the save worker runs.
+    local progress_width = math.floor(Screen:getWidth() * (1/3))
+    local progress_height = Size.line.progress
+    local progress_x = 0
+    local progress_y = Size.margin.small
+    local progress = ProgressWidget:new{
+        width = progress_width,
+        height = progress_height,
+        fillcolor = Blitbuffer.COLOR_BLACK,
+        percentage = 0,
+        margin_h = 0,
+        margin_v = 0,
+        radius = 0,
+        tick_width = Screen:scaleBySize(1),
+        ticks = {1, 2},
+        last = 2,
     }
-    local last_percent = 0
+    local last_percent = -1
+    local function paintProgress(percent)
+        if percent == last_percent then
+            return
+        end
+        last_percent = percent
+        progress:setPercentage(percent)
+        progress:paintTo(Screen.bb, progress_x, progress_y)
+        Screen:refreshFast(progress_x, progress_y, progress_width, progress_height)
+    end
     local function poll()
         if ffiutil.isSubProcessDone(pid) then
-            progress.dismiss_callback = nil
-            progress:close()
             UIManager:allowStandby()
             local saved = state[WORKER.CACHE_SAVED] ~= 0
             if not saved then
                 logger.warn("The background book layout could not be saved")
             end
+            -- Reopening the document redraws the screen and clears the progress bar.
             reopen(saved)
             return
         end
         local percent = math.floor(tonumber(state[WORKER.SAVE_PERCENT]) / 5) * 5
-        -- The dialog may defer a refresh. Retry until this value is painted.
-        if percent > last_percent and progress:reportProgress(percent) then
-            last_percent = percent
-        end
+        paintProgress(percent)
         UIManager:scheduleIn(0.5, poll)
     end
-    progress.dismiss_callback = function()
-        UIManager:unschedule(poll)
-        UIManager:allowStandby()
-        if not ffiutil.isSubProcessDone(pid) then
-            ffiutil.terminateSubProcess(pid)
-            local function collect()
-                if not ffiutil.isSubProcessDone(pid) then
-                    UIManager:scheduleIn(1, collect)
-                end
-            end
-            UIManager:scheduleIn(1, collect)
-        end
-    end
-    progress.onShowingReader = progress.close
     UIManager:preventStandby()
-    progress:show()
+    paintProgress(0)
     state[WORKER.SAVE_REQUESTED] = 1
     UIManager:scheduleIn(0.5, poll)
 end
