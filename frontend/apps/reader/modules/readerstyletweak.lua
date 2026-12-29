@@ -2113,8 +2113,14 @@ function ReaderStyleTweak:onSaveGeneratedFontStyle(save_as_path)
     -- master Style Tweaks switch would otherwise silently discard the newly
     -- selected document tweak in updateCssText().
     self.enabled = true
+    self.global_tweaks = self.global_tweaks or {}
     self.doc_tweaks = self.doc_tweaks or {}
-    self.doc_tweaks[tweak_id] = true
+    -- A stylesheet saved by the CSS Editor becomes the global default.
+    -- Do not leave a document-level override behind: a previous "off" value
+    -- would otherwise mask the global setting, and a document-level "on"
+    -- would make the stylesheet apply only to the book currently open.
+    self.doc_tweaks[tweak_id] = nil
+    self.global_tweaks[tweak_id] = true
     -- User CSS is read from css_path on every rebuild. Clear any legacy inline
     -- cache just in case this item was previously supplied with tweak.css.
     tweak.css = nil
